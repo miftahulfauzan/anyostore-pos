@@ -95,19 +95,21 @@ jobs:
             echo "::error title=VPS deployment output::$detail"
             exit "$status"
           fi
-          detail=$(grep -E 'Deploy release|Built|Recreated|Started|Removed|Verified (built|live|local|/)|backend:|frontend:|Caddy|Endpoint|FAILED|fatal|error' "$deploy_log" | tail -60 | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g')
+          detail=$(grep -E 'Deploy release|Built|Recreated|Started|Removed|Verified (built|live|local|/)|backend:|frontend:|shopee-dashboard:|Caddy|Endpoint|FAILED|fatal|error' "$deploy_log" | tail -60 | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g')
           echo "::notice title=VPS release output::$detail"
           runtime=$(ssh "${ssh_opts[@]}" "$VPS_USER@$VPS_HOST" '
             backend=$(sudo docker inspect -f "{{.Config.Image}}" anyostore-backend-live 2>/dev/null || echo missing)
             frontend=$(sudo docker inspect -f "{{.Config.Image}}" anyostore-frontend-live 2>/dev/null || echo missing)
+            shopee_dashboard=$(sudo docker inspect -f "{{.Config.Image}}" anyostore-shopee-dashboard-live 2>/dev/null || echo missing)
             backend_local=$(sudo docker exec anyostore-backend-live wget -qO- http://127.0.0.1:3001/api/health 2>/dev/null || echo unavailable)
             frontend_local=$(sudo docker exec anyostore-frontend-live wget -qO- http://127.0.0.1:3000/version 2>/dev/null || echo unavailable)
+            shopee_dashboard_local=$(sudo docker exec anyostore-shopee-dashboard-live wget -qO- http://127.0.0.1:4173/api/health 2>/dev/null || echo unavailable)
             containers=$(sudo docker ps --format "{{.Names}}={{.Image}}" | tr "\\n" ";")
             all_containers=$(sudo docker ps -a --format "{{.Names}}={{.Image}}={{.Status}}" | grep -E "anyostore|pos-" | tr "\\n" ";")
             compose_projects=$(sudo docker compose ls --all --format "{{.Name}}={{.Status}}" 2>/dev/null | tr "\\n" ";")
             supervisors=$(systemctl list-units --type=service --all --no-legend 2>/dev/null | grep -Ei "anyostore|compose" | tr "\\n" ";")
             processes=$(ps -eo pid=,ppid=,args= | grep -E "docker compose|release.sh|anyostore-pos" | grep -v grep | tr "\\n" ";")
-            printf "backend=%s frontend=%s backend_local=%s frontend_local=%s containers=%s all_containers=%s compose_projects=%s supervisors=%s processes=%s" "$backend" "$frontend" "$backend_local" "$frontend_local" "$containers" "$all_containers" "$compose_projects" "$supervisors" "$processes"
+            printf "backend=%s frontend=%s shopee_dashboard=%s backend_local=%s frontend_local=%s shopee_dashboard_local=%s containers=%s all_containers=%s compose_projects=%s supervisors=%s processes=%s" "$backend" "$frontend" "$shopee_dashboard" "$backend_local" "$frontend_local" "$shopee_dashboard_local" "$containers" "$all_containers" "$compose_projects" "$supervisors" "$processes"
           ' | tr '\n' ' ')
           echo "::notice title=VPS runtime::$runtime"
       - name: Verify public production release
@@ -136,9 +138,10 @@ jobs:
           }
           verify_public_endpoint anyostore.id /api/health
           verify_public_endpoint anyostore.id /version
+          verify_public_endpoint shopee.anyostore.id /api/health
           verify_public_endpoint grosir.anyostore.id /version
           verify_public_endpoint reseller.anyostore.id /version
       - name: Record verified release in the run summary
         env:
           DEPLOY_SHA: ${{ steps.ci.outputs.sha }}
-        run: printf 'Verified backend and frontend release `%s`\n' "$DEPLOY_SHA" >> "$GITHUB_STEP_SUMMARY"
+        run: printf 'Verified backend, frontend, and Shopee dashboard release `%s`\n' "$DEPLOY_SHA" >> "$GITHUB_STEP_SUMMARY"

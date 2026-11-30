@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shopee Growth Advisor</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <main class="login-screen" id="login-screen">
+      <section class="login-card" aria-labelledby="login-title">
+        <div class="brand"><div class="brand-mark" aria-hidden="true">↗</div><div><strong>Growth Advisor</strong><span>untuk Shopee</span></div></div>
+        <h1 id="login-title">Masuk ke dashboard</h1>
+        <p class="login-intro">Gunakan akun admin untuk melihat analisis toko Shopee.</p>
+        <form id="login-form" class="login-form" method="post" action="/api/auth/login">
+          <label for="dashboard-username">Username</label>
+          <input id="dashboard-username" name="username" type="text" autocomplete="username" maxlength="128" required />
+          <label for="dashboard-password">Password</label>
+          <input id="dashboard-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="1024" required />
+          <button id="login-button" type="submit" class="button button-primary">Masuk</button>
+          <p id="login-error" class="login-error" role="alert" aria-live="polite" hidden></p>
+        </form>
+        <noscript><p class="login-error">Aktifkan JavaScript untuk masuk ke dashboard.</p></noscript>
+      </section>
+    </main>
+    <div class="app-shell" id="dashboard-shell" hidden>
+      <aside class="sidebar">
+        <div class="brand"><div class="brand-mark">↗</div><div><strong>Growth Advisor</strong><span>untuk Shopee</span></div></div>
+        <nav aria-label="Navigasi utama"><a class="nav-item active" href="#overview">Ringkasan</a><a class="nav-item" href="#recommendations">Rekomendasi</a><a class="nav-item" href="#products">Produk</a><a class="nav-item" href="#titles">Judul & keyword</a></nav>
+        <div class="sidebar-footer"><span class="connection-dot"></span><div><strong>Mode demo</strong><small>Siap dihubungkan ke API</small></div></div>
+      </aside>
+      <main class="main-content">
+        <header class="topbar"><div><p class="eyebrow" id="current-date"></p><h1>Selamat datang kembali.</h1><p class="subhead">Berikut peluang terbesar untuk membuat toko Anda lebih mudah ditemukan dan dibeli.</p></div><div class="topbar-actions"><button id="connect-button" class="button button-primary">Hubungkan Shopee</button><button id="refresh-button" class="button button-secondary">Perbarui analisis</button><button id="logout-button" class="button button-tertiary">Keluar</button></div></header>
+        <section id="overview" class="stats-grid" aria-label="Ringkasan toko"><article class="stat-card"><span>Order 7 hari</span><strong id="orders-value">—</strong><small id="orders-change">—</small></article><article class="stat-card"><span>Produk stok kosong</span><strong id="stock-value">—</strong><small class="warning-text">Perlu ditindaklanjuti</small></article><article class="stat-card"><span>Volume keyword</span><strong id="keyword-value">—</strong><small>keyword terimpor</small></article><article class="stat-card"><span>Produk dianalisis</span><strong id="product-value">—</strong><small>listing aktif</small></article></section>
+        <section id="recommendations" class="section-block"><div class="section-heading"><div><p class="eyebrow">PRIORITAS HARI INI</p><h2>Rekomendasi yang paling berdampak</h2></div><span class="section-note">Berdasarkan stok, tren order, dan kualitas judul</span></div><div id="recommendation-list" class="recommendation-list"></div></section>
+        <div class="content-grid"><section id="products" class="panel"><div class="panel-heading"><div><p class="eyebrow">INVENTARIS TOKO</p><h2>Produk yang perlu perhatian</h2></div><a href="#titles" class="text-link">Lihat optimasi judul</a></div><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Stok</th><th>Order 7H</th><th>Prioritas</th><th></th></tr></thead><tbody id="product-table-body"></tbody></table></div></section><section class="panel keywords-panel"><div class="panel-heading"><div><p class="eyebrow">DISCOVERY</p><h2>Keyword teratas</h2></div><label class="button button-tertiary" for="keyword-file">Import CSV<input id="keyword-file" type="file" accept=".csv,text/csv" hidden /></label></div><p id="import-status" class="import-status">Gunakan format: keyword,volume</p><div class="table-wrap"><table><thead><tr><th>Keyword</th><th>Volume</th><th>Distribusi</th></tr></thead><tbody id="keyword-table-body"></tbody></table></div></section></div>
+        <section class="operations-grid"><section class="panel"><div class="panel-heading"><div><p class="eyebrow">PERINGATAN OPERASIONAL</p><h2>Stok yang perlu dicek</h2></div><span id="alert-count" class="count-badge">0</span></div><ul id="alerts-list" class="signal-list"></ul></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">IKLAN</p><h2>Peluang kampanye</h2></div><span id="campaign-count" class="count-badge">0</span></div><ul id="campaign-list" class="signal-list"></ul></section></section>
+        <section class="panel trend-panel"><div class="panel-heading"><div><p class="eyebrow">PERFORMA</p><h2>Tren order per produk</h2></div><span class="section-note">7 hari terakhir dibanding 7 hari sebelumnya</span></div><div class="table-wrap"><table><thead><tr><th>Produk</th><th>7 hari ini</th><th>7 hari lalu</th><th>Tren</th></tr></thead><tbody id="trend-table-body"></tbody></table></div></section>
+        <section id="titles" class="panel title-panel"><div class="panel-heading"><div><p class="eyebrow">AI LISTING LAB</p><h2>Rekomendasi judul produk</h2><p class="panel-description">Gunakan keyword dengan volume tinggi yang tetap relevan dengan produk. Jangan menambahkan kata yang tidak sesuai.</p></div><div class="product-select"><span>Produk terpilih</span><strong id="title-product">—</strong></div></div><div id="title-suggestions" class="title-suggestions"></div></section>
+        <footer class="footer"><span id="data-source">Data demo — hubungkan toko untuk memuat data Shopee.</span><span>Jangan bagikan Partner Key.</span></footer>
+      </main>
+    </div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

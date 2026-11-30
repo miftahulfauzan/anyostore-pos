@@ -45,6 +45,7 @@ if (name === 'sudo') {
 if (name === 'flock') process.exit(scenario.lockFailure ? 75 : scenario.lockError ? 65 : 0);
 if (name === 'sleep') process.exit(0);
 if (name === 'df') { output('Use%\\n' + (scenario.disk || 20) + '%'); process.exit(0); }
+const serviceFor = candidate => ['shopee-dashboard', 'frontend', 'backend'].find(service => candidate.includes(service)) || 'backend';
 if (name === 'git') {
   if (args[0] === 'status') output(scenario.dirty ? ' M tracked.txt' : '');
   if (args[0] === 'rev-parse') output(args.includes('--git-dir') ? '.git' : '${sha}');
@@ -77,8 +78,8 @@ if (name === 'docker') {
     process.exit(0);
   }
   if (args[0] === 'ps' && args.includes('-aq')) {
-    if (scenario.staleServiceContainer) output('backend-old-id\\nfrontend-old-id');
-    else if (scenario.oneOffContainer) output('backend-run-id\\nfrontend-run-id');
+    if (scenario.staleServiceContainer) output('backend-old-id\\nfrontend-old-id\\nshopee-dashboard-old-id');
+    else if (scenario.oneOffContainer) output('backend-run-id\\nfrontend-run-id\\nshopee-dashboard-run-id');
     process.exit(0);
   }
   if (args[0] === 'inspect') {
@@ -94,7 +95,7 @@ if (name === 'docker') {
     }
     if (args.some(arg => arg.includes('.Config.Image'))) {
       const candidate = args.at(-1);
-      output('anyostore-pos-' + (candidate.includes('frontend') ? 'frontend' : 'backend') + ':${sha}');
+      output('anyostore-pos-' + serviceFor(candidate) + ':${sha}');
       process.exit(0);
     }
     if (args.some(arg => arg.includes('org.opencontainers.image.revision'))) {
@@ -104,14 +105,14 @@ if (name === 'docker') {
     if (args.some(arg => arg.includes('.Name'))) {
       const candidate = args.at(-1);
       const stale = candidate.endsWith('-old-id');
-      const service = candidate.startsWith('frontend') ? 'frontend' : 'backend';
+      const service = serviceFor(candidate);
       const name = stale ? '/anyostore-pos-' + service + '-1' : '/' + candidate;
       output(name + ' ' + service + ' ' + (stale ? 'False' : 'True') + ' anyostore-pos');
       process.exit(0);
     }
     if (args.some(arg => arg.includes('com.docker.compose.service'))) {
       const candidate = args.at(-1);
-      const service = candidate.startsWith('frontend') ? 'frontend' : 'backend';
+      const service = serviceFor(candidate);
       output(service + ' True anyostore-pos');
       process.exit(0);
     }
@@ -164,7 +165,7 @@ process.exit(1);
   };
 }
 
-test('same SHA redeploy builds and recreates both services, then records verified release', t => {
+test('same SHA redeploy builds and recreates app services, then records verified release', t => {
   const f = sandbox(t);
   for (let i = 0; i < 2; i++) {
     const result = f.run();
@@ -173,7 +174,7 @@ test('same SHA redeploy builds and recreates both services, then records verifie
   }
   const commands = f.commands().filter(command => command[0] === 'docker');
   assert.equal(commands.filter(command => command.includes('build')).length, 2);
-  assert.equal(commands.filter(command => command.includes('--force-recreate') && command.includes('backend') && command.includes('frontend')).length, 2);
+  assert.equal(commands.filter(command => command.includes('--force-recreate') && command.includes('backend') && command.includes('frontend') && command.includes('shopee-dashboard')).length, 2);
   assert.ok(commands.some(command => command.includes('rm') && command.includes('caddy')));
   assert.ok(f.commands().some(command => command.includes('checkout') && command.includes(sha)));
 });
@@ -194,6 +195,7 @@ test('health polling ignores one-off migration containers', t => {
   assert.ok(oneOffChecks.some(command => command.at(-1) === 'backend-id'));
   assert.ok(f.commands().some(command => command[0] === 'docker' && command.includes('rm') && command.includes('backend-run-id')));
   assert.ok(f.commands().some(command => command[0] === 'docker' && command.includes('rm') && command.includes('frontend-run-id')));
+  assert.ok(f.commands().some(command => command[0] === 'docker' && command.includes('rm') && command.includes('shopee-dashboard-run-id')));
 });
 
 test('stale service containers are removed before the proxy is refreshed', t => {
@@ -202,6 +204,7 @@ test('stale service containers are removed before the proxy is refreshed', t => 
   assert.equal(result.status, 0, result.stderr + result.stdout + '\\n' + JSON.stringify(f.commands()));
   assert.ok(f.commands().some(command => command[0] === 'docker' && command.includes('rm') && command.includes('backend-old-id')));
   assert.ok(f.commands().some(command => command[0] === 'docker' && command.includes('rm') && command.includes('frontend-old-id')));
+  assert.ok(f.commands().some(command => command[0] === 'docker' && command.includes('rm') && command.includes('shopee-dashboard-old-id')));
 });
 
 for (const service of ['backend', 'frontend']) {

@@ -1,0 +1,10 @@
+{
+  "name": "shopee-growth-advisor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && for file in src/*.js; do node --check \"$file\" || exit 1; done"
+  }
+}

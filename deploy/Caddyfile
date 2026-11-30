@@ -42,6 +42,21 @@
 	}
 }
 
+# Dashboard Shopee menggunakan service dan port terpisah dari aplikasi POS.
+shopee.{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4173
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
+		-Server
+	}
+}
+
 # Pertahankan API dan unggahan pada domain lama untuk instalasi Android yang
 # belum diperbarui. Halaman web lama dialihkan ke domain baru dengan path/query.
 anyostore.my.id, www.anyostore.my.id {

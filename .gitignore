@@ -2,6 +2,7 @@ node_modules/
 .next/
 coverage/
 uploads/
+shopee-dashboard/data/
 .env
 .env.local
 .env.production
