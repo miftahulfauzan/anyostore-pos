@@ -113,6 +113,43 @@ services:
         aliases:
           - anyostore-frontend-live
 
+  shopee-dashboard:
+    container_name: anyostore-shopee-dashboard-live
+    image: anyostore-pos-shopee-dashboard:${RELEASE_SHA:?Set RELEASE_SHA to the verified commit}
+    build:
+      context: ./shopee-dashboard
+      dockerfile: Dockerfile.production
+      args:
+        RELEASE_SHA: ${RELEASE_SHA:?Set RELEASE_SHA to the verified commit}
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Jakarta
+      RELEASE_SHA: ${RELEASE_SHA:?Set RELEASE_SHA to the verified commit}
+      HOST: 0.0.0.0
+      PORT: 4173
+      SHOPEE_API_BASE: ${SHOPEE_API_BASE:-https://openplatform.sandbox.test-stable.shopee.sg}
+      SHOPEE_AUTH_BASE: ${SHOPEE_AUTH_BASE:-https://open.sandbox.test-stable.shopee.com}
+      SHOPEE_PARTNER_ID: ${SHOPEE_PARTNER_ID:?Set SHOPEE_PARTNER_ID in .env.production}
+      SHOPEE_PARTNER_KEY: ${SHOPEE_PARTNER_KEY:?Set SHOPEE_PARTNER_KEY in .env.production}
+      SHOPEE_REDIRECT_URL: ${SHOPEE_REDIRECT_URL:?Set SHOPEE_REDIRECT_URL in .env.production}
+      SHOPEE_DASHBOARD_USERNAME: ${SHOPEE_DASHBOARD_USERNAME:?Set SHOPEE_DASHBOARD_USERNAME in .env.production}
+      SHOPEE_DASHBOARD_PASSWORD: ${SHOPEE_DASHBOARD_PASSWORD:?Set SHOPEE_DASHBOARD_PASSWORD in .env.production}
+      SHOPEE_SESSION_SECRET: ${SHOPEE_SESSION_SECRET:?Set SHOPEE_SESSION_SECRET in .env.production}
+      SHOPEE_TOKEN_ENCRYPTION_KEY: ${SHOPEE_TOKEN_ENCRYPTION_KEY:?Set SHOPEE_TOKEN_ENCRYPTION_KEY in .env.production}
+      SHOPEE_TOKEN_FILE: /app/data/tokens.enc
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4173:4173"
+    volumes:
+      - shopee_dashboard_data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/api/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks: [shopee_dashboard]
+
   caddy:
     image: caddy:2-alpine
     network_mode: host
@@ -127,10 +164,14 @@ services:
         condition: service_healthy
       backend:
         condition: service_healthy
+      shopee-dashboard:
+        condition: service_healthy
     restart: unless-stopped
 
 networks:
   internal:
+    driver: bridge
+  shopee_dashboard:
     driver: bridge
 
 volumes:
@@ -138,3 +179,4 @@ volumes:
   caddy_data:
   caddy_config:
   uploads_data:
+  shopee_dashboard_data:

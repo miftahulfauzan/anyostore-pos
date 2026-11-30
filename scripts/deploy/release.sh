@@ -70,7 +70,7 @@ compose() {
 
 assert_built_images() {
   local service image revision
-  for service in backend frontend; do
+  for service in backend frontend shopee-dashboard; do
     image="anyostore-pos-${service}:$RELEASE_SHA"
     revision=$(sudo docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") \
       || fail "Built $service image is missing: $image"
@@ -82,7 +82,7 @@ assert_built_images() {
 
 assert_live_images() {
   local service container image revision
-  for service in backend frontend; do
+  for service in backend frontend shopee-dashboard; do
     container="anyostore-${service}-live"
     image=$(sudo docker inspect --format '{{.Config.Image}}' "$container") \
       || fail "Live $service container is missing: $container"
@@ -142,14 +142,14 @@ wait_healthy() {
 
 # Start the database while the app images build. Image tags retain rollback candidates.
 compose up -d db
-compose build --parallel backend frontend
+compose build --parallel backend frontend shopee-dashboard
 assert_built_images
 wait_healthy db
 # Migration failure leaves existing app containers running and fails this release.
 compose run --rm --no-deps -T --interactive=false --entrypoint node backend scripts/migrate.js
 # `compose run --rm` can leave an old one-off container behind after an
 # interrupted runner. It may still advertise the service DNS alias and cause
-# Caddy to send public traffic to an outdated backend/frontend. A Compose
+# Caddy to send public traffic to an outdated app service. A Compose
 # service container from the old naming scheme can do the same after the
 # live containers switch to their fixed names. Remove only stale containers
 # from this project; volumes and the database are never touched.
@@ -168,7 +168,7 @@ remove_stale_app_containers() {
     [[ "$project" = anyostore-pos ]] || continue
     if [[ "$oneoff" = True ]]; then
       case "$service" in
-        backend|frontend)
+        backend|frontend|shopee-dashboard)
           sudo docker rm -f "$candidate" >/dev/null || fail "Cannot remove stale $service one-off container"
           ;;
       esac
@@ -177,6 +177,7 @@ remove_stale_app_containers() {
     case "$service" in
       backend) expected=anyostore-backend-live ;;
       frontend) expected=anyostore-frontend-live ;;
+      shopee-dashboard) expected=anyostore-shopee-dashboard-live ;;
       *) continue ;;
     esac
     if [[ "$name" != "$expected" ]]; then
@@ -190,7 +191,7 @@ remove_stale_app_containers
 # an older image after the new project containers are started.
 remove_legacy_named_app_containers() {
   local name candidate
-  for name in anyostore-backend-live anyostore-frontend-live anyostore-pos-backend-1 anyostore-pos-frontend-1; do
+  for name in anyostore-backend-live anyostore-frontend-live anyostore-shopee-dashboard-live anyostore-pos-backend-1 anyostore-pos-frontend-1 anyostore-pos-shopee-dashboard-1; do
     candidate=$(sudo docker ps -aq --filter "name=^/${name}$" | head -n 1)
     if [[ -n "$candidate" ]]; then
       sudo docker rm -f "$candidate" >/dev/null || fail "Cannot remove legacy $name container"
@@ -199,10 +200,10 @@ remove_legacy_named_app_containers() {
 }
 remove_legacy_named_app_containers
 # Force recreation allows a failed or unhealthy attempt at the same SHA to be retried.
-compose up -d --no-deps --build --force-recreate backend frontend
-wait_healthy backend frontend
+compose up -d --no-deps --build --force-recreate backend frontend shopee-dashboard
+wait_healthy backend frontend shopee-dashboard
 assert_live_images
-# Backend/frontend mendapatkan alamat internal baru saat direcreate. Refresh
+# App services get new container addresses when recreated. Refresh
 # Caddy juga agar reverse_proxy tidak menyimpan alamat container lama.
 compose rm -sf caddy
 compose up -d --no-deps caddy
@@ -221,10 +222,13 @@ verify_container_endpoint() {
 import json, sys
 try:
     body = json.load(sys.stdin)
-    sys.exit(0 if isinstance(body, dict) and body.get("release_sha") == sys.argv[1] else 1)
+    valid = isinstance(body, dict) and body.get("release_sha") == sys.argv[1]
+    if sys.argv[2].endswith("/api/health"):
+        valid = valid and body.get("ok") is True
+    sys.exit(0 if valid else 1)
 except (ValueError, TypeError):
     sys.exit(1)
-' "$RELEASE_SHA"; then
+' "$RELEASE_SHA" "$expected_url"; then
       printf 'Verified container %s at %s\n' "$container" "$RELEASE_SHA"
       return 0
     fi
@@ -234,6 +238,7 @@ except (ValueError, TypeError):
 }
 verify_container_endpoint anyostore-backend-live http://127.0.0.1:3001/api/health
 verify_container_endpoint anyostore-frontend-live http://127.0.0.1:3000/version
+verify_container_endpoint anyostore-shopee-dashboard-live http://127.0.0.1:4173/api/health
 
 # Verify actual HTTPS responses through Caddy, including the release identity.
 domain=$(compose exec -T caddy printenv APP_DOMAIN)
@@ -242,11 +247,11 @@ if [[ -n "${EXPECTED_APP_DOMAIN:-}" && "$domain" != "$EXPECTED_APP_DOMAIN" ]]; t
   fail "APP_DOMAIN mismatch: expected $EXPECTED_APP_DOMAIN, got $domain"
 fi
 [[ "$APP_ORIGIN" = "https://$domain" ]] || fail "APP_ORIGIN must match the HTTPS app domain: https://$domain"
-verify_endpoint() {
-  local endpoint=$1 attempt body
+verify_https_endpoint() {
+  local host=$1 endpoint=$2 attempt body
   for ((attempt=1; attempt<=ENDPOINT_ATTEMPTS; attempt++)); do
     if body=$(curl --fail --silent --show-error --proto '=https' --connect-timeout 3 --max-time 5 \
-      -H 'Cache-Control: no-cache' "https://$domain$endpoint?release=$RELEASE_SHA") \
+      -H 'Cache-Control: no-cache' "https://$host$endpoint?release=$RELEASE_SHA") \
       && printf '%s' "$body" | python3 -c '
 import json, sys
 try:
@@ -258,15 +263,16 @@ try:
 except (ValueError, TypeError):
     sys.exit(1)
 ' "$RELEASE_SHA" "$endpoint"; then
-      printf 'Verified %s at %s\n' "$endpoint" "$RELEASE_SHA"
+      printf 'Verified %s%s at %s\n' "$host" "$endpoint" "$RELEASE_SHA"
       return 0
     fi
     if (( attempt < ENDPOINT_ATTEMPTS )); then sleep "$HEALTH_INTERVAL"; fi
   done
-  fail "Endpoint verification failed: $endpoint (expected $RELEASE_SHA)"
+  fail "Endpoint verification failed: https://$host$endpoint (expected $RELEASE_SHA)"
 }
-verify_endpoint /api/health
-verify_endpoint /version
+verify_https_endpoint "$domain" /api/health
+verify_https_endpoint "$domain" /version
+verify_https_endpoint "shopee.${domain}" /api/health
 # Subdomain reseller memakai Caddy + Next.js yang sama; pastikan HTTPS-nya
 # benar-benar melayani rilis ini (rewrite middleware ke landing reseller).
 verify_reseller_endpoint() {
@@ -343,7 +349,7 @@ legacy_redirect=$(curl --silent --show-error --proto '=https' --connect-timeout 
 printf 'Verified legacy website redirect\n'
 
 # Re-check both together after the public probes so a regression cannot be recorded as success.
-wait_healthy backend frontend
+wait_healthy backend frontend shopee-dashboard
 if [[ -n "$last_release" && "$last_release" != "$RELEASE_SHA" ]]; then
   printf '%s\n' "$last_release" > "$git_dir/previous-successful-release.tmp"
   mv "$git_dir/previous-successful-release.tmp" "$git_dir/previous-successful-release"

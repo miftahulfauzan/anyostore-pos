@@ -73,16 +73,38 @@ Semua pemakaian `SafeImage` wajib mengimpor komponen tersebut secara eksplisit. 
 
 ### Workflow
 1. Push ke `main` menjalankan `.github/workflows/ci.yml` untuk web. `.github/workflows/mobile.yml` hanya dipicu push `main` yang mengubah `mobile/**`, atau manual; PR tetap menjalankan analisis mobile tanpa APK. CI web menjalankan backend test serialized (`npm test -- --test-concurrency=1`), audit, regression/release tests, dan frontend build. Job analyzer mobile boleh `continue-on-error`; APK diunggah sebagai artifact dan tidak menjadi bagian dari gate deploy web.
-2. Setelah CI web sukses, `.github/workflows/deploy.yml` memverifikasi CI untuk exact full 40-character SHA. Deploy kemudian mengirim `scripts/deploy/release.sh` melalui SSH; script memperoleh lock, memastikan checkout VPS bersih, fetch `origin/main`, memastikan SHA ada di history, checkout detached ke SHA, menjalankan migrasi one-off, build dengan tag SHA, merecreate backend/frontend, menghapus lalu membuat ulang Caddy, memvalidasi konfigurasi Caddy serta endpoint loopback, menunggu health `running healthy` dengan revision yang sama, lalu memverifikasi HTTPS publik `/api/health` dan `/version`. Deploy otomatis tidak menerima release lama yang sudah terlewati; retry/rollback harus memakai workflow manual dengan SHA penuh. Caddy produksi berjalan dengan host network dan meneruskan ke port loopback stabil `127.0.0.1:3001` (backend) serta `127.0.0.1:3000` (frontend); kedua port hanya bind ke loopback host agar routing tidak bergantung pada alias DNS Docker yang bisa stale setelah container diganti.
+2. Setelah CI web sukses, `.github/workflows/deploy.yml` memverifikasi CI untuk exact full 40-character SHA. Deploy kemudian mengirim `scripts/deploy/release.sh` melalui SSH; script memperoleh lock, memastikan checkout VPS bersih, fetch `origin/main`, memastikan SHA ada di history, checkout detached ke SHA, menjalankan migrasi one-off, build dengan tag SHA, merecreate backend/frontend/Shopee dashboard, menghapus lalu membuat ulang Caddy, memvalidasi konfigurasi Caddy serta health endpoint ketiganya, menunggu health `running healthy` dengan revision yang sama, lalu memverifikasi HTTPS publik `/api/health` dan `/version` pada domain aplikasi serta health Shopee di `shopee.anyostore.id`. Deploy otomatis tidak menerima release lama yang sudah terlewati; retry/rollback harus memakai workflow manual dengan SHA penuh. Caddy produksi berjalan dengan host network dan meneruskan ke port loopback stabil `127.0.0.1:3001` (backend), `127.0.0.1:3000` (frontend), serta `127.0.0.1:4173` (Shopee dashboard); port aplikasi hanya bind ke loopback host.
 3. Jika verifikasi lokal VPS berhasil tetapi verifikasi publik gagal, cek image/revision container, nama container live, dan routing Caddy sebelum retry. Jangan menganggap deploy selesai hanya karena `docker compose up` sukses.
 4. Caddy handle HTTPS otomatis (Let's Encrypt).
 
 ### Docker compose production
-- `db` (mysql:8.4, initdb.d = semua migration), `backend`, `frontend`, `caddy`
+- `db` (mysql:8.4, initdb.d = semua migration), `backend`, `frontend`, `shopee-dashboard`, `caddy`
 - Backend/frontend live memakai nama tetap `anyostore-backend-live` dan `anyostore-frontend-live`; image aplikasi ditag dengan exact `RELEASE_SHA` dan label OCI `org.opencontainers.image.revision` yang sama. Jangan menyimpulkan release dari nama project Compose lama (`anyostore-pos-backend-1`/`anyostore-pos-frontend-1`) saja.
 - Backend entrypoint: `node scripts/migrate.js || true; node scripts/fix-clone-paths.js || true; node src/index.js`
 - Frontend build arg: `NEXT_PUBLIC_API_URL=/api`
 - Caddy route: `/api/*` dan `/uploads/*` → `127.0.0.1:3001`, sisanya → `127.0.0.1:3000`; Caddy memakai `network_mode: host`, sedangkan backend/frontend hanya bind ke loopback host.
+
+### Shopee Growth Advisor
+
+- Aplikasi berjalan terpisah di `https://shopee.anyostore.id`, container `anyostore-shopee-dashboard-live`, image `anyostore-pos-shopee-dashboard:$RELEASE_SHA`, dan port host `127.0.0.1:4173`. Token Shopee disimpan terenkripsi pada volume `shopee_dashboard_data`; data ini tidak memakai database POS.
+- DNS `shopee` harus mengarah ke VPS yang menjalankan Caddy dan container POS. Caddy mendapatkan sertifikat HTTPS untuk subdomain ini dan meneruskan trafik ke port 4173.
+- Di Shopee Open Platform, isi **Test Redirect URL Domain** dengan origin saja: `https://shopee.anyostore.id`. Field tersebut tidak menerima path callback. Aplikasi mengirim URL callback lengkap sebagai `redirect_uri`: `https://shopee.anyostore.id/api/auth/callback`; nilai `SHOPEE_REDIRECT_URL` di bawah harus sama persis.
+- Tambahkan variabel berikut ke `/home/ubuntu/anyostore-pos/.env.production` di VPS. Jangan menaruh nilai asli di repo, issue, log, atau CI:
+
+  ```dotenv
+  SHOPEE_API_BASE=https://openplatform.sandbox.test-stable.shopee.sg
+  SHOPEE_AUTH_BASE=https://open.sandbox.test-stable.shopee.com
+  SHOPEE_PARTNER_ID=<Partner ID>
+  SHOPEE_PARTNER_KEY=<Partner Key>
+  SHOPEE_REDIRECT_URL=https://shopee.anyostore.id/api/auth/callback
+  SHOPEE_DASHBOARD_USERNAME=<username dashboard>
+  SHOPEE_DASHBOARD_PASSWORD=<password minimal 12 karakter>
+  SHOPEE_SESSION_SECRET=<secret acak minimal 32 byte>
+  SHOPEE_TOKEN_ENCRYPTION_KEY=<hasil openssl rand -base64 32>
+  ```
+
+  Buat nilai acak di VPS dengan `openssl rand -base64 32`; gunakan hasil terpisah untuk `SHOPEE_SESSION_SECRET` dan `SHOPEE_TOKEN_ENCRYPTION_KEY`. Compose menolak start bila Partner ID/Key, URL callback, atau kredensial dan kunci dashboard belum ada. URL API dan otorisasi di atas memakai sandbox sampai aplikasi Shopee disetujui untuk produksi.
+- Setelah rilis berhasil dan konfigurasi VPS diisi, masuk di subdomain memakai kredensial dashboard, lalu pilih **Hubungkan Shopee** untuk menyelesaikan otorisasi toko. Login dashboard hanya berlaku untuk aplikasi ini dan tidak membagikan sesi POS.
 
 ### Laporan vs Dashboard tidak boleh duplikat (2026-11-24)
 
