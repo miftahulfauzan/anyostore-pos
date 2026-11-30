@@ -99,12 +99,16 @@ Semua pemakaian `SafeImage` wajib mengimpor komponen tersebut secara eksplisit. 
   SHOPEE_REDIRECT_URL=https://shopee.anyostore.id/api/auth/callback
   SHOPEE_DASHBOARD_USERNAME=<username dashboard>
   SHOPEE_DASHBOARD_PASSWORD=<password minimal 12 karakter>
+  SHOPEE_REVIEW_USERNAME=<akun sementara reviewer, opsional>
+  SHOPEE_REVIEW_PASSWORD=<password terpisah minimal 12 karakter>
+  SHOPEE_REVIEW_EXPIRES_AT=<tanggal kedaluwarsa ISO-8601 UTC>
   SHOPEE_SESSION_SECRET=<secret acak minimal 32 byte>
   SHOPEE_TOKEN_ENCRYPTION_KEY=<hasil openssl rand -base64 32>
   ```
 
   Buat nilai acak di VPS dengan `openssl rand -base64 32`; gunakan hasil terpisah untuk `SHOPEE_SESSION_SECRET` dan `SHOPEE_TOKEN_ENCRYPTION_KEY`. Compose menolak start bila Partner ID/Key, URL callback, atau kredensial dan kunci dashboard belum ada. URL API dan otorisasi di atas memakai sandbox sampai aplikasi Shopee disetujui untuk produksi.
 - Setelah rilis berhasil dan konfigurasi VPS diisi, masuk di subdomain memakai kredensial dashboard, lalu pilih **Hubungkan Shopee** untuk menyelesaikan otorisasi toko. Login dashboard hanya berlaku untuk aplikasi ini dan tidak membagikan sesi POS.
+- Akun Go Live reviewer terpisah dari admin, berumur sesi maksimal 4 jam, dan hanya dapat melihat data demo. Endpoint status menyembunyikan status toko untuk reviewer; mereka tidak dapat memulai OAuth atau membaca data toko. Isi ketiga variabel `SHOPEE_REVIEW_*` hanya selama masa peninjauan, lalu hapus nilainya dari `.env.production` dan recreate container untuk mencabut akses. Jangan simpan password reviewer di repo, issue, atau log.
 
 ### Laporan vs Dashboard tidak boleh duplikat (2026-11-24)
 

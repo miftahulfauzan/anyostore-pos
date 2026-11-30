@@ -115,9 +115,11 @@ async function loadConnectionStatus() {
     if (!response.ok) return;
     const status = await response.json();
     state.connected = status.connected;
-    $('#connect-button').textContent = status.connected ? 'Toko terhubung' : 'Hubungkan Shopee';
-    $('.sidebar-footer strong').textContent = status.connected ? 'Shopee terhubung' : 'Mode demo';
-    $('.sidebar-footer small').textContent = status.connected ? `Shop ID ${status.shopId}` : 'Siap dihubungkan ke API';
+    $('#connect-button').textContent = status.reviewer ? 'Akun reviewer · data demo' : status.connected ? 'Toko terhubung' : 'Hubungkan Shopee';
+    $('#connect-button').disabled = Boolean(status.reviewer || status.connected);
+    $('.sidebar-footer strong').textContent = status.reviewer ? 'Mode review' : status.connected ? 'Shopee terhubung' : 'Mode demo';
+    $('.sidebar-footer small').textContent = status.reviewer ? 'Hanya memakai data demo' : status.connected ? `Shop ID ${status.shopId}` : 'Siap dihubungkan ke API';
+    if (status.reviewer) $('#data-source').textContent = 'Mode review — data yang ditampilkan adalah data demo.';
     if (status.connected) {
       try {
         await loadShopData();
