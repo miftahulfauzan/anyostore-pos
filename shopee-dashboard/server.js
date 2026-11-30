@@ -33,6 +33,9 @@ const sessionAuth = createSessionAuth({
   username: process.env.SHOPEE_DASHBOARD_USERNAME,
   password: process.env.SHOPEE_DASHBOARD_PASSWORD,
   secret: process.env.SHOPEE_SESSION_SECRET,
+  reviewerUsername: process.env.SHOPEE_REVIEW_USERNAME,
+  reviewerPassword: process.env.SHOPEE_REVIEW_PASSWORD,
+  reviewerExpiresAt: process.env.SHOPEE_REVIEW_EXPIRES_AT,
 });
 const oauthCookieName = 'shopee_oauth_nonce';
 const failedLoginAttempts = new Map();
@@ -194,12 +197,13 @@ async function routeApi(req, res, url) {
       || body.username.length > 128 || body.password.length > 1024) {
       return json(res, 400, { error: 'Username atau password tidak valid.' });
     }
-    if (!sessionAuth.authenticate(body.username, body.password)) {
+    const role = sessionAuth.authenticate(body.username, body.password);
+    if (!role) {
       recordFailedLogin(clientKey);
       return json(res, 401, { error: 'Username atau password salah.' });
     }
     failedLoginAttempts.delete(clientKey);
-    return json(res, 200, { authenticated: true }, { 'set-cookie': sessionAuth.issueCookie(body.username) });
+    return json(res, 200, { authenticated: true }, { 'set-cookie': sessionAuth.issueCookie(body.username, role) });
   }
   if (url.pathname === '/api/auth/logout') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -208,6 +212,7 @@ async function routeApi(req, res, url) {
   }
   if (url.pathname === '/api/auth/callback') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (sessionAuth.getSession(req)?.role !== 'admin') return json(res, 403, { error: 'Otorisasi toko harus dimulai dari akun admin.' });
     const code = url.searchParams.get('code');
     const shopId = url.searchParams.get('shop_id');
     const mainAccountId = url.searchParams.get('main_account_id');
@@ -246,10 +251,14 @@ async function routeApi(req, res, url) {
   if (!sessionAuth.isAuthenticated(req)) return json(res, 401, { error: 'Silakan masuk untuk melanjutkan.' });
   if (url.pathname === '/api/status') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (sessionAuth.getSession(req)?.role === 'reviewer') {
+      return json(res, 200, { configured: false, connected: false, shopId: null, reviewer: true });
+    }
     return json(res, 200, { configured: configReady(), connected: Boolean(tokenState.accessToken && tokenState.shopId), shopId: tokenState.shopId || null });
   }
   if (url.pathname === '/api/auth/start') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (sessionAuth.getSession(req)?.role !== 'admin') return json(res, 403, { error: 'Akun reviewer tidak dapat menghubungkan toko.' });
     if (!configReady()) return json(res, 503, { error: 'Partner ID dan Partner Key Shopee belum dikonfigurasi di server.' });
     const { state, nonce } = createOAuthState();
     res.writeHead(302, {
@@ -261,6 +270,7 @@ async function routeApi(req, res, url) {
   }
   if (url.pathname === '/api/shop/overview') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (sessionAuth.getSession(req)?.role !== 'admin') return json(res, 403, { error: 'Akun reviewer hanya dapat melihat data demo.' });
     if (!(await ensureValidToken())) return json(res, 401, { error: 'Toko belum terhubung.' });
     return json(res, 200, await fetchStoreOverview(client()));
   }
