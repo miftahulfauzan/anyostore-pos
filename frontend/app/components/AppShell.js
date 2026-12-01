@@ -10,8 +10,9 @@ import {
   BadgeDollarSign,
   Boxes,
   ChartNoAxesCombined,
-  Globe,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   History,
   LayoutDashboard,
@@ -41,7 +42,7 @@ import BranchSwitcher from './BranchSwitcher';
 // Jika field `roles` tidak ada → tampil untuk semua role login.
 const navigation = [
   {
-    label: 'OPERASIONAL',
+    label: 'Operasional',
     items: [
       { href: '/pos', label: 'POS', icon: ShoppingCart },
       { href: '/dashboard', label: 'Dasbor', icon: LayoutDashboard },
@@ -50,7 +51,7 @@ const navigation = [
     ],
   },
   {
-    label: 'PRODUK & INVENTORI',
+    label: 'Produk & inventori',
     items: [
       { href: '/inventory/dashboard', label: 'Dashboard Stok', icon: LayoutDashboard, roles: ['owner', 'manager', 'admin'] },
       { href: '/products', label: 'Daftar Produk', icon: Package, roles: ['owner', 'manager', 'admin', 'gudang'] },
@@ -77,7 +78,7 @@ const navigation = [
     ],
   },
   {
-    label: 'BISNIS',
+    label: 'Bisnis',
     items: [
       { href: '/reports', label: 'Laporan', icon: ChartNoAxesCombined, roles: ['owner', 'manager', 'admin'] },
       { href: '/finance', label: 'Keuangan', icon: WalletCards, roles: ['owner', 'manager', 'admin'] },
@@ -88,7 +89,7 @@ const navigation = [
     ],
   },
   {
-    label: 'ADMINISTRASI',
+    label: 'Administrasi',
     items: [
       { href: '/commissions', label: 'Komisi Staf', icon: BadgeDollarSign, roles: ['owner', 'manager', 'admin'] },
       { href: '/users', label: 'Pegawai & Akses', icon: Users, roles: ['owner'] },
@@ -105,13 +106,13 @@ const navigation = [
 // sementara role toko/owner tetap memakai navigasi umum di atas.
 const warehouseNavigation = [
   {
-    label: 'UTAMA',
+    label: 'Utama',
     items: [
       { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['gudang'], tone: 'green' },
     ],
   },
   {
-    label: 'TRANSAKSI',
+    label: 'Transaksi',
     items: [
       { href: '/products', label: 'Master Produk', icon: Tags, roles: ['gudang'], tone: 'purple' },
       { href: '/inventory/incoming', label: 'Stock Masuk', icon: ArrowDownToLine, roles: ['gudang'], tone: 'blue' },
@@ -120,7 +121,7 @@ const warehouseNavigation = [
     ],
   },
   {
-    label: 'GUDANG',
+    label: 'Gudang',
     items: [
       { href: '/inventory', label: 'Manajemen Gudang', icon: Boxes, roles: ['gudang'], tone: 'blue' },
       { href: '/inventory/transfers', label: 'Transfer Gudang', icon: ArrowRightLeft, roles: ['gudang'], tone: 'cyan' },
@@ -128,7 +129,7 @@ const warehouseNavigation = [
     ],
   },
   {
-    label: 'LAINNYA',
+    label: 'Lainnya',
     items: [
       { href: '/inventory/mutation-report', label: 'Riwayat Mutasi', icon: History, roles: ['gudang'], tone: 'blue' },
       { href: '/inventory/movements', label: 'Laporan Lainnya', icon: ChartNoAxesCombined, roles: ['gudang'], tone: 'pink' },
@@ -247,7 +248,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
         if (shouldOpen && !next[key]) { next[key] = true; changed = true; }
         if (!shouldOpen && next[key]) { next[key] = false; changed = true; }
       }
-      if (activeSubmenu && !next['PRODUK & INVENTORI']) { next['PRODUK & INVENTORI'] = true; changed = true; }
+      if (activeSubmenu && !next['Produk & inventori']) { next['Produk & inventori'] = true; changed = true; }
       return changed ? next : current;
     });
   }, [pathname, search, setOpenGroups]);
@@ -391,9 +392,20 @@ export default function AppShell({ title, eyebrow, actions, children }) {
               {role === 'gudang' ? <div className="warehouse-nav-label">{group.label}</div> : <button
                 type="button"
                 className="nav-group-toggle"
-                onClick={() => setOpenGroups((current) => ({ ...current, [group.label]: !groupIsOpen(group) }))}
-                aria-label={group.label}
+                onClick={() => {
+                  if (collapsed && window.matchMedia('(min-width: 821px)').matches) {
+                    toggleCollapse();
+                    setTooltip(null);
+                    setOpenGroups((current) => ({
+                      ...current,
+                      ...Object.fromEntries(visibleNavigation.map((item) => [item.label, item.label === group.label])),
+                    }));
+                    return;
+                  }
+                  setOpenGroups((current) => ({ ...current, [group.label]: !groupIsOpen(group) }));
+                }}
                 aria-expanded={groupIsOpen(group)}
+                {...tooltipProps(group.label)}
               >
                 <span>{group.label}</span>
                 <ChevronDown aria-hidden="true" size={14} className={groupIsOpen(group) ? 'chevron-open' : ''} />
@@ -409,7 +421,19 @@ export default function AppShell({ title, eyebrow, actions, children }) {
                     <button
                       type="button"
                       className={'nav-subgroup-toggle' + (active ? ' active' : '')}
-                      onClick={() => setOpenGroups((current) => ({ ...current, [submenuKey]: !opened }))}
+                      onClick={() => {
+                        if (collapsed && window.matchMedia('(min-width: 821px)').matches) {
+                          toggleCollapse();
+                          setTooltip(null);
+                          setOpenGroups((current) => ({
+                            ...current,
+                            ...Object.fromEntries(visibleNavigation.map((navGroup) => [navGroup.label, navGroup.label === group.label])),
+                            [submenuKey]: true,
+                          }));
+                          return;
+                        }
+                        setOpenGroups((current) => ({ ...current, [submenuKey]: !opened }));
+                      }}
                       aria-label={item.label}
                       aria-expanded={opened}
                       {...tooltipProps(item.label)}
@@ -430,7 +454,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
           <span className="sidebar-store-dot" aria-hidden="true" />
           <div><strong>{userName || 'Sesi aktif'}</strong><small>{role ? roleLabel(role) : 'Kelola toko dengan aman'}</small></div>
           <button type="button" className="collapse-toggle" onClick={() => { toggleCollapse(); setTooltip(null); }} aria-expanded={!collapsed} {...tooltipProps(collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar')}>
-            <ChevronDown aria-hidden="true" size={16} style={{ transform: collapsed ? 'rotate(90deg)' : 'rotate(-90deg)', transition: 'transform .2s' }} />
+            {collapsed ? <ChevronRight aria-hidden="true" size={18} /> : <ChevronLeft aria-hidden="true" size={18} />}
           </button>
         </div>
         <button type="button" className="logout" onClick={logout} {...tooltipProps('Keluar')}><LogOut aria-hidden="true" size={15} /> <span>Keluar</span></button>

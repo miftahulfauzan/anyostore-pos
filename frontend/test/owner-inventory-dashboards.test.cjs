@@ -7,7 +7,7 @@ const source = (relativePath) => fs.readFileSync(path.join(__dirname, '..', rela
 
 test('sidebar has a separate stock dashboard destination under inventory', () => {
   const shell = source('app/components/AppShell.js');
-  const inventoryGroup = shell.match(/label: 'PRODUK & INVENTORI',[\s\S]*?\n  \},/);
+  const inventoryGroup = shell.match(/label: 'Produk & inventori',[\s\S]*?\n  \},/);
   assert.ok(inventoryGroup);
   assert.match(inventoryGroup[0], /href: '\/inventory\/dashboard', label: 'Dashboard Stok'/);
   assert.match(inventoryGroup[0], /roles: \['owner', 'manager', 'admin'\]/);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 import SafeImage from '../components/SafeImage';
+import { localDateString } from '../lib/local-date';
 import { RECEIPT_SAMPLE, isOn, receiptPreviewRows } from '../lib/receipt-template';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
@@ -409,7 +410,7 @@ export default function StoreSettingsPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `anyostore-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = `anyostore-backup-${localDateString()}.json`;
       link.click();
       URL.revokeObjectURL(url);
       setMessage('Backup diunduh.');

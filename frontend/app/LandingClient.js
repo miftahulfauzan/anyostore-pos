@@ -765,7 +765,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           </div>
         </div>
         <div className="landing-footer-bottom">
-          <span>© {today.slice(0, 4) || new Date().getFullYear()} Anyostore</span>
+          <span>© {today ? `${today.slice(0, 4)} ` : ''}Anyostore</span>
           <span>{wholesaleCopy ? 'Grosir denim wanita' : 'Denim wanita'}</span>
         </div>
       </footer>
