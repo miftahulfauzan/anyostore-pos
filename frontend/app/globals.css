@@ -6979,7 +6979,10 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
     gap: 4px;
     overflow-y: auto;
     overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
+  .sidebar .side-nav::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .sidebar .collapse-toggle {
     width: 40px;
     min-width: 40px;

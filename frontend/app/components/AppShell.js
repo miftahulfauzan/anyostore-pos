@@ -187,7 +187,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
   }
 
   function tooltipProps(label) {
-    return { title: label, 'aria-label': label,
+    return { 'aria-label': label,
       onMouseEnter: (event) => showTooltip(event, label), onFocus: (event) => showTooltip(event, label),
       onMouseLeave: () => setTooltip(null), onBlur: () => setTooltip(null),
       onKeyDown: (event) => { if (event.key === 'Escape') setTooltip(null); },
