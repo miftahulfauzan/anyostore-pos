@@ -879,6 +879,7 @@ router.get('/incoming/targets', authorize('owner','manager','admin','gudang'), a
 // Katalog untuk UI stok: satu stok per produk dan gudang. Variasi produk
 // hanya untuk media, jadi picker tidak perlu mengambil saldo per varian.
 router.get('/incoming/products', authorize('owner','manager','admin','gudang'), async (req,res,next)=>{try{
+  res.set('Cache-Control', 'no-store');
   let requested=Number(req.query.branch_id),branchId=req.user.branch_id;
   if(req.user.role==='owner'&&Number.isInteger(requested)){branchId=requested;}
   else if(req.user.role==='gudang'&&Number.isInteger(requested)){const[b]=await db.execute('SELECT id FROM branches WHERE id=? AND is_active=TRUE',[requested]);if(b[0])branchId=requested;}

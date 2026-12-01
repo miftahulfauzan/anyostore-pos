@@ -268,7 +268,8 @@ test('route keeps rollback guard and uses compensating mutation reference', () =
   const source = fs.readFileSync(require.resolve('../src/routes/inventory-control'), 'utf8');
   assert.match(source, /await c\.rollback\(\)/);
   assert.match(source, /if \(after < 0\) \{/);
-  assert.match(source, /const name = productName \|\| `produk #\$\{productId\}`/);
+  assert.match(source, /SELECT name FROM products WHERE id = \? LIMIT 1/);
+  assert.match(source, /name = name \|\| `produk #\$\{productId\}`/);
   assert.match(source, /Stok gudang untuk \$\{name\} tidak cukup/);
   assert.match(source, /transfer_cancel/);
   assert.match(source, /cancelled_by/);

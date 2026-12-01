@@ -305,18 +305,25 @@ export default function TransferPage() {
   }), [warehouses, user?.role, activeBranchId]);
   const whLabel = formatTransferLocationLabel;
 
+  async function fetchProducts(warehouseId, warehouseList = warehouses) {
+    const wh = warehouseList.find((w) => String(w.id) === String(warehouseId));
+    const response = await fetch(
+      `${api}/inventory/incoming/products?branch_id=${wh?.branch_id || ''}&warehouse_id=${warehouseId}`,
+      { headers: h(), cache: 'no-store' },
+    );
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.message || 'Saldo gudang asal tidak dapat dimuat.');
+    return body.data || [];
+  }
+
   async function loadProducts(warehouseId, warehouseList = warehouses) {
     const requestId = productsLoadSequence.current.next();
     setProducts([]);
     if (!warehouseId) { setProductsLoading(false); return; }
     setProductsLoading(true);
     try {
-      const wh = warehouseList.find((w) => String(w.id) === String(warehouseId));
-      const r = await fetch(`${api}/inventory/incoming/products?branch_id=${wh?.branch_id || ''}&warehouse_id=${warehouseId}`, { headers: h() });
-      const b = await r.json();
-      if (!r.ok) throw new Error(b.message);
+      const loadedProducts = await fetchProducts(warehouseId, warehouseList);
       if (!productsLoadSequence.current.isCurrent(requestId)) return;
-      const loadedProducts = b.data || [];
       const stockByProduct = new Map(loadedProducts.map((product) => [String(product.id), Number(product.stock || 0)]));
       setProducts(loadedProducts);
       setCart((current) => current.map((item) => stockByProduct.has(String(item.product_id))
@@ -457,7 +464,7 @@ export default function TransferPage() {
 
   function addToCart(product, qty = 1) {
     // Stok per produk; transfer tidak memilih varian.
-    if (productsLoading) return;
+    if (productsLoading || saving) return;
     const key = String(product.id);
     setCart((cur) => {
       const found = cur.find((c) => c.key === key);
@@ -466,6 +473,7 @@ export default function TransferPage() {
     });
   }
   function setQty(key, value) {
+    if (saving) return;
     const q = Number(value);
     setCart((cur) => cur.flatMap((c) => (c.key === key ? (q > 0 ? [{ ...c, quantity: q }] : []) : [c])));
   }
@@ -532,15 +540,24 @@ export default function TransferPage() {
 
   async function submit() {
     if (!from || !to || from === to) return setMessage('Pilih gudang asal dan tujuan yang berbeda.');
-    const shortItem = cart.find((item) => Number(item.quantity) > Number(item.stock || 0));
-    if (shortItem) {
-      return setMessage(`Stok gudang asal untuk ${shortItem.name} tidak cukup: tersedia ${Number(shortItem.stock || 0)} pcs, diminta ${Number(shortItem.quantity)} pcs.`);
-    }
     const payload = cart.map((c) => ({ product_id: Number(c.product_id), variant_id: undefined, quantity: Number(c.quantity) }));
     if (!payload.length) return setMessage('Belum ada produk di keranjang.');
     setSaving(true);
     setMessage('');
     try {
+      const freshProducts = await fetchProducts(from);
+      const stockByProduct = new Map(freshProducts.map((product) => [String(product.id), Number(product.stock || 0)]));
+      setProducts(freshProducts);
+      setCart((current) => current.map((item) => ({
+        ...item,
+        stock: stockByProduct.get(String(item.product_id)) ?? 0,
+      })));
+      const shortItem = cart.find((item) => Number(item.quantity) > (stockByProduct.get(String(item.product_id)) ?? 0));
+      if (shortItem) {
+        const available = stockByProduct.get(String(shortItem.product_id)) ?? 0;
+        setMessage(`Stok gudang asal untuk ${shortItem.name} tidak cukup: tersedia ${available} pcs, diminta ${Number(shortItem.quantity)} pcs.`);
+        return;
+      }
       const fromWh = warehouses.find((w) => String(w.id) === String(from));
       const toWh = warehouses.find((w) => String(w.id) === String(to));
       const isInter = fromWh && toWh && String(fromWh.branch_id) !== String(toWh.branch_id);
@@ -585,13 +602,13 @@ export default function TransferPage() {
               setTo(next);
             }
             loadProducts(id);
-          }}>
+          }} disabled={saving}>
             <option value="">Pilih lokasi asal…</option>
             {sourceWarehouses.map((w) => <option key={w.id} value={w.id}>{whLabel(w)}</option>)}
           </select>
         </label>
         <label>Ke (lokasi tujuan)
-          <select required value={to} onChange={(e) => setTo(e.target.value)}>
+          <select required value={to} onChange={(e) => setTo(e.target.value)} disabled={saving}>
             <option value="">Pilih tujuan…</option>
             {targets.map((w) => <option key={w.id} value={w.id}>{whLabel(w)}</option>)}
           </select>
@@ -666,9 +683,10 @@ export default function TransferPage() {
                 }}
                 onClick={(e) => e.currentTarget.select()}
                 onChange={(e) => setQty(c.key, e.target.value)}
+                disabled={saving}
                 aria-label={`Jumlah ${c.name}${c.color ? ` ${c.color}` : ''}`}
               />
-              <button className="mutasi-cart-remove" type="button" onClick={() => setQty(c.key, 0)} aria-label={`Hapus ${c.name}`}>×</button>
+              <button className="mutasi-cart-remove" type="button" onClick={() => setQty(c.key, 0)} disabled={saving} aria-label={`Hapus ${c.name}`}>×</button>
             </div>
           ))}
         </div>
