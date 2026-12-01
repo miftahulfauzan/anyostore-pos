@@ -244,7 +244,10 @@ async function routeApi(req, res, url) {
         errorCode: safeErrorCode,
       });
       if (payload.error === 'error_expire') return json(res, 410, { error: 'Kode otorisasi Shopee sudah kedaluwarsa. Mulai ulang dari tombol Hubungkan Shopee.' });
-      return json(res, 502, { error: 'Gagal mengambil token Shopee. Periksa konfigurasi dan coba lagi.' });
+      return json(res, 502, {
+        error: 'Gagal mengambil token Shopee. Periksa konfigurasi dan coba lagi.',
+        diagnostic: { httpStatus: response.status, errorCode: safeErrorCode },
+      });
     }
     if (!payload.access_token || !payload.refresh_token) return json(res, 502, { error: 'Respons token Shopee tidak lengkap.' });
     tokenState.accessToken = payload.access_token;
