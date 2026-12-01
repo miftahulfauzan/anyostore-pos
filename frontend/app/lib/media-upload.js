@@ -1,11 +1,11 @@
 const MAX_DATA_UPLOAD_SIZE = 3 * 1024 * 1024;
 const MAX_COMPRESS_DIMENSION = 1600;
+export const MAX_PRODUCT_VIDEO_SIZE = 512 * 1024 * 1024;
 
 export function validateDataUpload(file, allowedTypes) {
   if (!file) return 'Pilih file terlebih dahulu.';
   if (!allowedTypes.includes(file.type)) return 'Jenis file tidak didukung.';
-  // Video tetap dibatasi 3 MB. Gambar di atas batas dikompres otomatis oleh compressImage.
-  if (file.type.startsWith('video/') && file.size > MAX_DATA_UPLOAD_SIZE) return 'Ukuran video maksimal 3 MB.';
+  if (file.type.startsWith('video/') && file.size > MAX_PRODUCT_VIDEO_SIZE) return 'Ukuran video maksimal 512 MB.';
   return '';
 }
 
@@ -72,7 +72,12 @@ export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimens
 }
 
 // Upload media. Gambar besar otomatis dikompres sebelum dikirim.
-export async function uploadMediaData(url, file) {
+export async function uploadMediaData(url, file, videoOptions) {
+  if (file?.type.startsWith('video/')) {
+    const videoUrl = url.replace(/\/media-data(?=\?|$)/, '/video');
+    if (videoUrl === url) throw new Error('Endpoint video produk tidak valid');
+    return uploadProductVideo(videoUrl, file, videoOptions);
+  }
   let dataUrl;
   let contentType = file.type;
   let filename = file.name;
@@ -96,6 +101,32 @@ export async function uploadMediaData(url, file) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.message || 'Media gagal diunggah');
   return body;
+}
+
+export function uploadProductVideo(url, file, { onProgress, onProcessing } = {}) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const formData = new FormData();
+    formData.append('video', file, file.name);
+    request.open('POST', url);
+    request.withCredentials = true;
+    request.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    });
+    request.upload.addEventListener('load', () => onProcessing?.());
+    request.addEventListener('load', () => {
+      let body = {};
+      try { body = JSON.parse(request.responseText || '{}'); } catch {}
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(body.message || 'Video gagal diunggah atau dikompres'));
+        return;
+      }
+      resolve(body);
+    });
+    request.addEventListener('error', () => reject(new Error('Koneksi terputus saat mengunggah video')));
+    request.addEventListener('abort', () => reject(new Error('Unggahan video dibatalkan')));
+    request.send(formData);
+  });
 }
 
 export { MAX_DATA_UPLOAD_SIZE };

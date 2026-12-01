@@ -1,8 +1,13 @@
 const express = require('express');
+const crypto = require('crypto');
+const fs = require('fs');
 const multer = require('multer');
+const os = require('os');
+const path = require('path');
 const db = require('../db');
 const { authenticate, authorize } = require('../auth');
-const { assertValidUpload, createMediaUpload, decodeDataUpload, discardUploadedFile, persistUploadedFile, removeMedia, copyMediaFile } = require('../media-storage');
+const { assertValidUpload, createMediaUpload, decodeDataUpload, discardUploadedFile, persistUploadedFile, persistUploadedPath, removeMedia, copyMediaFile } = require('../media-storage');
+const { transcodeProductVideo } = require('../product-video-transcode');
 const { money } = require('../money');
 const { deleteCatalogProduct, productCapabilities } = require('../product-lifecycle');
 const { loadProductRackLocations } = require('../product-rack-locations');
@@ -21,6 +26,67 @@ const dataUploadOptions = {
   fileSize: 3 * 1024 * 1024,
   mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'],
 };
+const MAX_PRODUCT_VIDEO_BYTES = 512 * 1024 * 1024;
+const videoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, _file, callback) => callback(null, req.videoTempDirectory),
+    filename: (_req, _file, callback) => callback(null, crypto.randomUUID()),
+  }),
+  limits: { fileSize: MAX_PRODUCT_VIDEO_BYTES, files: 1, fields: 0, parts: 1 },
+  fileFilter: (_req, file, callback) => callback(null, ['video/mp4', 'video/webm'].includes(file.mimetype)),
+});
+async function removeVideoTempDirectory(req) {
+  const directory = req.videoTempDirectory;
+  req.videoTempDirectory = null;
+  if (directory) await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+}
+async function prepareVideoTempDirectory(req, _res, next) {
+  try {
+    req.videoTempDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'anyostore-video-'));
+    await fs.promises.chmod(req.videoTempDirectory, 0o700);
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+function receiveProductVideo(req, res, next) {
+  videoUpload.single('video')(req, res, (error) => {
+    if (!error) return next();
+    removeVideoTempDirectory(req).finally(() => {
+      if (res.destroyed) return;
+      if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+        res.status(413).json({ success: false, message: 'Ukuran video maksimal 512 MB.' });
+        return;
+      }
+      if (error instanceof multer.MulterError) {
+        res.status(400).json({ success: false, message: 'Unggahan video tidak valid.' });
+        return;
+      }
+      next(error);
+    });
+  });
+}
+async function checkProductVideoTarget(req, res, next) {
+  try {
+    const branchId = writableBranchId(req);
+    const [products] = await db.execute(
+      'SELECT id FROM products WHERE id = ? AND branch_id = ? AND is_active = TRUE',
+      [req.params.id, branchId],
+    );
+    if (!products[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
+    const [counts] = await db.execute(
+      "SELECT COUNT(*) AS videos FROM product_photos WHERE product_id = ? AND variant_id IS NULL AND media_type = 'video'",
+      [products[0].id],
+    );
+    if (Number(counts[0]?.videos || 0) >= 1) {
+      return res.status(409).json({ success: false, message: 'Produk sudah memiliki video. Hapus video lama terlebih dahulu.' });
+    }
+    req.productVideoTarget = { branchId, productId: products[0].id };
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
 const excelUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 4 },
@@ -548,6 +614,64 @@ router.post('/:id/media-data', authorize('owner', 'manager', 'admin', 'gudang'),
     res.status(201).json({ success: true, data: { id: result.insertId, path: publicPath, media_type: mediaType } });
   } catch (error) { next(error); }
 });
+
+router.post(
+  '/:id/video',
+  authorize('owner', 'manager', 'admin', 'gudang'),
+  checkProductVideoTarget,
+  prepareVideoTempDirectory,
+  receiveProductVideo,
+  async (req, res, next) => {
+    let connection;
+    let transactionStarted = false;
+    let publicPath = null;
+    try {
+      if (!req.file) return res.status(400).json({ success: false, message: 'Pilih video MP4 atau WebM.' });
+      await assertValidUpload(req.file);
+      const outputPath = path.join(req.videoTempDirectory, crypto.randomUUID() + '.mp4');
+      const transcode = await transcodeProductVideo(req.file.path, outputPath);
+
+      connection = await db.getConnection();
+      await connection.beginTransaction();
+      transactionStarted = true;
+      const { branchId, productId } = req.productVideoTarget;
+      const [products] = await connection.execute(
+        'SELECT id FROM products WHERE id = ? AND branch_id = ? AND is_active = TRUE FOR UPDATE',
+        [productId, branchId],
+      );
+      if (!products[0]) throw Object.assign(new Error('Produk tidak ditemukan'), { status: 404 });
+      const [counts] = await connection.execute(
+        "SELECT COUNT(*) AS videos FROM product_photos WHERE product_id = ? AND variant_id IS NULL AND media_type = 'video'",
+        [productId],
+      );
+      if (Number(counts[0]?.videos || 0) >= 1) {
+        throw Object.assign(new Error('Produk sudah memiliki video. Hapus video lama terlebih dahulu.'), { status: 409 });
+      }
+
+      publicPath = await persistUploadedPath(
+        transcode.path,
+        'products',
+        transcode.useOriginal ? req.file.mimetype : 'video/mp4',
+      );
+      const filename = path.basename(publicPath);
+      const [result] = await connection.execute(
+        "INSERT INTO product_photos (product_id, filename, path, media_type, is_primary, sort_order) VALUES (?, ?, ?, 'video', FALSE, 0)",
+        [productId, filename, publicPath],
+      );
+      await connection.commit();
+      transactionStarted = false;
+      await removeVideoTempDirectory(req);
+      res.status(201).json({ success: true, data: { id: result.insertId, path: publicPath, media_type: 'video', size_bytes: transcode.size } });
+    } catch (error) {
+      if (transactionStarted) await connection.rollback().catch(() => {});
+      if (publicPath) await removeMedia(publicPath).catch(() => {});
+      next(error);
+    } finally {
+      if (connection) connection.release();
+      await removeVideoTempDirectory(req);
+    }
+  },
+);
 
 // PATCH /api/products/:id/media/:mediaId/image-data — ganti file foto yang sudah ada
 // dengan hasil crop (JPEG 1200x1200 (1:1) dari modal "Atur Foto"). Transform lama direset

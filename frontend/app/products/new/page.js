@@ -18,6 +18,8 @@ export default function NewProductPage() {
   const [imagePreviews, setImagePreviews] = useState(Array(10).fill(''));
   const [videoFile, setVideoFile] = useState(null);
   const [videoPreview, setVideoPreview] = useState('');
+  const [videoProgress, setVideoProgress] = useState(null);
+  const [recoveryProductId, setRecoveryProductId] = useState(null);
   const [tiers, setTiers] = useState([]);
   const [variants, setVariants] = useState([]);
   const headers = () => ({ 'Content-Type': 'application/json'});
@@ -141,9 +143,11 @@ export default function NewProductPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (recoveryProductId) return;
     const formElement = event.currentTarget;
     setSaving(true);
     setMessage('');
+    let createdProductId = null;
     try {
       const response = await fetch(`${apiUrl}/products`, {
         method: 'POST',
@@ -152,10 +156,26 @@ export default function NewProductPage() {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Gagal menyimpan produk');
+      createdProductId = body.data.id;
       // Upload the first selected photo last because every newly uploaded photo
       // becomes primary on the server. The user's Foto 1 remains the cover.
       const selectedMedia = [...imageFiles.filter(Boolean).reverse(), ...(videoFile ? [videoFile] : [])];
-      for (const file of selectedMedia) await uploadMediaData(`${apiUrl}/products/${body.data.id}/media-data`, file);
+      for (const file of selectedMedia) {
+        if (file.type.startsWith('video/')) {
+          setVideoProgress({ phase: 'uploading', percent: 0 });
+          await uploadMediaData(
+            `${apiUrl}/products/${body.data.id}/media-data`,
+            file,
+            {
+              onProgress: (percent) => setVideoProgress({ phase: 'uploading', percent }),
+              onProcessing: () => setVideoProgress({ phase: 'processing', percent: 100 }),
+            },
+          );
+          setVideoProgress(null);
+        } else {
+          await uploadMediaData(`${apiUrl}/products/${body.data.id}/media-data`, file);
+        }
+      }
       setForm(emptyForm);
       setImageFiles(Array(10).fill(null));
       setImagePreviews(Array(10).fill(''));
@@ -163,9 +183,17 @@ export default function NewProductPage() {
       setVideoPreview('');
       setTiers([]);
       setVariants([]);
+      setRecoveryProductId(null);
       formElement.reset();
       setMessage(selectedMedia.length ? 'Produk, varian, foto, dan video berhasil disimpan.' : 'Produk dan varian berhasil disimpan.');
-    } catch (error) { setMessage(error.message); } finally { setSaving(false); }
+    } catch (error) {
+      if (createdProductId) {
+        setRecoveryProductId(createdProductId);
+        setMessage(`Produk berhasil dibuat, tetapi media belum selesai diunggah: ${error.message}`);
+      } else {
+        setMessage(error.message);
+      }
+    } finally { setSaving(false); setVideoProgress(null); }
   }
 
   return (
@@ -225,14 +253,14 @@ export default function NewProductPage() {
             <div className="media-video-row">
               <div className="media-video-head">
                 <span className="media-video-title"><Video aria-hidden="true" size={14} /> Video produk</span>
-                <span className="muted">Maksimal 1 · MP4 atau WebM</span>
+                <span className="muted">Maksimal 1 · MP4/WebM hingga 512 MB</span>
               </div>
               {videoPreview ? (
                 <figure className="media-video-card">
                   <video src={videoPreview} controls muted />
                   <figcaption className="media-card-footer">
                     <span className="media-card-label">Video produk</span>
-                    <button type="button" className="media-action is-danger" onClick={() => { setVideoFile(null); setVideoPreview(''); }} title="Hapus video produk" aria-label="Hapus video produk">
+                    <button type="button" className="media-action is-danger" disabled={saving} onClick={() => { setVideoFile(null); setVideoPreview(''); }} title="Hapus video produk" aria-label="Hapus video produk">
                       <Trash2 aria-hidden="true" size={13} /><span>Hapus</span>
                     </button>
                   </figcaption>
@@ -241,9 +269,16 @@ export default function NewProductPage() {
                 <label className="media-video-add">
                   <Video aria-hidden="true" size={20} />
                   <strong>Tambah video</strong>
-                  <span>MP4 atau WebM, maksimal 1 video</span>
-                  <input type="file" accept="video/mp4,video/webm" onChange={(event) => chooseVideo(event.target.files?.[0])} />
+                  <span>MP4/WebM hingga 512 MB · target sekitar 20 MB, video panjang bisa lebih besar</span>
+                  <input type="file" accept="video/mp4,video/webm" disabled={saving} onChange={(event) => chooseVideo(event.target.files?.[0])} />
                 </label>
+              )}
+              {videoProgress && (
+                <p className="muted" role="status">
+                  {videoProgress.phase === 'uploading'
+                    ? 'Mengunggah video… ' + videoProgress.percent + '%'
+                    : 'Unggahan selesai; sedang menyiapkan video dengan kualitas tinggi…'}
+                </p>
               )}
             </div>
           </section>
@@ -259,8 +294,9 @@ export default function NewProductPage() {
             {variants.length > 0 && <div className="variant-list">{variants.map((variant, index) => <div className="variant-row" key={index}><label>Warna<input value={variant.color} onChange={(event) => updateVariant(index, 'color', event.target.value)} placeholder="Contoh: Navy" required /></label><label>SKU varian<input value={variant.sku} onChange={(event) => updateVariant(index, 'sku', event.target.value)} placeholder="Opsional" /></label><button className="remove-variant" type="button" onClick={() => setVariants((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Hapus varian ${index + 1}`}><X aria-hidden="true" size={16} /></button></div>)}</div>}
           </section>
           <section className="wholesale-section"><div className="section-heading"><div><h3>Harga grosir</h3><p>Berlaku otomatis saat pembelian mencapai jumlah minimum.</p></div><button type="button" className="secondary small" onClick={() => setTiers((current) => [...current, { min_qty: '', max_qty: '', price: '' }])}>Tambah tingkat</button></div>{tiers.map((tier, index) => <div className="wholesale-row" key={index}><label>Min. qty<input type="number" min="1" value={tier.min_qty} onChange={(event) => updateTier(index, 'min_qty', event.target.value)} required /></label><label>Maks. qty<input type="number" min="1" value={tier.max_qty} onChange={(event) => updateTier(index, 'max_qty', event.target.value)} placeholder="Tanpa batas" /></label><label>Harga/unit<input type="number" min="0" value={tier.price} onChange={(event) => updateTier(index, 'price', event.target.value)} required /></label><button type="button" className="remove-tier" onClick={() => setTiers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Hapus</button></div>)}</section>
-          <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Produk'}</button><a href="/products">Batal</a></div>
+          <div className="form-actions"><button type="submit" disabled={saving || Boolean(recoveryProductId)}>{saving ? 'Menyimpan…' : recoveryProductId ? 'Produk Sudah Dibuat' : 'Simpan Produk'}</button><a href="/products">Batal</a></div>
           {message && <p className="message" role="status">{message}</p>}
+          {recoveryProductId && <p className="message" role="status"><a href={`/products/${recoveryProductId}/edit`}>Buka produk untuk melanjutkan unggah media</a></p>}
         </form>
       </section>
     </AppShell>

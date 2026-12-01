@@ -362,6 +362,7 @@ export default function EditProductPage() {
   const [variants, setVariants] = useState([]);
   const [media, setMedia] = useState([]);
   const [mediaUploading, setMediaUploading] = useState(false);
+  const [videoUploadProgress, setVideoUploadProgress] = useState(null);
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -443,11 +444,26 @@ export default function EditProductPage() {
     if (invalid) { setMessage(invalid); return; }
     setMediaUploading(true); setMessage('');
     try {
-      for (const file of selected) await uploadMediaData(`${apiUrl}/products/${productId}/media-data${branchQuery}`, file);
+      for (const file of selected) {
+        if (file.type.startsWith('video/')) {
+          setVideoUploadProgress({ phase: 'uploading', percent: 0 });
+          await uploadMediaData(
+            `${apiUrl}/products/${productId}/media-data${branchQuery}`,
+            file,
+            {
+              onProgress: (percent) => setVideoUploadProgress({ phase: 'uploading', percent }),
+              onProcessing: () => setVideoUploadProgress({ phase: 'processing', percent: 100 }),
+            },
+          );
+          setVideoUploadProgress(null);
+        } else {
+          await uploadMediaData(`${apiUrl}/products/${productId}/media-data${branchQuery}`, file);
+        }
+      }
       const refreshed = await fetch(`${apiUrl}/products/${productId}${branchQuery}`, { headers: headers() }).then((result) => result.json());
       setMedia(refreshed.data?.media || []);
       setMessage('Media produk berhasil diunggah.');
-    } catch (error) { setMessage(error.message); } finally { setMediaUploading(false); }
+    } catch (error) { setMessage(error.message); } finally { setMediaUploading(false); setVideoUploadProgress(null); }
   }
   async function uploadVariantPhoto(variantId, file) {
     if (!file) return;
@@ -619,18 +635,26 @@ export default function EditProductPage() {
                   </label>
                 )}
               </div>
-              {mediaUploading && <p className="muted">Mengunggah media…</p>}
+              {mediaUploading && (
+                <p className="muted" role="status">
+                  {videoUploadProgress?.phase === 'uploading'
+                    ? 'Mengunggah video… ' + videoUploadProgress.percent + '%'
+                    : videoUploadProgress?.phase === 'processing'
+                      ? 'Unggahan selesai; sedang menyiapkan video dengan kualitas tinggi…'
+                      : 'Mengunggah media…'}
+                </p>
+              )}
               <div className="media-video-row">
                 <div className="media-video-head">
                   <span className="media-video-title"><Video aria-hidden="true" size={14} /> Video produk</span>
-                  <span className="muted">Maksimal 1 · MP4 atau WebM</span>
+                  <span className="muted">Maksimal 1 · MP4/WebM hingga 512 MB</span>
                 </div>
                 {productVideo ? (
                   <figure className="media-video-card">
                     <video controls preload="metadata" src={mediaUrl(productVideo.path)} />
                     <figcaption className="media-card-footer">
                       <span className="media-card-label">Video produk</span>
-                      <button type="button" className="media-action is-danger" onClick={() => deleteMedia(productVideo.id, 'video')} title="Hapus video produk" aria-label="Hapus video produk">
+                      <button type="button" className="media-action is-danger" disabled={mediaUploading} onClick={() => deleteMedia(productVideo.id, 'video')} title="Hapus video produk" aria-label="Hapus video produk">
                         <Trash2 aria-hidden="true" size={13} /><span>Hapus</span>
                       </button>
                     </figcaption>
@@ -639,7 +663,7 @@ export default function EditProductPage() {
                   <label className="media-video-add">
                     <Video aria-hidden="true" size={20} />
                     <strong>Tambah video</strong>
-                    <span>MP4 atau WebM, maksimal 1 video</span>
+                    <span>MP4/WebM hingga 512 MB · target sekitar 20 MB, video panjang bisa lebih besar</span>
                     <input type="file" accept="video/mp4,video/webm" disabled={mediaUploading} onChange={(event) => uploadMedia(event.target.files)} />
                   </label>
                 )}

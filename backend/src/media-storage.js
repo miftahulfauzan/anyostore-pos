@@ -121,6 +121,31 @@ async function persistUploadedFile(file, folder) {
   return `/uploads/${key}`;
 }
 
+async function persistUploadedPath(filePath, folder, mimetype) {
+  const normalizedType = normalizeMimeType(mimetype);
+  const extension = extensionForMime(normalizedType);
+  if (!extension) throw Object.assign(new Error('Format media tidak didukung'), { status: 400 });
+  const file = { mimetype: normalizedType, originalname: 'video' + extension };
+  if (useDatabase()) {
+    const stats = await fs.promises.stat(filePath);
+    const [limits] = await db.execute('SELECT @@max_allowed_packet AS max_allowed_packet');
+    const maxPacket = Number(limits[0]?.max_allowed_packet || 0);
+    const base64Bytes = 4 * Math.ceil(stats.size / 3);
+    if (maxPacket > 0 && base64Bytes > maxPacket * 0.75) {
+      throw Object.assign(new Error('Hasil kompresi terlalu besar untuk penyimpanan media saat ini'), { status: 413 });
+    }
+    file.buffer = await fs.promises.readFile(filePath);
+    return persistUploadedFile(file, folder);
+  }
+
+  const directory = path.join(process.cwd(), 'uploads', folder);
+  await fs.promises.mkdir(directory, { recursive: true });
+  const filename = makeFilename(file);
+  const destination = path.join(directory, filename);
+  await fs.promises.copyFile(filePath, destination, fs.constants.COPYFILE_EXCL);
+  return '/uploads/' + folder + '/' + filename;
+}
+
 async function removeMedia(publicPath) {
   if (!publicPath?.startsWith('/uploads/')) return;
   if (useDatabase()) {
@@ -203,4 +228,4 @@ async function serveBlob(req, res, next) {
   }
 }
 
-module.exports = { assertValidUpload, createMediaUpload, decodeDataUpload, decodeMediaFromStorage, discardUploadedFile, encodeMediaForStorage, persistUploadedFile, removeMedia, serveBlob, copyMediaFile };
+module.exports = { assertValidUpload, createMediaUpload, decodeDataUpload, decodeMediaFromStorage, discardUploadedFile, encodeMediaForStorage, persistUploadedFile, persistUploadedPath, removeMedia, serveBlob, copyMediaFile };

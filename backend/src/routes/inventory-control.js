@@ -3,6 +3,7 @@ const db = require("../db");
 const { authenticate, authorize } = require("../auth");
 const { copyMediaFile } = require("../media-storage");
 const { adjustStock } = require("../stock");
+const { transferPriceDelta, adjustCopiedPrice } = require("../transfer-price-adjustment");
 const { normalizeTransferSku, makeTargetSku } = require("../transfer-sku");
 const {
   canTransferAcrossBranches,
@@ -720,14 +721,15 @@ router.post(
         await c.commit();
         return res.status(200).json({ success: true, data: request.replay, replayed: true });
       }
+      const warehouseSql = `SELECT w.id,w.branch_id,b.name AS branch_name,b.type AS branch_type
+        FROM warehouses w JOIN branches b ON b.id=w.branch_id WHERE w.id=? AND w.is_active=TRUE`;
+      const canCrossBranches = canTransferAcrossBranches(req.user.role);
       const [source] = await c.execute(
-        canTransferAcrossBranches(req.user.role)
-          ? "SELECT id,branch_id FROM warehouses WHERE id=? AND is_active=TRUE FOR UPDATE"
-          : "SELECT id,branch_id FROM warehouses WHERE id=? AND branch_id=? AND is_active=TRUE FOR UPDATE",
-        canTransferAcrossBranches(req.user.role) ? [fromId] : [fromId, req.user.branch_id],
+        canCrossBranches ? `${warehouseSql} FOR UPDATE OF w` : `${warehouseSql} AND w.branch_id=? FOR UPDATE OF w`,
+        canCrossBranches ? [fromId] : [fromId, req.user.branch_id],
       );
       const [target] = await c.execute(
-        "SELECT id,branch_id FROM warehouses WHERE id=? AND is_active=TRUE FOR UPDATE",
+        `${warehouseSql} FOR UPDATE OF w`,
         [toId],
       );
       if (
@@ -737,6 +739,7 @@ router.post(
       )
         throw fail(400, "Gudang asal atau tujuan tidak valid");
       const branchId = source[0].branch_id;
+      const priceDelta = transferPriceDelta(source[0], target[0]);
       const [t] = await c.execute(
         "INSERT INTO stock_transfers (from_warehouse_id,to_warehouse_id,branch_id,status,notes,created_by,approved_by,approved_at) VALUES (?, ?, ?, 'completed', ?, ?, ?, NOW())",
         [fromId, toId, branchId, notes?.trim() || null, req.user.id, req.user.id],
@@ -788,7 +791,7 @@ router.post(
               p[0].description,
               newSku,
               null,
-              p[0].price,
+              adjustCopiedPrice(p[0].price, priceDelta),
               p[0].cost || 0,
               p[0].min_stock,
               p[0].gender,
@@ -822,7 +825,7 @@ router.post(
             const mappedVariantId = w.variant_id != null ? (variantMap.get(w.variant_id) || null) : null;
             await c.execute(
               "INSERT INTO wholesale_prices (product_id,variant_id,min_qty,max_qty,price,is_active) VALUES (?,?,?,?,?,TRUE)",
-              [newProductId, mappedVariantId, w.min_qty, w.max_qty, w.price],
+              [newProductId, mappedVariantId, w.min_qty, w.max_qty, adjustCopiedPrice(w.price, priceDelta)],
             );
           }
           const [photos] = await c.execute(
