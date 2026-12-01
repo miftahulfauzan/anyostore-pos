@@ -112,6 +112,12 @@ router.get('/products', async (req, res, next) => {
     const offset = (page - 1) * limit;
     const branchId = Number(req.query.branch_id) || null;
     const categoryId = Number(req.query.category_id) || null;
+    const categoryIds = [...new Set(
+      String(req.query.category_ids || '')
+        .split(',')
+        .map((value) => Number(value.trim()))
+        .filter((id) => Number.isSafeInteger(id) && id > 0)
+    )].slice(0, 100);
     const search = (req.query.search || '').trim();
     const sortMap = {
       newest: 'p.created_at DESC',
@@ -140,7 +146,11 @@ router.get('/products', async (req, res, next) => {
 
     let where = 'WHERE p.branch_id=? AND p.is_active=TRUE';
     const params = [effectiveBranchId];
-    if (categoryId) { where += ' AND p.category_id=?'; params.push(categoryId); }
+    const categoryFilter = categoryIds.length ? categoryIds : categoryId ? [categoryId] : [];
+    if (categoryFilter.length) {
+      where += ` AND p.category_id IN (${categoryFilter.map(() => '?').join(',')})`;
+      params.push(...categoryFilter);
+    }
     if (search) {
       // Escape user-provided '\', '%' and '_' so they are treated literally
       const esc = search.replace(/[\\%_]/g, (m) => '\\' + m);

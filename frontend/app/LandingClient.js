@@ -72,9 +72,15 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   const colors = (product.variant_colors || '').split('|').filter(Boolean).slice(0, 4);
   return (
     <article className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
-      <a href={`/produk/${product.id}`} className="pcard-img" onFocus={onEnter} onBlur={onLeave}>
-        <SafeImage key={photo?.path || 'none'} src={photo ? `${api.replace('/api', '')}${photo.path}` : ''} alt={product.name} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
-        {!photos.length && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: T.muted, fontSize: 'var(--fs-sm)', background: '#f3f4f6' }}>Tanpa foto</span>}
+      <a href={`/produk/${product.id}`} className="pcard-img" onFocus={onEnter} onBlur={onLeave} aria-label={`Lihat detail ${product.name}`}>
+        {photo ? (
+          <SafeImage key={photo.path} src={`${api.replace('/api', '')}${photo.path}`} alt={product.name} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
+        ) : (
+          <span className="pcard-photo-placeholder">
+            <span className="pcard-photo-placeholder-icon"><I.box style={{ width: 22, height: 22 }} /></span>
+            <span>Foto belum tersedia</span>
+          </span>
+        )}
         {photos.length > 1 && (
           <span className="pcard-dots">
             {photos.map((p, i) => (
@@ -83,49 +89,46 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
           </span>
         )}
       </a>
-      <button type="button" className={`pcard-add${inCart ? ' has' : ''}`} onClick={() => onAdd(product)} aria-label="Tambah ke keranjang" title="Tambah ke keranjang">
-        <I.cart style={{ width: 15, height: 15 }} />
-        Tambah
-        {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
-      </button>
       <div className="pcard-body">
-        <a href={`/produk/${product.id}`} style={{ textDecoration: 'none', color: 'inherit' }}><strong>{product.name}</strong></a>
+        <a href={`/produk/${product.id}`} className="pcard-title"><strong>{product.name}</strong></a>
         <span className="pcard-price">Rp{Number(product.price || 0).toLocaleString('id-ID')}</span>
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        {colors.length > 0 && <div className="pcard-colors">
           {colors.map((c) => <span key={c} className="pcard-color">{c}</span>)}
-        </div>
-        <div className="pcard-market-actions">
-          {(marketplace?.shopee || marketplace?.tiktok) && (
-            <div className="pcard-market">
-              {marketplace.shopee && (
-                <a
-                  className="pcard-market-tag pcard-market-shopee"
-                  href={marketplace.shopee}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  title="Cari produk ini di toko Shopee kami"
-                >
-                  <ShopeeMark size={18} /> Shopee
-                </a>
-              )}
-              {marketplace.tiktok && (
-                <a
-                  className="pcard-market-tag pcard-market-tiktok"
-                  href={marketplace.tiktok}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  title="Buka toko TikTok kami"
-                >
-                  <TikTokMark size={18} /> TikTok
-                </a>
-              )}
-            </div>
-          )}
-          <div className="pcard-actions">
-            <a href={`/produk/${product.id}`} className="pcard-btn primary">Lihat Detail</a>
-            <button type="button" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} className="pcard-btn secondary">Chat</button>
+        </div>}
+        <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={`Tambah ${product.name} ke keranjang`} title="Tambah ke keranjang">
+          <I.cart style={{ width: 15, height: 15 }} />
+          <span>Tambah</span>
+          {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
+        </button>
+        {(marketplace?.shopee || marketplace?.tiktok || onWa) && (
+          <div className="pcard-market">
+            {marketplace?.shopee && (
+              <a
+                className="pcard-market-tag pcard-market-shopee"
+                href={marketplace.shopee}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                title="Cari produk ini di toko Shopee kami"
+              >
+                <ShopeeMark size={18} /> Shopee
+              </a>
+            )}
+            {marketplace?.tiktok && (
+              <a
+                className="pcard-market-tag pcard-market-tiktok"
+                href={marketplace.tiktok}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                title="Buka toko TikTok kami"
+              >
+                <TikTokMark size={18} /> TikTok
+              </a>
+            )}
+            <button type="button" className="pcard-market-chat" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`}>
+              <I.chat style={{ width: 14, height: 14 }} /> Chat
+            </button>
           </div>
-        </div>
+          )}
       </div>
     </article>
   );
@@ -170,6 +173,19 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   const [settings, setSettings] = useState(null);
   const [categories, setCategories] = useState([]);
   const [cat, setCat] = useState('');
+  const categoryGroups = useMemo(() => {
+    const groups = new Map();
+    categories.forEach((category) => {
+      const name = String(category.name || '').trim().replace(/\s+/g, ' ');
+      const key = name.toLocaleLowerCase('id-ID');
+      if (!key) return;
+      const label = key.replace(/(^|\s)(\S)/g, (_, space, character) => space + character.toLocaleUpperCase('id-ID'));
+      const group = groups.get(key) || { key, label, ids: [] };
+      group.ids.push(String(category.id));
+      groups.set(key, group);
+    });
+    return Array.from(groups.values());
+  }, [categories]);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
@@ -643,7 +659,31 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     }));
   }, [buyerAccount]);
 
-  useEffect(() => { if (!branchReady) return; setLoading(true); const pageSize = [12, 24, 48].includes(Number(settings?.landing_page_size)) ? Number(settings.landing_page_size) : 24; const qs = new URLSearchParams({ limit: String(pageSize), page: String(page), ...(cat ? { category_id: cat } : {}), ...(q ? { search: q } : {}), ...(sort ? { sort } : {}), ...(branchId ? { branch_id: String(branchId) } : {}) }).toString(); fetch(`${api}/public/products?${qs}`).then((r) => r.json()).then((b) => { setProducts(b.data || []); setTotalPages(b.totalPages || 1); setTotal(b.total || 0); }).catch(() => setProducts([])).finally(() => setLoading(false)); }, [cat, q, sort, page, settings?.landing_page_size, branchReady, branchId]);
+  useEffect(() => {
+    if (!branchReady) return;
+    setLoading(true);
+    const pageSize = [12, 24, 48].includes(Number(settings?.landing_page_size)) ? Number(settings.landing_page_size) : 24;
+    const selectedCategory = categoryGroups.find((category) => category.key === cat);
+    const categoryIds = selectedCategory?.ids || [];
+    const qs = new URLSearchParams({
+      limit: String(pageSize),
+      page: String(page),
+      ...(categoryIds.length ? { category_ids: categoryIds.join(',') } : {}),
+      ...(categoryIds.length === 1 ? { category_id: categoryIds[0] } : {}),
+      ...(q ? { search: q } : {}),
+      ...(sort ? { sort } : {}),
+      ...(branchId ? { branch_id: String(branchId) } : {}),
+    }).toString();
+    fetch(`${api}/public/products?${qs}`)
+      .then((response) => response.json())
+      .then((body) => {
+        setProducts(body.data || []);
+        setTotalPages(body.totalPages || 1);
+        setTotal(body.total || 0);
+      })
+      .catch(() => setProducts([]))
+      .finally(() => setLoading(false));
+  }, [cat, categoryGroups, q, sort, page, settings?.landing_page_size, branchReady, branchId]);
   const pages = useMemo(() => { const tp = totalPages; let s = Math.max(1, page - 2); let e = Math.min(tp, s + 4); s = Math.max(1, e - 4); const o = []; for (let i = s; i <= e; i++) o.push(i); return o; }, [page, totalPages]);
   return (
     <div id="main-content" style={{ background: T.bg, color: T.black, minHeight: '100vh', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
@@ -656,17 +696,20 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       {/* 2. Header */}
       <header className="site-header" style={{ position: 'sticky', top: 0, zIndex: 40 }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 20px', height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <a href={basePath} aria-label={wholesaleCopy ? 'Landing grosir' : 'Landing reseller'} style={{ fontSize: 18, fontWeight: 800, color: T.black, textDecoration: 'none', letterSpacing: '-.02em' }}>ANYOSTORE</a>
-          <nav style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <a href="#produk" style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: T.muted, textDecoration: 'none', padding: '8px 12px', borderRadius: 6, transition: 'color .2s' }} onMouseOver={(e) => e.target.style.color = T.black} onMouseOut={(e) => e.target.style.color = T.muted}>Produk</a>
+        <div className="site-header-inner">
+          <a className="site-brand" href={basePath} aria-label={wholesaleCopy ? 'Landing grosir' : 'Landing reseller'}>ANYOSTORE</a>
+          <nav className="site-nav" aria-label="Navigasi utama">
+            <a className="site-nav-link site-nav-products" href="#produk" onMouseOver={(e) => e.target.style.color = T.black} onMouseOut={(e) => e.target.style.color = T.muted}>Produk</a>
             {isResellerOrder && (
-              <a href={buyerAccount ? '/akun' : '/masuk'} style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: T.muted, textDecoration: 'none', padding: '8px 12px', borderRadius: 6 }}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>
+              <a className="site-nav-link" href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>
             )}
             {isResellerOrder && (
-              <a href="/lacak" style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: T.muted, textDecoration: 'none', padding: '8px 12px', borderRadius: 6 }}>Lacak</a>
+              <a className="site-nav-link" href="/lacak">Lacak</a>
             )}
-            <button type="button" onClick={() => pickWa('')} style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: '#fff', background: T.blue, padding: '9px 18px', borderRadius: 6, textDecoration: 'none', transition: 'all .2s', boxShadow: '0 2px 8px rgba(30,58,95,.25)' }} className="hero-btn">Hubungi Admin</button>
+            <button type="button" onClick={() => pickWa('')} className="hero-btn site-nav-chat">
+              <span className="site-nav-chat-desktop">Hubungi Admin</span>
+              <span className="site-nav-chat-mobile">Chat Admin</span>
+            </button>
           </nav>
         </div>
       </header>
@@ -683,39 +726,43 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         </div>
         <div className="feature-item">
           <span className="feature-icon"><I.chat style={{ width: 20, height: 20 }} /></span>
-          <span><strong>Konsultasi via WhatsApp</strong><span className="feature-desc">Admin siap membantu Anda</span></span>
+          <span><strong className="feature-title-long">Konsultasi via WhatsApp</strong><strong className="feature-title-short">Chat admin</strong><span className="feature-desc">Admin siap membantu Anda</span></span>
         </div>
       </div>
 
-      {/* 5. Category chips */}
-      {categories.length > 0 && (
-        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '8px 16px 4px', display: 'flex', gap: 8, overflowX: 'auto' }}>
-          <button type="button" onClick={() => { setCat(''); setPage(1); }} style={{ padding: '8px 16px', borderRadius: 999, border: `1px solid ${!cat ? T.black : T.border}`, background: !cat ? T.black : T.card, color: !cat ? T.white : T.muted, fontSize: 'var(--fs-md)', fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, transition: 'all .2s' }}>Semua</button>
-          {categories.map((c) => (
-            <button type="button" key={c.id} onClick={() => { setCat(String(c.id)); setPage(1); }} style={{ padding: '8px 16px', borderRadius: 999, border: `1px solid ${String(c.id) === cat ? T.black : T.border}`, background: String(c.id) === cat ? T.black : T.card, color: String(c.id) === cat ? T.white : T.muted, fontSize: 'var(--fs-md)', fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, transition: 'all .2s' }}>{c.name}</button>
-          ))}
-        </div>
-      )}
-
       {/* 6. Katalog */}
-      <section id="produk" style={{ maxWidth: 1200, margin: '0 auto', padding: '32px 16px 48px' }}>
-        <div style={{ marginBottom: 20 }}>
-          <h2 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: T.black }}>Produk Kami</h2>
-          <p style={{ margin: '4px 0 0', fontSize: 14, color: T.muted }}>{total} produk tersedia</p>
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 28 }}>
-          <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 180 }}>
-            <I.search style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', width: 16, height: 16, color: T.muted, pointerEvents: 'none' }} />
-            <input aria-label="Cari produk" placeholder="Cari produk…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} style={{ width: '100%', height: 44, paddingLeft: 40, paddingRight: 14, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, fontSize: 14 }} />
+      <section id="produk" className="catalog-section">
+        <div className="catalog-heading">
+          <div>
+            <h2>Produk Kami</h2>
+            <p>{total} produk tersedia</p>
           </div>
-          <select value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }} style={{ height: 44, minWidth: 140, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, fontSize: 'var(--fs-md)', padding: '0 12px' }}>
-            <option value="">Semua kategori</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} style={{ height: 44, minWidth: 140, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, fontSize: 'var(--fs-md)', padding: '0 12px' }}>
+          <select className="catalog-sort" aria-label="Urutkan produk" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
             {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         </div>
+        <div className="product-controls">
+          <div className="catalog-search-wrap">
+            <I.search className="catalog-search-icon" />
+            <input className="catalog-search" aria-label="Cari produk" placeholder="Cari produk…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+          </div>
+        </div>
+        {categoryGroups.length > 0 && (
+          <div className="category-strip" aria-label="Filter kategori">
+            <button type="button" className={'category-chip' + (!cat ? ' active' : '')} aria-pressed={!cat} onClick={() => { setCat(''); setPage(1); }}>Semua</button>
+            {categoryGroups.map((category) => (
+              <button
+                type="button"
+                key={category.key}
+                className={'category-chip' + (category.key === cat ? ' active' : '')}
+                aria-pressed={category.key === cat}
+                onClick={() => { setCat(category.key); setPage(1); }}
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="pcard-grid">
           {loading && Array.from({ length: 8 }).map((_, i) => <div key={i} className="pcard-skeleton" />)}
           {!loading && products.map((p) => <ProductCard key={p.id} product={p} onWa={pickWa} onAdd={openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
@@ -1061,7 +1108,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         </div>
       )}
 
-      <FloatingWA phones={waPhones} message={wholesaleCopy ? "Halo Anyostore, saya ingin order grosir." : "Halo Anyostore, saya ingin order."} />
+      <div className="landing-floating-chat">
+        <FloatingWA phones={waPhones} message={wholesaleCopy ? "Halo Anyostore, saya ingin order grosir." : "Halo Anyostore, saya ingin order."} />
+      </div>
 
       <style>{`
         .site-header { background: rgba(255,255,255,.92); border-bottom: 1px solid rgba(229,231,235,.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
@@ -1083,10 +1132,10 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard { position: relative; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid #e5e7eb; transition: all .3s cubic-bezier(.4,0,.2,1); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
         .pcard:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(15,23,42,.08); border-color: #d1d5db; }
         .pcard:active { transform: scale(.985); }
-        .pcard-add { position: absolute; top: 10px; right: 10px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(30,58,95,.94); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(15,23,42,.35); transition: all .2s; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+        .pcard-add { position: static; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 40px; margin-top: 2px; padding: 0 12px; border: 1px solid #1e3a5f; border-radius: 8px; background: #1e3a5f; color: #fff; font-weight: 700; font-size: var(--fs-sm); cursor: pointer; transition: all .2s; }
         .pcard-add:hover { background: #152d4a; transform: translateY(-1px); }
         .pcard-add.has { background: #152d4a; }
-        .pcard-add-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; }
+        .pcard-add-badge { min-width: 18px; height: 18px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; }
         .cart-fab { position: fixed; right: 16px; bottom: 82px; z-index: 95; width: 56px; height: 56px; border-radius: 999px; border: 0; background: ${T.blue}; color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 28px rgba(15,23,42,.25); transition: all .2s; }
         .cart-fab:hover { transform: translateY(-2px); }
         .cart-fab-badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 5px; border: 2px solid #fff; }
@@ -1105,21 +1154,13 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-body { padding: 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
         .pcard-body strong { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .pcard-price { color: ${T.blue}; font-weight: 700; font-size: 16px; }
-        .pcard-market-actions { display: grid; gap: 8px; margin-top: auto; padding-top: 2px; }
-        .pcard-market { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
-        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-          width: 100%; height: 40px; min-height: 40px; padding: 0 8px; border-radius: 10px;
-          border: 1px solid ${T.border}; background: #fff; color: ${T.black};
-          font-size: 12.5px; font-weight: 700; line-height: 1; text-decoration: none;
-          transition: border-color .12s ease, box-shadow .12s ease, background .12s ease; }
-        .pcard-market-tag:hover { border-color: ${T.blue}; background: #f8fafc; box-shadow: 0 2px 8px rgba(15,23,42,.10); }
+        .pcard-market { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 2px; }
+        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 32px; color: ${T.muted}; font-size: var(--fs-2xs); font-weight: 650; line-height: 1; text-decoration: none; }
+        .pcard-market-tag:hover { color: ${T.blue}; text-decoration: underline; }
         /* Mark brand memakai file gambar; radius mengikuti bentuk logonya. */
         .pcard-market-shopee img { border-radius: 999px; }
         .pcard-market-tiktok img { border-radius: 5px; }
         .pcard-color { padding: 2px 8px; border-radius: 4px; background: rgba(30,58,95,.08); font-size: 11px; color: #52525b; }
-        .pcard-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        /* Empat tombol satu keluarga: tinggi, radius, dan lebar sama.
-           Lihat Detail tetap denim solid, Chat outline, marketplace outline putih. */
         .pcard-btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 40px; min-height: 40px; padding: 0 8px; border-radius: 10px; font-size: 12.5px; font-weight: 700; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: all .3s cubic-bezier(.4,0,.2,1); }
         .pcard-btn.primary { background: ${T.blue}; color: #fff; border: 1.5px solid ${T.blue}; }
         .pcard-btn.primary:hover { background: #152d4a; transform: translateY(-1px); }
@@ -1148,21 +1189,79 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .pcard-grid { grid-template-columns: repeat(3, 1fr); }
           .landing-footer-grid { grid-template-columns: 1.2fr 1fr 1fr; gap: 28px; }
         }
+        .feature-item strong.feature-title-short { display: none; }
         @media (max-width: 600px) {
-          .pcard-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-          .pcard-body { padding: 12px; gap: 5px; }
-          .pcard-market-actions { gap: 6px; }
-          .pcard-market, .pcard-actions { gap: 6px; }
-          .pcard-market-tag { height: 36px; min-height: 36px; padding: 0 4px; gap: 4px; border-radius: 9px; font-size: 11px; }
+          .pcard-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+          .pcard-body { padding: 10px; gap: 6px; }
+          .pcard-body strong { font-size: var(--fs-sm); }
+          .pcard-price { font-size: 15px; }
+          .pcard-market { gap: 2px 10px; }
+          .pcard-market-tag { min-height: 36px; font-size: var(--fs-2xs); }
           .pcard-market-tag img { width: 16px !important; height: 16px !important; }
           .pcard-btn { height: 36px; min-height: 36px; padding: 0 4px; border-radius: 9px; font-size: 11px; }
-          .feature-strip { grid-template-columns: 1fr; gap: 8px; padding: 16px 16px 4px; }
+          .feature-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 8px 12px 4px; }
+          .feature-item { display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 8px 5px; border: 0; border-radius: 0; background: transparent; text-align: center; }
+          .feature-item + .feature-item { border-left: 1px solid #e5e7eb; }
+          .feature-item > span:last-child { min-width: 0; }
+          .feature-item strong { font-size: var(--fs-2xs); line-height: 1.25; }
+          .feature-item strong.feature-title-long { display: none; }
+          .feature-item strong.feature-title-short { display: block; }
+          .feature-desc { display: none; }
+          .feature-icon { width: 28px; height: 28px; border-radius: 8px; }
+          .feature-icon svg { width: 16px !important; height: 16px !important; }
           .landing-footer { padding: 40px 20px 24px; }
           .landing-footer-grid { grid-template-columns: 1fr; gap: 28px; }
           .landing-footer-bottom { align-items: flex-start; flex-direction: column; gap: 6px; margin-top: 36px; }
         }
         @media (max-width: 360px) {
-          .pcard-market, .pcard-actions { grid-template-columns: 1fr; }
+          .pcard-market { gap: 2px 8px; }
+        }
+        .site-header-inner { max-width: 1200px; height: 56px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .site-brand { flex: 0 0 auto; color: #1a1a1a; font-size: 18px; font-weight: 800; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
+        .site-nav { display: flex; align-items: center; gap: 4px; }
+        .site-nav-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 6px; color: #71717a; font-size: var(--fs-md); font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .site-nav-chat { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #1e3a5f; color: #fff; box-shadow: 0 2px 8px rgba(30,58,95,.18); font: inherit; font-size: var(--fs-md); font-weight: 650; white-space: nowrap; cursor: pointer; }
+        .site-nav-chat-mobile { display: none; }
+        .catalog-section { max-width: 1200px; margin: 0 auto; padding: 28px 16px 48px; }
+        .catalog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+        .catalog-heading > div { min-width: 0; }
+        .catalog-heading h2 { margin: 0; color: #1a1a1a; font-size: clamp(22px, 2.5vw, 28px); font-weight: 800; line-height: 1.2; }
+        .catalog-heading p { margin: 4px 0 0; color: #71717a; font-size: var(--fs-sm); }
+        .catalog-sort { flex: 0 0 148px; width: 148px; height: 40px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #1a1a1a; font: inherit; font-size: var(--fs-sm); }
+        .product-controls { margin-bottom: 10px; }
+        .catalog-search-wrap { position: relative; width: 100%; }
+        .catalog-search-icon { position: absolute; top: 50%; left: 14px; width: 16px; height: 16px; color: #71717a; transform: translateY(-50%); pointer-events: none; }
+        .catalog-search { box-sizing: border-box; width: 100%; height: 44px; padding: 0 14px 0 40px; border: 1px solid #e5e7eb; border-radius: 8px; outline: none; background: #fff; color: #1a1a1a; font: inherit; font-size: var(--fs-md); }
+        .catalog-search:focus { border-color: #1e3a5f; box-shadow: 0 0 0 3px rgba(30,58,95,.1); }
+        .category-strip { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 18px; padding: 0 0 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+        .category-strip::-webkit-scrollbar { display: none; }
+        .category-chip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; color: #71717a; font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
+        .category-chip.active { border-color: #1e3a5f; background: #1e3a5f; color: #fff; }
+        .pcard-title { color: inherit; text-decoration: none; }
+        .pcard-title:hover { color: #1e3a5f; }
+        .pcard-photo-placeholder { display: grid; width: 100%; height: 100%; align-content: center; justify-items: center; gap: 9px; background: #eef1f5; color: #667085; font-size: var(--fs-sm); font-weight: 600; }
+        .pcard-photo-placeholder-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #fff; color: #64748b; }
+        .pcard-colors { display: flex; flex-wrap: wrap; gap: 4px; }
+        .pcard-market-chat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-2xs); font-weight: 650; white-space: nowrap; cursor: pointer; }
+        .pcard-market-chat:hover { color: #1e3a5f; text-decoration: underline; }
+        .landing-floating-chat { display: contents; }
+        @media (max-width: 700px) {
+          .site-header-inner { padding: 0 12px; gap: 8px; }
+          .site-brand { font-size: 16px; }
+          .site-nav { gap: 0; }
+          .site-nav-products { display: none; }
+          .site-nav-link { min-height: 44px; padding: 6px 5px; font-size: var(--fs-sm); }
+          .site-nav-chat { min-height: 44px; padding: 0 10px; font-size: var(--fs-sm); }
+          .site-nav-chat-desktop { display: none; }
+          .site-nav-chat-mobile { display: inline; }
+          .catalog-section { padding: 18px 12px 40px; }
+          .catalog-heading { gap: 8px; margin-bottom: 12px; }
+          .catalog-heading h2 { font-size: 22px; }
+          .catalog-heading p { margin-top: 2px; font-size: var(--fs-xs); }
+          .catalog-sort { flex-basis: 136px; width: 136px; height: 38px; padding: 0 8px; font-size: var(--fs-xs); }
+          .category-strip { margin-bottom: 14px; }
+          .pcard-market-chat { min-height: 36px; font-size: var(--fs-2xs); }
+          .landing-floating-chat { display: none !important; }
         }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
       `}</style>
