@@ -5978,16 +5978,16 @@ button.pos-mobile-cart-backdrop:active {
 .dark .app-main .report-detail-accordion.is-expanded .report-detail-accordion-chevron { color: #bfdbfe !important; }
 
 /* ========================================================================
-   Sidebar: permukaan slate, denim sebagai aksen tujuan aktif.
+   Sidebar: gradasi denim brand dan aksen putih untuk tujuan aktif.
    ======================================================================== */
 html[data-theme] .sidebar:not(.sidebar-warehouse) {
-  background: #1e293b !important;
+  background: linear-gradient(180deg, #22456e 0%, #1b3355 42%, #182c49 100%) !important;
   border: 1px solid rgba(255,255,255,.08) !important;
   box-shadow: 0 8px 24px rgba(9,22,40,.22) !important;
   color: #fff !important;
 }
 .dark html[data-theme] .sidebar:not(.sidebar-warehouse) {
-  background: #111827 !important;
+  background: linear-gradient(180deg, #1b3556 0%, #142945 45%, #101f33 100%) !important;
 }
 html[data-theme] .sidebar .brand {
   gap: 10px;
@@ -6958,6 +6958,13 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
   display: none !important;
 }
 .nav-group:not(.nav-group-open) > .nav-group-toggle { margin-bottom: 0; }
+
+/* Grup tertutup menyembunyikan tujuan di sidebar lebar. Pada rail ringkas,
+   tampilkan kembali ikon tujuan supaya navigasi tidak berubah menjadi kosong. */
+@media (min-width: 821px) {
+  .sidebar.collapsed .nav-group:not(.nav-group-open) > a { display: flex !important; }
+  .sidebar.collapsed .nav-group:not(.nav-group-open) > .nav-subgroup { display: grid !important; }
+}
 
 
 /* ========================================================================

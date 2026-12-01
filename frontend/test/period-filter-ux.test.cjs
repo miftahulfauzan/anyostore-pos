@@ -88,11 +88,18 @@ test('sheet aksi halaman ada di AppShell dan bisa ditutup', () => {
   assert.match(shell, /event\.key === 'Escape'/);
 });
 
-test('sidebar memakai permukaan slate dengan hierarki jelas', () => {
-  assert.match(css, /html\[data-theme\] \.sidebar:not\(\.sidebar-warehouse\)\s*\{[^}]*background: #1e293b/s);
+test('sidebar memakai kembali gradasi denim dengan hierarki jelas', () => {
+  assert.match(css, /html\[data-theme\] \.sidebar:not\(\.sidebar-warehouse\)\s*\{[^}]*background: linear-gradient\(180deg, #22456e 0%, #1b3355 42%, #182c49 100%\) !important/s);
+  assert.match(css, /\.dark html\[data-theme\] \.sidebar:not\(\.sidebar-warehouse\)\s*\{[^}]*background: linear-gradient\(180deg, #1b3556 0%, #142945 45%, #101f33 100%\) !important/s);
   assert.match(css, /html\[data-theme\] \.sidebar \.nav-group-toggle\s*\{[^}]*color: rgba\(255,255,255,\.68\)/s, 'label grup harus terbaca');
   assert.match(css, /html\[data-theme\] \.sidebar \.side-nav a\.active[\s\S]{0,120}?rgba\(255,255,255,\.14\)/s, 'item aktif pakai tint, bukan blok biru menyala');
   assert.match(css, /@media \(hover: none\)\s*\{[\s\S]*?\.sidebar \.side-nav a:hover:not\(\.active\)/s, 'hover tidak boleh menempel di layar sentuh');
+});
+
+test('rail sidebar ringkas tetap menampilkan ikon saat grup navigasi tertutup', () => {
+  assert.match(css, /@media \(min-width: 821px\)\s*\{[\s\S]*?\.sidebar\.collapsed \.nav-group:not\(\.nav-group-open\) > a\s*\{\s*display: flex !important;/s);
+  assert.match(css, /@media \(min-width: 821px\)\s*\{[\s\S]*?\.sidebar\.collapsed \.nav-group:not\(\.nav-group-open\) > \.nav-subgroup\s*\{\s*display: grid !important;/s);
+  assert.match(css, /\.sidebar\.collapsed \.nav-subgroup-items\s*\{\s*display: none !important;/s, 'sub-menu teks tetap tersembunyi pada rail ringkas');
 });
 
 test('mode gelap: judul dan sub-judul kartu laporan detail dibedakan', () => {
