@@ -116,7 +116,7 @@ export function uploadProductVideo(url, file, { onProgress, onProcessing } = {})
     request.upload.addEventListener('load', () => onProcessing?.());
     request.addEventListener('load', () => {
       let body = {};
-      try { body = JSON.parse(request.responseText || '{}'); } catch {}
+      try { body = JSON.parse(request.responseText || '{}'); } catch { body = {}; }
       if (request.status < 200 || request.status >= 300) {
         reject(new Error(body.message || 'Video gagal diunggah atau dikompres'));
         return;
