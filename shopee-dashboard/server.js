@@ -235,6 +235,14 @@ async function routeApi(req, res, url) {
     const response = await fetch(`${getShopeeApiBase()}${apiPath}?partner_id=${encodeURIComponent(process.env.SHOPEE_PARTNER_ID)}&timestamp=${timestamp}&sign=${encodeURIComponent(sign)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, shop_id: Number(shopId), partner_id: Number(process.env.SHOPEE_PARTNER_ID) }) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.error) {
+      const safeErrorCode = typeof payload.error === 'string'
+        && /^[a-zA-Z0-9_.-]{1,64}$/.test(payload.error)
+        ? payload.error
+        : 'unknown';
+      console.warn('[Shopee OAuth token exchange rejected]', {
+        httpStatus: response.status,
+        errorCode: safeErrorCode,
+      });
       if (payload.error === 'error_expire') return json(res, 410, { error: 'Kode otorisasi Shopee sudah kedaluwarsa. Mulai ulang dari tombol Hubungkan Shopee.' });
       return json(res, 502, { error: 'Gagal mengambil token Shopee. Periksa konfigurasi dan coba lagi.' });
     }
