@@ -496,28 +496,33 @@ a, .photo-upload { color:var(--expressive-secondary); }
 .transfer-print-route > b { font-size: 12pt; font-weight: 800; }
 .transfer-print-note { margin: 2.5mm 0 0; padding: 2mm 2.5mm; border-left: 1.2mm solid #1e3a5f; background: #f3f4f6; font-size: 9pt; font-weight: 650; }
 .transfer-print-details { display: grid; gap: 3mm; margin-top: 3mm; }
-.transfer-print-detail-column { min-width: 0; page-break-inside: avoid; }
-.transfer-print-detail-column h2 { margin: 0; padding-bottom: 1.2mm; border-bottom: 1px solid #111827; font-size: 10pt; font-weight: 800; text-transform: uppercase; }
+.transfer-print-detail-column { min-width: 0; }
+.transfer-print-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9pt; }
+.transfer-print-table thead { display: table-header-group; }
+.transfer-print-table-identity th { padding: 0 0 1.2mm; border-bottom: 0; }
+.transfer-print-table-identity-content { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+.transfer-print-table-identity-content span { font-size: 10pt; font-weight: 800; text-transform: uppercase; }
+.transfer-print-table-identity-content strong { font-size: 8.5pt; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+.transfer-print-table-labels th { padding: 1mm 0 1.2mm; border-bottom: 1px solid #111827; color: #374151; font-size: 8pt; font-weight: 800; text-transform: uppercase; }
+.transfer-print-table-labels th:last-child { text-align: right; }
+.transfer-print-detail-row { break-inside: avoid; page-break-inside: avoid; }
+.transfer-print-detail-row td { padding: 1.5mm 0; border-bottom: 1px dotted #9ca3af; vertical-align: top; }
 .transfer-print-muted { margin: 2mm 0 0; color: #374151; font-size: 9pt; font-weight: 650; }
-.transfer-print-detail-line { display: flex; justify-content: space-between; gap: 3mm; padding: 1.5mm 0; border-bottom: 1px dotted #9ca3af; page-break-inside: avoid; }
-.transfer-print-detail-name { display: grid; gap: .5mm; min-width: 0; }
+.transfer-print-detail-name { min-width: 0; }
 .transfer-print-detail-name strong,
-.transfer-print-detail-name span,
-.transfer-print-detail-name small { overflow-wrap: anywhere; }
+.transfer-print-detail-name small { display: block; overflow-wrap: anywhere; }
 .transfer-print-detail-name strong { font-size: 9.5pt; font-weight: 800; }
-.transfer-print-detail-name span,
-.transfer-print-detail-name small { color: #374151; font-size: 8.5pt; font-weight: 650; }
-.transfer-print-detail-qty { flex: 0 0 auto; align-self: start; font-size: 9.5pt; font-weight: 800; white-space: nowrap; }
+.transfer-print-detail-name small { margin-top: .5mm; color: #374151; font-size: 8.5pt; font-weight: 650; }
+.transfer-print-detail-qty { width: 25%; font-size: 9.5pt; font-weight: 800; text-align: right !important; white-space: nowrap; }
 .transfer-print-footer { margin-top: 3.5mm; padding-top: 2.5mm; border-top: 1px dashed #111827; color: #374151; font-size: 8.5pt; font-weight: 650; text-align: center; }
 
 @media print {
-  @page { size: A6 portrait; margin: 0; }
   html:has(.transfer-print-root.is-active) {
     width: 100% !important;
-    height: 148mm !important;
-    max-height: 148mm !important;
+    height: auto !important;
+    max-height: none !important;
     min-width: 0 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #fff !important;
@@ -547,8 +552,7 @@ a, .photo-upload { color:var(--expressive-secondary); }
     margin: 0 !important;
     padding: 0 !important;
   }
-  /* Margin cetak diatur oleh @page (8mm); jangan dipotong tinggi tetap A6
-     agar teks yang diperbesar tidak terpotong. */
+  /* Padding provides print margins; keep long transfers flowing across pages. */
   body:has(.transfer-print-root.is-active) .transfer-print-sheet {
     display: block !important;
     box-sizing: border-box !important;
@@ -557,8 +561,7 @@ a, .photo-upload { color:var(--expressive-secondary); }
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
-    /* Margin kiri/kanan/atas/bawah dicetak dari padding sheet karena
-       @page margin 0 dipakai agar ukuran A6 tetap presisi. */
+    /* Padding supplies margins inside the exact-size named page. */
     padding: 9mm 8mm !important;
     margin: 0 !important;
   }
@@ -7206,6 +7209,8 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
    (dulu hanya visibility:hidden sehingga tetap memakan halaman dan hasilnya
    lembar kosong). */
 @media print {
+  @page transfer-a6 { size: 105mm 148mm; margin: 0; }
+
   body:has(.transfer-print-root.is-active) .sidebar,
   body:has(.transfer-print-root.is-active) .app-header,
   body:has(.transfer-print-root.is-active) .app-shell > *:not(.app-main),
@@ -7224,7 +7229,44 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
     margin: 0 !important;
     gap: 0 !important;
   }
-  body:has(.transfer-print-root.is-active) .transfer-print-root { display: block !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-root {
+    display: block !important;
+    page: transfer-a6 !important;
+  }
+  body:has(.transfer-print-root.is-active) .transfer-print-sheet { page: transfer-a6 !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-details { display: block !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-detail-column { break-inside: auto !important; page-break-inside: auto !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 9pt !important;
+  }
+  body:has(.transfer-print-root.is-active) .transfer-print-table thead { display: table-header-group !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table th {
+    padding: 1mm 0 !important;
+    border-bottom: 1px solid #111827 !important;
+    background: #fff !important;
+    color: #111827 !important;
+    font-size: 8.5pt !important;
+    letter-spacing: 0 !important;
+    text-align: left !important;
+    white-space: normal !important;
+  }
+  body:has(.transfer-print-root.is-active) .transfer-print-table-identity th { padding-bottom: 1.2mm !important; border-bottom: 0 !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table-identity-content { display: flex !important; justify-content: space-between !important; align-items: baseline !important; gap: 2mm !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table-identity-content span { font-size: 10pt !important; font-weight: 800 !important; text-transform: uppercase !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table-identity-content strong { font-size: 8.5pt !important; text-align: right !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table-labels th { padding: 1mm 0 1.2mm !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table-labels th:last-child,
+  body:has(.transfer-print-root.is-active) .transfer-print-detail-qty { text-align: right !important; white-space: nowrap !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-table td {
+    padding: 1.5mm 0 !important;
+    border-bottom: 1px dotted #9ca3af !important;
+    vertical-align: top !important;
+  }
+  body:has(.transfer-print-root.is-active) .transfer-print-table tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-detail-qty { width: 25% !important; }
 }
 
 /* ========================================================================

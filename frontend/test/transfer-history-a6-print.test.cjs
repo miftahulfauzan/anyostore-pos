@@ -35,7 +35,7 @@ test('print sheet memuat metadata audit dan rincian produk', () => {
 });
 
 test('print sheet memakai ukuran A6 dan menyembunyikan aplikasi lain', () => {
-  assert.match(styles, /@page\s*\{[^}]*size:\s*A6 portrait/s);
+  assert.match(styles, /@page transfer-a6\s*\{[^}]*size:\s*105mm 148mm/s);
   assert.match(styles, /\.transfer-print-root\s*\{[^}]*display:\s*none/s);
   assert.match(styles, /\.transfer-print-sheet\s*\{[^}]*width:\s*105mm/s);
   assert.match(styles, /min-height:\s*148mm/);
@@ -52,7 +52,7 @@ test('print sheet hanya memuat rincian barang masuk dan memakai lebar halaman pe
 });
 
 test('print sheet A6 tidak memotong isi: tinggi mengikuti konten dengan margin', () => {
-  assert.match(styles, /@page \{ size: A6 portrait; margin: 0; \}/);
+  assert.match(styles, /@page transfer-a6 \{ size: 105mm 148mm; margin: 0; \}/);
   // Body/root/sheet tidak lagi dikunci 148mm + overflow hidden, karena teks
   // diperbesar dan isi yang panjang tidak boleh terpotong diam-diam.
   assert.match(styles, /body:has\(\.transfer-print-root\.is-active\)\s*\{[^}]*overflow:\s*visible/s);

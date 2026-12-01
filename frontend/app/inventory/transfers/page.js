@@ -208,22 +208,46 @@ function TransferDetailColumn({ title, lines }) {
   );
 }
 
-function TransferPrintDetailColumn({ title, lines }) {
+function TransferPrintDetailColumn({ title, lines, transferNumber }) {
   return (
     <section className="transfer-print-detail-column">
-      <h2>{title}</h2>
-      {!lines.length && <p className="transfer-print-muted">Tidak ada rincian mutasi.</p>}
-      {lines.map((line, index) => (
-        <div className="transfer-print-detail-line" key={`${line.id || 'product'}-${line.variant_id || 'general'}-${index}`}>
-          <div className="transfer-print-detail-name">
-            <strong>{line.name || 'Produk tidak ditemukan'}</strong>
-            <span>{line.sku || 'Tanpa SKU'}{line.variant_color ? ` · ${line.variant_color}` : ''}</span>
-            {(line.branch_name || line.warehouse_name) && <small>{[line.branch_name, line.warehouse_name].filter(Boolean).join(' · ')}</small>}
-            {line.stock_before != null && line.stock_after != null && <small>Stok {formatNumber(line.stock_before)} → {formatNumber(line.stock_after)}</small>}
-          </div>
-          <strong className="transfer-print-detail-qty">{formatNumber(line.qty)} pcs</strong>
-        </div>
-      ))}
+      <table className="transfer-print-table" aria-label={title}>
+        <thead>
+          <tr className="transfer-print-table-identity">
+            <th colSpan="2">
+              <div className="transfer-print-table-identity-content">
+                <span>{title}</span>
+                <strong>{transferNumber || 'Transfer stok'}</strong>
+              </div>
+            </th>
+          </tr>
+          <tr className="transfer-print-table-labels">
+            <th scope="col">Produk</th>
+            <th scope="col">Jumlah</th>
+          </tr>
+        </thead>
+        <tbody>
+          {!lines.length && <tr><td colSpan="2" className="transfer-print-muted">Tidak ada rincian mutasi.</td></tr>}
+          {lines.map((line, index) => {
+            const hasStockMovement = line.stock_before != null && line.stock_after != null;
+            return (
+              <tr className="transfer-print-detail-row" key={`${line.id || 'product'}-${line.variant_id || 'general'}-${index}`}>
+                <td className="transfer-print-detail-name">
+                  <strong>{line.name || 'Produk tidak ditemukan'}</strong>
+                  {(line.variant_color || hasStockMovement) && (
+                    <small>
+                      {line.variant_color && <span>Warna {line.variant_color}</span>}
+                      {line.variant_color && hasStockMovement && <span aria-hidden="true"> · </span>}
+                      {hasStockMovement && <span>Stok {formatNumber(line.stock_before)} → {formatNumber(line.stock_after)}</span>}
+                    </small>
+                  )}
+                </td>
+                <td className="transfer-print-detail-qty">{formatNumber(line.qty)} pcs</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }
@@ -258,7 +282,7 @@ function TransferPrintSheet({ row }) {
       {row.status === 'cancelled' && row.cancellation_reason && <p className="transfer-print-note"><strong>Alasan pembatalan:</strong> {row.cancellation_reason}</p>}
 
       <div className="transfer-print-details">
-        <TransferPrintDetailColumn title="Barang masuk" lines={toLines} />
+        <TransferPrintDetailColumn title="Barang masuk" lines={toLines} transferNumber={row.number} />
       </div>
 
       <footer className="transfer-print-footer">Dicetak dari Anyostore · {formatHistoryDate(new Date())}</footer>
