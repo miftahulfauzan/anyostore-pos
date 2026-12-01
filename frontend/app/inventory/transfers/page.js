@@ -274,6 +274,7 @@ export default function TransferPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(false);
   const [cart, setCart] = useState([]);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('name_asc');
@@ -306,15 +307,23 @@ export default function TransferPage() {
 
   async function loadProducts(warehouseId, warehouseList = warehouses) {
     const requestId = productsLoadSequence.current.next();
-    if (!warehouseId) { setProducts([]); return; }
+    setProducts([]);
+    if (!warehouseId) { setProductsLoading(false); return; }
+    setProductsLoading(true);
     try {
       const wh = warehouseList.find((w) => String(w.id) === String(warehouseId));
       const r = await fetch(`${api}/inventory/incoming/products?branch_id=${wh?.branch_id || ''}&warehouse_id=${warehouseId}`, { headers: h() });
       const b = await r.json();
       if (!r.ok) throw new Error(b.message);
       if (!productsLoadSequence.current.isCurrent(requestId)) return;
-      setProducts(b.data || []);
+      const loadedProducts = b.data || [];
+      const stockByProduct = new Map(loadedProducts.map((product) => [String(product.id), Number(product.stock || 0)]));
+      setProducts(loadedProducts);
+      setCart((current) => current.map((item) => stockByProduct.has(String(item.product_id))
+        ? { ...item, stock: stockByProduct.get(String(item.product_id)) }
+        : item));
     } catch (e) { if (productsLoadSequence.current.isCurrent(requestId)) setMessage(e.message); }
+    finally { if (productsLoadSequence.current.isCurrent(requestId)) setProductsLoading(false); }
   }
 
   const loadHistory = useCallback(async (filters, page) => {
@@ -448,11 +457,12 @@ export default function TransferPage() {
 
   function addToCart(product, qty = 1) {
     // Stok per produk; transfer tidak memilih varian.
+    if (productsLoading) return;
     const key = String(product.id);
     setCart((cur) => {
       const found = cur.find((c) => c.key === key);
       if (found) return cur.map((c) => (c.key === key ? { ...c, quantity: c.quantity + qty } : c));
-      return [...cur, { key, product_id: product.id, variant_id: null, name: product.name, sku: product.sku, color: null, quantity: qty }];
+      return [...cur, { key, product_id: product.id, variant_id: null, name: product.name, sku: product.sku, color: null, stock: Number(product.stock || 0), quantity: qty }];
     });
   }
   function setQty(key, value) {
@@ -522,6 +532,10 @@ export default function TransferPage() {
 
   async function submit() {
     if (!from || !to || from === to) return setMessage('Pilih gudang asal dan tujuan yang berbeda.');
+    const shortItem = cart.find((item) => Number(item.quantity) > Number(item.stock || 0));
+    if (shortItem) {
+      return setMessage(`Stok gudang asal untuk ${shortItem.name} tidak cukup: tersedia ${Number(shortItem.stock || 0)} pcs, diminta ${Number(shortItem.quantity)} pcs.`);
+    }
     const payload = cart.map((c) => ({ product_id: Number(c.product_id), variant_id: undefined, quantity: Number(c.quantity) }));
     if (!payload.length) return setMessage('Belum ada produk di keranjang.');
     setSaving(true);
@@ -539,7 +553,10 @@ export default function TransferPage() {
       setNotes('');
       setCartOpen(false);
       loadProducts(from);
-    } catch (e) { setMessage(e.message); } finally { setSaving(false); }
+    } catch (e) {
+      if (e.message.startsWith('Stok gudang asal untuk ')) await loadProducts(from);
+      setMessage(e.message);
+    } finally { setSaving(false); }
   }
 
   return <AppShell title="Transfer Stok" eyebrow="PRODUK & INVENTORI" actions={<a className="button-link" href="/inventory">Lihat Stok</a>}>
@@ -558,6 +575,7 @@ export default function TransferPage() {
             const id = e.target.value;
             if (cart.length && !window.confirm('Keranjang transfer akan dikosongkan karena lokasi asal berubah. Lanjutkan?')) return;
             setFrom(id);
+            setMessage('');
             setCart([]);
             setCartOpen(false);
             if (String(to) === String(id)) {
@@ -591,7 +609,8 @@ export default function TransferPage() {
           </select>
         </div>
         <div className="stock-picker-grid">
-          {visibleProducts.map((p) => (
+          {productsLoading && <p className="muted" style={{ gridColumn: '1/-1' }}>Memuat stok gudang asal…</p>}
+          {!productsLoading && visibleProducts.map((p) => (
             <article key={p.id} className="stock-picker-card" onClick={() => addToCart(p)} title="Klik untuk transfer stok produk">
               <div className="stock-picker-media">
                 {p.photo_path
@@ -606,7 +625,7 @@ export default function TransferPage() {
               </div>
             </article>
           ))}
-          {!visibleProducts.length && <p className="muted" style={{ gridColumn: '1/-1' }}>Tidak ada produk{query ? ` cocok dengan "${query}"` : ''}.</p>}
+          {!productsLoading && !visibleProducts.length && <p className="muted" style={{ gridColumn: '1/-1' }}>Tidak ada produk{query ? ` cocok dengan "${query}"` : ''}.</p>}
         </div>
       </section>
 
@@ -622,11 +641,13 @@ export default function TransferPage() {
               <div className="mutasi-cart-item-info">
                 <strong>{c.name}</strong>
                 <span>{c.sku}{c.color ? ` · ${c.color}` : ' · Stok umum'}</span>
+                <small>Tersedia di gudang asal: {Number(c.stock || 0)} pcs</small>
               </div>
               <input
                 className="mutasi-cart-qty"
                 type="number"
                 min="1"
+                max={Number(c.stock || 0)}
                 value={c.quantity}
                 onFocus={(e) => {
                   const input = e.currentTarget;

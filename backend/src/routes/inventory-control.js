@@ -45,10 +45,17 @@ async function change(
   refType,
   refId,
   notes = null,
+  productName = null,
 ) {
   const row = await balance(c, warehouseId, productId);
   const before = Number(row?.quantity ?? 0);
   const after = before + qty;
+  if (after < 0 && productName) {
+    throw fail(
+      400,
+      `Stok gudang asal untuk ${productName} tidak cukup: tersedia ${before} pcs, diminta ${Math.abs(qty)} pcs.`,
+    );
+  }
   if (after < 0) throw fail(400, "Stok gudang tidak mencukupi");
   await adjustStock(c, {
     branchId,
@@ -650,6 +657,8 @@ router.post(
           "transfer_out",
           "transfer",
           t.insertId,
+          null,
+          pi[0].name,
         );
         await change(
           c,
@@ -891,6 +900,8 @@ router.post(
           "transfer_out",
           "inter_store_transfer",
           t.insertId,
+          null,
+          p[0].name,
         );
         await change(
           c,
