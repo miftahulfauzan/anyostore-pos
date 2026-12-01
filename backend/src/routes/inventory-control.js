@@ -50,7 +50,10 @@ async function change(
   const row = await balance(c, warehouseId, productId);
   const before = Number(row?.quantity ?? 0);
   const after = before + qty;
-  if (after < 0) {
+  // Hanya pengurangan yang wajib punya saldo cukup. Stok masuk ke gudang yang
+  // saldonya sudah minus (mis. POS menjual melebihi stok) tetap harus diterima
+  // karena justru memperbaiki saldo.
+  if (qty < 0 && after < 0) {
     let name = productName;
     if (!name) {
       try {

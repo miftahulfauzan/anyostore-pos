@@ -34,9 +34,9 @@ function cancelHandler() {
   return layer.route.stack.at(-1).handle;
 }
 
-function fakeConnection({ status = 'completed', destinationStock = 5 } = {}) {
+function fakeConnection({ status = 'completed', destinationStock = 5, sourceStock = 0 } = {}) {
   const stocks = new Map([
-    ['10:21:null', 0],
+    ['10:21:null', sourceStock],
     ['11:121:null', destinationStock],
   ]);
   const state = {
@@ -255,6 +255,18 @@ test('successful cancellation commits both compensating movements', async () => 
   assert.equal(connection.state.stocks.get('11:121:null'), 1);
 });
 
+test('stock coming into a warehouse with a negative balance is still accepted', async () => {
+  // Regresi: transfer AB09 ditolak "tersedia -9 pcs, perlu 4 pcs" karena
+  // saldo gudang PENERIMA minus, padahal gudang asal punya 64 pcs.
+  const connection = fakeConnection({ destinationStock: 5, sourceStock: -9 });
+  const result = await invokeCancel(connection);
+
+  assert.equal(result.nextError, null);
+  assert.equal(connection.state.committed, true);
+  assert.equal(connection.state.stocks.get('10:21:null'), -5);
+  assert.equal(connection.state.stocks.get('11:121:null'), 1);
+});
+
 test('repeated cancellation returns conflict without another mutation', async () => {
   const connection = fakeConnection({ status: 'cancelled', destinationStock: 5 });
   const result = await invokeCancel(connection);
@@ -267,7 +279,7 @@ test('repeated cancellation returns conflict without another mutation', async ()
 test('route keeps rollback guard and uses compensating mutation reference', () => {
   const source = fs.readFileSync(require.resolve('../src/routes/inventory-control'), 'utf8');
   assert.match(source, /await c\.rollback\(\)/);
-  assert.match(source, /if \(after < 0\) \{/);
+  assert.match(source, /if \(qty < 0 && after < 0\) \{/);
   assert.match(source, /SELECT name FROM products WHERE id = \? LIMIT 1/);
   assert.match(source, /name = name \|\| `produk #\$\{productId\}`/);
   assert.match(source, /Stok gudang untuk \$\{name\} tidak cukup/);
