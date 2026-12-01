@@ -8,17 +8,42 @@
   html[data-pos-collapsed="true"] .sidebar .sidebar-footer > div,
   html[data-pos-collapsed="true"] .sidebar .logout > span,
   html[data-pos-collapsed="true"] .sidebar .warehouse-nav-label,
-  html[data-pos-collapsed="true"] .sidebar .nav-group-toggle { display: none; }
+  html[data-pos-collapsed="true"] .sidebar .nav-subgroup-label,
+  html[data-pos-collapsed="true"] .sidebar .nav-subgroup-chevron { display: none; }
   html[data-pos-collapsed="true"] .sidebar .brand,
   html[data-pos-collapsed="true"] .sidebar .sidebar-footer,
   html[data-pos-collapsed="true"] .sidebar .logout { justify-content: center; gap: 0; }
   html[data-pos-collapsed="true"] .sidebar .brand-mark { display: grid; margin: 0; }
-  html[data-pos-collapsed="true"] .sidebar .side-nav a { display: flex; justify-content: center; gap: 0; padding-inline: 0; }
-  html[data-pos-collapsed="true"] .sidebar .collapse-toggle svg { transform: rotate(90deg) !important; }
+  html[data-pos-collapsed="true"] .sidebar .side-nav a { display: flex !important; justify-content: center; gap: 0; padding-inline: 0; }
+  html[data-pos-collapsed="true"] .sidebar .nav-group-toggle {
+    position: relative;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0;
+  }
+  html[data-pos-collapsed="true"] .sidebar .nav-group-toggle::before {
+    display: block;
+    flex: 0 0 5px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.6);
+    content: '';
+  }
+  html[data-pos-collapsed="true"] .sidebar .nav-group-toggle svg:last-child { display: none; }
+  html[data-pos-collapsed="true"] .sidebar .nav-subgroup { display: grid !important; }
+  html[data-pos-collapsed="true"] .sidebar .nav-subgroup-toggle { justify-content: center; gap: 0; padding-inline: 0; }
+  html[data-pos-collapsed="true"] .sidebar .nav-subgroup-items { display: none !important; }
+  html[data-pos-collapsed="true"] .sidebar .collapse-toggle {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    flex-basis: 40px;
+  }
 }
-.sidebar .nav-group:not(.nav-group-open) > a { display: none; }
 @media (min-width: 821px) {
-  html[data-pos-collapsed="true"] .sidebar .nav-group > a { display: flex; }
+  html[data-pos-collapsed="true"] .sidebar .nav-group > a { display: flex !important; }
 }
 .sidebar :is(a, button):focus-visible { outline: 2px solid #bfdbfe; outline-offset: -2px; }
 .sidebar-tooltip { position: fixed; z-index: 140; padding: 7px 10px; border: 1px solid #64748b; border-radius: 6px; background: #0f172a; color: #fff; font-size: 12px; pointer-events: none; }

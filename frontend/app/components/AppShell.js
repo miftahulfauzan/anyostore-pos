@@ -54,7 +54,7 @@ const navigation = [
     label: 'Produk & inventori',
     items: [
       { href: '/inventory/dashboard', label: 'Dashboard Stok', icon: LayoutDashboard, roles: ['owner', 'manager', 'admin'] },
-      { href: '/products', label: 'Daftar Produk', icon: Package, roles: ['owner', 'manager', 'admin', 'gudang'] },
+      { href: '/products', label: 'Daftar Produk', icon: Package, roles: ['owner', 'manager', 'admin', 'gudang'], matchSubpaths: true },
       { href: '/inventory', label: 'Stok Produk', icon: Boxes },
       {
         label: 'Mutasi Stok',
@@ -81,7 +81,7 @@ const navigation = [
     label: 'Bisnis',
     items: [
       { href: '/reports', label: 'Laporan', icon: ChartNoAxesCombined, roles: ['owner', 'manager', 'admin'] },
-      { href: '/finance', label: 'Keuangan', icon: WalletCards, roles: ['owner', 'manager', 'admin'] },
+      { href: '/finance', label: 'Keuangan', icon: WalletCards, roles: ['owner', 'manager', 'admin'], matchSubpaths: true },
       { href: '/reseller-orders', label: 'Pesanan Reseller', icon: PackageSearch, roles: ['owner', 'manager', 'admin'] },
       { href: '/customers', label: 'Pelanggan', icon: Users, roles: ['owner', 'manager', 'admin'] },
       { href: '/promotions', label: 'Promo & Diskon', icon: Tags, roles: ['owner', 'manager', 'admin'] },
@@ -153,11 +153,21 @@ export default function AppShell({ title, eyebrow, actions, children }) {
   const mainRef = useRef(null);
   const sidebarRef = useRef(null);
   const [tooltip, setTooltip] = useState(null);
+  useEffect(() => {
+    setSearch(window.location.search);
+  }, [pathname]);
+  useEffect(() => {
+    const syncSearch = () => setSearch(window.location.search);
+    window.addEventListener('popstate', syncSearch);
+    return () => window.removeEventListener('popstate', syncSearch);
+  }, []);
+
   function itemIsCurrent(item) {
     if (!item?.href) return false;
     const itemPath = item.href.split('?')[0];
     const itemQuery = item.href.includes('?') ? item.href.slice(item.href.indexOf('?')) : '';
-    return pathname === itemPath && (itemQuery ? search === itemQuery : !search);
+    const pathMatches = pathname === itemPath || (item.matchSubpaths && pathname.startsWith(`${itemPath}/`));
+    return pathMatches && (itemQuery ? search === itemQuery : !search);
   }
   const groupIsOpen = (group) => role === 'gudang' || (openGroups[group.label] ?? group.items.some((item) => itemIsCurrent(item) || item.children?.some(itemIsCurrent)));
   const submenuIsOpen = (item) => openGroups['submenu:' + item.label] ?? item.children.some(itemIsCurrent);
@@ -359,7 +369,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
     const itemQuery = item.href.includes('?') ? item.href.slice(item.href.indexOf('?')) : '';
     return (
       <Link key={item.href} href={item.href} onClick={(event) => { if (!confirmNavigation(event, item.href)) return; setSearch(itemQuery); setTooltip(null); setMobileNavOpen(false); }} className={(active ? 'active' : '') + (item.tone ? ' tone-' + item.tone : '')} aria-current={active ? 'page' : undefined} {...tooltipProps(item.label)}>
-        <Icon aria-hidden="true" size={15} strokeWidth={active ? 2.4 : 1.9} />
+        <Icon aria-hidden="true" size={16} strokeWidth={1.75} />
         <span>{item.label}</span>
       </Link>
     );
@@ -408,7 +418,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
                 {...tooltipProps(group.label)}
               >
                 <span>{group.label}</span>
-                <ChevronDown aria-hidden="true" size={14} className={groupIsOpen(group) ? 'chevron-open' : ''} />
+                <ChevronDown aria-hidden="true" size={16} strokeWidth={1.75} className={groupIsOpen(group) ? 'chevron-open' : ''} />
               </button>}
               {group.items.map((item) => {
                 if (!item.children) return renderNavigationLink(item);
@@ -438,9 +448,9 @@ export default function AppShell({ title, eyebrow, actions, children }) {
                       aria-expanded={opened}
                       {...tooltipProps(item.label)}
                     >
-                      <Icon aria-hidden="true" size={15} strokeWidth={active ? 2.4 : 1.9} />
+                      <Icon aria-hidden="true" size={16} strokeWidth={1.75} />
                       <span className="nav-subgroup-label">{item.label}</span>
-                      <ChevronDown aria-hidden="true" size={14} className={'nav-subgroup-chevron' + (opened ? ' chevron-open' : '')} />
+                      <ChevronDown aria-hidden="true" size={16} strokeWidth={1.75} className={'nav-subgroup-chevron' + (opened ? ' chevron-open' : '')} />
                     </button>
                     {opened && <div className="nav-subgroup-items">{item.children.map(renderNavigationLink)}</div>}
                   </div>
@@ -454,10 +464,10 @@ export default function AppShell({ title, eyebrow, actions, children }) {
           <span className="sidebar-store-dot" aria-hidden="true" />
           <div><strong>{userName || 'Sesi aktif'}</strong><small>{role ? roleLabel(role) : 'Kelola toko dengan aman'}</small></div>
           <button type="button" className="collapse-toggle" onClick={() => { toggleCollapse(); setTooltip(null); }} aria-expanded={!collapsed} {...tooltipProps(collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar')}>
-            {collapsed ? <ChevronRight aria-hidden="true" size={18} /> : <ChevronLeft aria-hidden="true" size={18} />}
+            {collapsed ? <ChevronRight aria-hidden="true" size={18} strokeWidth={1.75} /> : <ChevronLeft aria-hidden="true" size={18} strokeWidth={1.75} />}
           </button>
         </div>
-        <button type="button" className="logout" onClick={logout} {...tooltipProps('Keluar')}><LogOut aria-hidden="true" size={15} /> <span>Keluar</span></button>
+        <button type="button" className="logout" onClick={logout} {...tooltipProps('Keluar')}><LogOut aria-hidden="true" size={16} strokeWidth={1.75} /> <span>Keluar</span></button>
       </aside>
       {logoutOpen && (
         <div className="modal-backdrop">

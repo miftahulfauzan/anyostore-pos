@@ -5994,8 +5994,17 @@ html[data-theme] .sidebar .brand {
   padding: 4px 6px 13px !important;
   border-bottom: 1px solid rgba(255,255,255,.10);
   color: #fff !important;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
-html[data-theme] .sidebar .brand small { color: rgba(255,255,255,.68) !important; }
+html[data-theme] .sidebar .brand small {
+  color: rgba(255,255,255,.68) !important;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
 html[data-theme] .sidebar .brand-mark {
   background: #fff !important;
   color: #1e3a5f !important;
@@ -6009,19 +6018,20 @@ html[data-theme] .sidebar .nav-group + .nav-group {
 }
 html[data-theme] .sidebar .nav-group-toggle {
   color: rgba(255,255,255,.68) !important;
-  font-size: var(--fs-2xs) !important;
-  font-weight: 600 !important;
-  letter-spacing: .04em !important;
+  font-size: var(--fs-xs) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
 }
 html[data-theme] .sidebar .side-nav a,
 html[data-theme] .sidebar .nav-subgroup-toggle,
 html[data-theme] .sidebar .nav-subgroup-items a {
   min-height: 36px !important;
-  padding: 7px 9px !important;
+  padding: 8px 9px !important;
   border-radius: 8px !important;
   color: rgba(255,255,255,.86) !important;
   font-size: var(--fs-md) !important;
-  font-weight: 650 !important;
+  font-weight: 500 !important;
 }
 html[data-theme] .sidebar .side-nav a svg,
 html[data-theme] .sidebar .nav-subgroup-toggle svg { color: rgba(255,255,255,.55) !important; }
@@ -6962,6 +6972,21 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
 /* Grup tertutup menyembunyikan tujuan di sidebar lebar. Pada rail ringkas,
    tampilkan kembali ikon tujuan supaya navigasi tidak berubah menjadi kosong. */
 @media (min-width: 821px) {
+  .sidebar .side-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    gap: 4px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .sidebar .collapse-toggle {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    flex-basis: 40px;
+  }
   .sidebar.collapsed .nav-group:not(.nav-group-open) > a { display: flex !important; }
   .sidebar.collapsed .nav-group:not(.nav-group-open) > .nav-subgroup { display: grid !important; }
 }

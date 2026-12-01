@@ -74,48 +74,54 @@ export default async function GatewayPage() {
   return (
     <main className="gw">
       <style>{`
-        .gw { min-height: 100vh; display: grid; place-items: center; padding: 28px 18px; background: #f5f1ea;
-              font-family: 'DM Sans', system-ui, sans-serif; color: #1a1a1a; }
+        .gw { min-height: 100vh; display: grid; place-items: center; padding: 32px 24px; background: #f5f7fa;
+              font-family: 'DM Sans', system-ui, sans-serif; color: #111827; }
         .gw-card { width: 100%; max-width: 1040px; display: grid; grid-template-columns: 1fr 1fr;
-                   background: #fff; border: 1px solid #e5e7eb; border-radius: 22px; overflow: hidden;
-                   box-shadow: 0 24px 60px rgba(15, 23, 42, .12); }
-        .gw-visual { position: relative; padding: 26px; display: flex; flex-direction: column; gap: 18px;
-                     background: linear-gradient(160deg, #1e3a5f 0%, #2e5d8f 100%); color: #fff; }
-        .gw-brand { display: flex; align-items: center; gap: 10px; }
-        .gw-brand img { width: 44px; height: 44px; border-radius: 12px; background: #fff; }
-        .gw-brand span { font-weight: 800; letter-spacing: -.01em; font-size: 18px; }
-        .gw-photo { position: relative; flex: 1; min-height: 240px; border-radius: 16px; overflow: hidden;
-                    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); }
-        .gw-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .gw-photo-empty { display: grid; place-items: center; height: 100%; min-height: 240px;
-                          color: rgba(255,255,255,.72); font-size: 13px; }
-        .gw-copy { padding: 40px 36px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
-        .gw-eyebrow { color: #1e3a5f; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-        .gw-title { margin: 0; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -.03em; }
-        .gw-sub { margin: 0; color: #52525b; font-size: 15px; line-height: 1.6; max-width: 42ch; }
-        .gw-actions { display: grid; gap: 10px; margin-top: 6px; }
+                   background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; overflow: hidden;
+                   box-shadow: 0 8px 24px rgba(15, 23, 42, .06); }
+        .gw-visual { position: relative; padding: 24px; display: flex; flex-direction: column; gap: 16px;
+                     background: #1e3a5f; color: #fff; }
+        .gw-brand { display: flex; align-items: center; gap: 12px; }
+        .gw-brand img { width: 44px; height: 44px; border-radius: 10px; background: #fff; }
+        .gw-brand span { font-weight: 600; letter-spacing: 0; font-size: 18px; }
+        .gw-photo { position: relative; flex: 0 0 auto; aspect-ratio: 1 / 1; min-height: 0; border-radius: 12px; overflow: hidden;
+                    background: #fff; border: 1px solid rgba(255,255,255,.24); }
+        .gw-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .gw-photo-empty { display: grid; place-items: center; height: 100%; min-height: 0;
+                          color: #6b7487; font-size: 13px; }
+        .gw-copy { padding: 32px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+        .gw-eyebrow { color: #1e3a5f; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+        .gw-title { margin: 0; font-size: clamp(28px, 3.4vw, 40px); font-weight: 500; line-height: 1.12; letter-spacing: -.02em; }
+        .gw-sub { margin: 0; color: #4b5565; font-size: 15px; line-height: 1.55; max-width: 42ch; }
+        .gw-actions { display: grid; gap: 8px; margin-top: 4px; }
         .gw-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
-                  padding: 12px 18px; border-radius: 12px; font-weight: 800; font-size: 14px;
-                  text-decoration: none; transition: transform .12s ease, box-shadow .12s ease; }
-        .gw-btn:hover { transform: translateY(-1px); }
-        .gw-btn-primary { background: #1e3a5f; color: #fff; box-shadow: 0 10px 24px rgba(30,58,95,.28); }
-        .gw-btn-secondary { background: #fff; color: #1e3a5f; border: 1.5px solid #1e3a5f; }
-        .gw-wa { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-        .gw-wa a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border-radius: 999px;
-                   border: 1px solid #bfdbfe; background: #f8fafc; color: #1e3a5f; font-size: 12px;
-                   font-weight: 700; text-decoration: none; }
+                  padding: 12px 16px; border-radius: 10px; font-weight: 600; font-size: 14px;
+                  text-decoration: none; transition: background-color .14s ease, border-color .14s ease, color .14s ease; }
+        .gw-btn-primary { background: #1e3a5f; color: #fff; }
+        .gw-btn-primary:hover { background: #16304f; }
+        .gw-btn-secondary { background: #fff; color: #1e3a5f; border: 1px solid #cbd5e1; }
+        .gw-btn-secondary:hover { background: #f5f7fa; border-color: #94a3b8; }
+        .gw-contact { margin-top: 2px; color: #1e3a5f; font-size: 13px; }
+        .gw-contact summary { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 10px; border-radius: 8px;
+                              border: 1px solid #cbd5e1; background: #fff; color: #1e3a5f; font-weight: 500; cursor: pointer; }
+        .gw-contact summary:hover { background: #f5f7fa; border-color: #94a3b8; }
+        .gw-contact-list { display: grid; gap: 2px; margin-top: 8px; }
+        .gw-contact-list a { display: flex; align-items: center; min-height: 36px; padding: 6px 8px; border-radius: 6px;
+                             color: #4b5565; font-weight: 500; text-decoration: none; }
+        .gw-contact-list a:hover { background: #f1f5f9; color: #1e3a5f; }
         .gw-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px;
-                   margin-top: 16px; color: #71717a; font-size: 12px; }
-        .gw-foot a { color: #1e3a5f; font-weight: 700; text-decoration: none; }
+                   margin-top: 12px; color: #6b7487; font-size: 12px; }
+        .gw-foot a { color: #1e3a5f; font-weight: 600; text-decoration: none; }
         @media (max-width: 820px) {
-          .gw-card { grid-template-columns: 1fr; border-radius: 18px; }
-          .gw-visual { padding: 20px; gap: 14px; }
-          .gw-photo { min-height: 200px; }
-          .gw-photo-empty { min-height: 200px; }
-          .gw-copy { padding: 24px 20px 26px; gap: 12px; }
+          .gw { padding: 20px 16px; }
+          .gw-card { grid-template-columns: 1fr; border-radius: 16px; }
+          .gw-visual { padding: 20px; gap: 12px; }
+          .gw-photo { min-height: 0; }
+          .gw-photo-empty { min-height: 0; }
+          .gw-copy { padding: 24px 20px; gap: 12px; }
           .gw-actions { gap: 8px; }
-          .gw-btn { min-height: 46px; }
-          .gw-foot { flex-direction: column; align-items: flex-start; gap: 6px; }
+          .gw-btn { min-height: 48px; }
+          .gw-foot { flex-wrap: wrap; align-items: flex-start; gap: 8px; }
         }
       `}</style>
 
@@ -144,25 +150,28 @@ export default async function GatewayPage() {
 
           <div className="gw-actions">
             <a className="gw-btn gw-btn-primary" href={GROSIR_ORIGIN}>
-              Katalog Grosir →
+              Katalog Grosir
             </a>
             <a className="gw-btn gw-btn-secondary" href={RESELLER_ORIGIN}>
-              Katalog Reseller →
+              Katalog Reseller
             </a>
           </div>
 
           {numbers.length > 0 && (
-            <div className="gw-wa" aria-label="Kontak WhatsApp">
+            <details className="gw-contact">
+              <summary>Hubungi admin</summary>
+              <div className="gw-contact-list">
               {numbers.map((number, index) => (
                 <a key={number} href={waLink(number)}>
                   WA Admin {numbers.length > 1 ? index + 1 : ''} · {number}
                 </a>
               ))}
-            </div>
+              </div>
+            </details>
           )}
 
           <div className="gw-foot">
-            <a href={`${APP_ORIGIN}/login`}>Masuk staf →</a>
+            <a href={`${APP_ORIGIN}/login`}>Masuk staf</a>
             <span>© {new Date().getFullYear()} Anyostore</span>
           </div>
         </div>
