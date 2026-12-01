@@ -375,7 +375,7 @@ export default function Opname() {
                     <td>{item.quantity}</td>
                     <td><input type="number" min="0" step="1" inputMode="numeric" value={item.physical_stock} aria-label={`Stok fisik ${item.name}`} onChange={(event) => setStock((rows) => rows.map((row) => row === item ? { ...row, physical_stock: event.target.value } : row))} /></td>
                     <td className={`opname-delta${countState.valid && countState.difference < 0 ? ' negative' : countState.valid && countState.difference > 0 ? ' positive' : ''}`}>
-                      {!countState.entered ? <span className="opname-not-counted"><strong>—</strong><small>Belum dihitung</small></span>
+                      {!countState.entered ? <span className="opname-not-counted"><strong>-</strong><small>Belum dihitung</small></span>
                         : !countState.valid ? <span className="opname-invalid-count">Jumlah tidak valid</span>
                           : <strong>{countState.difference > 0 ? '+' : ''}{countState.difference}</strong>}
                     </td>
@@ -405,7 +405,7 @@ export default function Opname() {
             <div><strong>{reviewSummary.counted}</strong><span>produk dihitung</span></div>
             <div><strong>{reviewSummary.differences.length}</strong><span>produk berubah</span></div>
             <div><strong className="positive">+{reviewSummary.surplus}</strong><span>pcs lebih</span></div>
-            <div><strong className="negative">−{reviewSummary.shortage}</strong><span>pcs kurang</span></div>
+            <div><strong className="negative">-{reviewSummary.shortage}</strong><span>pcs kurang</span></div>
           </div>
           {reviewSummary.differences.length > 0 && <div className="opname-review-list" aria-label="Rincian produk yang disesuaikan">
             {reviewSummary.differences.map((item) => <div key={`${item.product_id}-${item.variant_id || 0}`}>
