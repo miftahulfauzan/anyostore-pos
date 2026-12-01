@@ -44,6 +44,7 @@ export default function ProdukDetail() {
   const [product, setProduct] = useState(null);
   const [settings, setSettings] = useState(null);
   const [activeImg, setActiveImg] = useState(0);
+  const [videoDimensions, setVideoDimensions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(4);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
@@ -174,6 +175,10 @@ export default function ProdukDetail() {
     ...variants.filter((v) => v.photo_path).map((v) => ({ path: v.photo_path, transform: v.photo_transform || null, color: v.color, media_type: 'image' })),
   ];
   const activeMedia = imgs[activeImg] || imgs[0] || null;
+  const videoAspectRatio = activeMedia?.media_type === 'video' && videoDimensions?.path === activeMedia.path
+    ? videoDimensions.aspectRatio
+    : 16 / 9;
+  const isPortraitVideo = activeMedia?.media_type === 'video' && videoAspectRatio < 1;
   const mediaOrigin = api.replace(/\/api\/?$/, '');
   const firstProductImage = productImages[0]?.path ? `${mediaOrigin}${productImages[0].path}` : undefined;
   const market = marketplaceLinks(settings || {}, product.name);
@@ -193,7 +198,7 @@ export default function ProdukDetail() {
       <main style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 28, alignItems: 'start' }}>
         {/* gallery */}
         <div style={{ display: 'grid', gap: 10 }} className="m-fade-up">
-          <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? '16 / 9' : '1 / 1' }}>
+          <div style={{ position: 'relative', width: isPortraitVideo ? `${videoAspectRatio * 100}%` : '100%', marginInline: 'auto', borderRadius: 12, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? videoAspectRatio : '1 / 1' }}>
             {activeMedia?.media_type === 'video' ? (
               <video
                 key={activeMedia.path}
@@ -203,6 +208,12 @@ export default function ProdukDetail() {
                 playsInline
                 preload="metadata"
                 aria-label={`Video produk ${product.name}`}
+                onLoadedMetadata={(event) => {
+                  const { videoWidth, videoHeight } = event.currentTarget;
+                  if (videoWidth > 0 && videoHeight > 0) {
+                    setVideoDimensions({ path: activeMedia.path, aspectRatio: videoWidth / videoHeight });
+                  }
+                }}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', objectFit: 'contain', background: '#0b1020' }}
               />
             ) : (
