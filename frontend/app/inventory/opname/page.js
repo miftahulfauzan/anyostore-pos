@@ -346,7 +346,7 @@ export default function Opname() {
           <h2>Informasi Opname</h2>
           <div className={styles.infoGrid}>
             <label>Tanggal opname
-              <div className={styles.readOnlyField}><strong>{opnameDate || '—'}</strong><small>Otomatis</small></div>
+              <div className={styles.readOnlyField}><strong>{opnameDate || '-'}</strong><small>Otomatis</small></div>
             </label>
             {isOwner ? <label>Toko / Cabang
               <select className="input" value={branchId || (activeBranchId === 'all' ? 'all' : '')} onChange={changeBranch} aria-label="Pilih toko atau gudang untuk opname">
@@ -391,7 +391,7 @@ export default function Opname() {
                 {search.trim() ? `${visibleStock.length} dari ${stock.length} item stok` : `${stock.length} item stok`}
               </div>
               <button type="button" className="secondary" onClick={exportOpname} disabled={exporting || stockLoading}>
-                {exporting ? 'Menyiapkan…' : 'Export Excel'}
+                {exporting ? 'Menyiapkan…' : 'Ekspor Excel'}
               </button>
             </div>
             {stockLoading ? <p className={`muted ${styles.empty}`}>Memuat daftar produk…</p> : visibleStock.length ? <div className={`stock-picker-grid ${styles.productGrid}`}>
