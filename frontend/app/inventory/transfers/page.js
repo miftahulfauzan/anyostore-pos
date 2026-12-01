@@ -554,8 +554,10 @@ export default function TransferPage() {
       setCartOpen(false);
       loadProducts(from);
     } catch (e) {
-      if (e.message.startsWith('Stok gudang asal untuk ')) await loadProducts(from);
-      setMessage(e.message);
+      if (e.message.startsWith('Stok gudang ')) await loadProducts(from);
+      setMessage(e.message === 'Stok gudang tidak mencukupi'
+        ? 'Saldo gudang asal berubah sejak daftar dimuat. Saldo terbaru sudah dimuat; periksa kembali jumlah transfer.'
+        : e.message);
     } finally { setSaving(false); }
   }
 

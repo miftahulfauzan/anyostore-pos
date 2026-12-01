@@ -50,13 +50,20 @@ async function change(
   const row = await balance(c, warehouseId, productId);
   const before = Number(row?.quantity ?? 0);
   const after = before + qty;
-  if (after < 0 && productName) {
+  if (after < 0) {
+    let name = productName;
+    if (!name) {
+      const [products] = await c.execute(
+        "SELECT name FROM products WHERE id = ? LIMIT 1",
+        [productId],
+      );
+      name = products[0]?.name;
+    }
     throw fail(
       400,
-      `Stok gudang asal untuk ${productName} tidak cukup: tersedia ${before} pcs, diminta ${Math.abs(qty)} pcs.`,
+      `Stok gudang untuk ${name || `produk #${productId}`} tidak cukup: tersedia ${before} pcs, perlu ${Math.abs(qty)} pcs.`,
     );
   }
-  if (after < 0) throw fail(400, "Stok gudang tidak mencukupi");
   await adjustStock(c, {
     branchId,
     warehouseId,

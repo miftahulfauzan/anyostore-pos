@@ -267,7 +267,8 @@ test('repeated cancellation returns conflict without another mutation', async ()
 test('route keeps rollback guard and uses compensating mutation reference', () => {
   const source = fs.readFileSync(require.resolve('../src/routes/inventory-control'), 'utf8');
   assert.match(source, /await c\.rollback\(\)/);
-  assert.match(source, /if \(after < 0\) throw fail\(400, "Stok gudang tidak mencukupi"\)/);
+  assert.match(source, /if \(after < 0\) \{/);
+  assert.match(source, /Stok gudang untuk \$\{name \|\| `produk #\$\{productId\}`\} tidak cukup/);
   assert.match(source, /transfer_cancel/);
   assert.match(source, /cancelled_by/);
 });
