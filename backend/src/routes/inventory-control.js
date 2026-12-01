@@ -50,27 +50,42 @@ async function change(
   const row = await balance(c, warehouseId, productId);
   const before = Number(row?.quantity ?? 0);
   const after = before + qty;
-  // Hanya pengurangan yang wajib punya saldo cukup. Stok masuk ke gudang yang
-  // saldonya sudah minus (mis. POS menjual melebihi stok) tetap harus diterima
-  // karena justru memperbaiki saldo.
+  // Stok masuk tetap diterima meski saldo akhir minus. Saat membatalkan transfer,
+  // saldo hanya boleh turun kembali sampai sebelum transfer itu masuk.
   if (qty < 0 && after < 0) {
-    let name = productName;
-    if (!name) {
-      try {
-        const [products] = await c.execute(
-          "SELECT name FROM products WHERE id = ? LIMIT 1",
-          [productId],
-        );
-        name = products[0]?.name;
-      } catch {
-        name = null;
-      }
+    let restoresTransferBaseline = false;
+    if (refType === "transfer_cancel") {
+      const [original] = await c.execute(
+        `SELECT stock_before FROM stock_mutations
+          WHERE warehouse_id = ? AND product_id = ? AND variant_id <=> ?
+            AND reference_id = ?
+            AND reference_type IN ('transfer', 'inter_store_transfer')
+            AND type = 'transfer_in' AND qty = ?
+          ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+        [warehouseId, productId, variantId, refId, -qty],
+      );
+      restoresTransferBaseline = original[0] != null
+        && after >= Number(original[0].stock_before);
     }
-    name = name || `produk #${productId}`;
-    throw fail(
-      400,
-      `Stok gudang untuk ${name} tidak cukup: tersedia ${before} pcs, perlu ${Math.abs(qty)} pcs.`,
-    );
+    if (!restoresTransferBaseline) {
+      let name = productName;
+      if (!name) {
+        try {
+          const [products] = await c.execute(
+            "SELECT name FROM products WHERE id = ? LIMIT 1",
+            [productId],
+          );
+          name = products[0]?.name;
+        } catch {
+          name = null;
+        }
+      }
+      name = name || `produk #${productId}`;
+      throw fail(
+        400,
+        `Stok gudang untuk ${name} tidak cukup: tersedia ${before} pcs, perlu ${Math.abs(qty)} pcs.`,
+      );
+    }
   }
   await adjustStock(c, {
     branchId,
