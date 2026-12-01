@@ -890,7 +890,7 @@ router.get('/incoming/products', authorize('owner','manager','admin','gudang'), 
                 ws.rack_position,
                 COALESCE(ws.quantity, 0) AS stock
          FROM products p
-         LEFT JOIN warehouse_stocks ws ON ws.product_id=p.id AND ws.warehouse_id=? AND ws.variant_key=0
+         LEFT JOIN warehouse_stocks ws ON ws.product_id=p.id AND ws.warehouse_id=? AND ws.variant_id IS NULL
          WHERE p.branch_id=? AND p.is_active=TRUE
          ORDER BY p.name,p.id`,
         [warehouseId, branchId]
