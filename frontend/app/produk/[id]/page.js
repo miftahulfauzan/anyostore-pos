@@ -30,7 +30,7 @@ export async function generateMetadata({ params }) {
   }
   const description = String(product.description || `Beli ${product.name} grosir denim wanita. Chat admin untuk harga grosir, stok, dan warna ready.`).slice(0, 160);
   const media = Array.isArray(product.media) ? product.media : [];
-  const photo = media.find((m) => m.path)?.path || null;
+  const photo = media.find((m) => m.media_type === 'image' && m.path)?.path || null;
   // Canonical absolut dari host permintaan: katalog ada di grosir.anyostore.id,
   // jadi canonical tidak boleh selalu menunjuk domain utama.
   const origin = (await apiBase()).replace(/\/api$/, '');
@@ -55,7 +55,7 @@ export default async function ProdukPage({ params }) {
   const product = await fetchProduct(id);
   const media = Array.isArray(product?.media) ? product.media : [];
   const base = (await apiBase()).replace(/\/api$/, '');
-  const images = media.filter((m) => m.path).map((m) => `${base}${m.path}`);
+  const images = media.filter((m) => m.media_type === 'image' && m.path).map((m) => `${base}${m.path}`);
   const jsonLd = product
     ? {
         '@context': 'https://schema.org',

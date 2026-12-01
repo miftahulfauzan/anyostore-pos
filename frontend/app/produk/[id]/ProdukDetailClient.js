@@ -19,6 +19,7 @@ const I = {
   plus: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 5v14M5 12h14" /></svg>),
   minus: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12h14" /></svg>),
   check: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M20 6 9 17l-5-5" /></svg>),
+  play: (p) => (<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}><path d="M8 5.75c0-.77.84-1.25 1.5-.85l10.22 6.25a1 1 0 0 1 0 1.7L9.5 19.1c-.66.4-1.5-.08-1.5-.85V5.75z" /></svg>),
 };
 
 function waLink(phone, text) {
@@ -117,7 +118,7 @@ export default function ProdukDetail() {
       variantLabel: sel ? [sel.color, sel.size].filter(Boolean).join(' · ') : '',
       price: Number(sel?.price > 0 ? sel.price : product.price ?? 0),
       qty: Math.max(1, qty),
-      photo: sel?.photo_path || product.media?.[0]?.path || null,
+      photo: sel?.photo_path || product.media?.find((item) => item.media_type === 'image')?.path || null,
       availableStock: lineAvailableStock,
       modelAvailableStock,
     };
@@ -165,10 +166,16 @@ export default function ProdukDetail() {
   const media = product.media || [];
   const variants = product.variants || [];
   const displayPrice = Number(selectedVariant?.price > 0 ? selectedVariant.price : product.price ?? 0);
+  const productImages = media.filter((item) => item.media_type === 'image' && item.path);
+  const productVideos = media.filter((item) => item.media_type === 'video' && item.path);
   const imgs = [
-    ...media.map((m) => ({ path: m.path, transform: m.transform, color: null })),
-    ...variants.filter((v) => v.photo_path).map((v) => ({ path: v.photo_path, transform: v.photo_transform || null, color: v.color })),
+    ...productImages.map((item) => ({ ...item, color: null })),
+    ...productVideos.map((item) => ({ ...item, color: null })),
+    ...variants.filter((v) => v.photo_path).map((v) => ({ path: v.photo_path, transform: v.photo_transform || null, color: v.color, media_type: 'image' })),
   ];
+  const activeMedia = imgs[activeImg] || imgs[0] || null;
+  const mediaOrigin = api.replace(/\/api\/?$/, '');
+  const firstProductImage = productImages[0]?.path ? `${mediaOrigin}${productImages[0].path}` : undefined;
   const market = marketplaceLinks(settings || {}, product.name);
   const waPhones = [...(settings?.whatsapp_numbers || [])];
   const waPhone = settings?.whatsapp || settings?.store_phone || '';
@@ -186,14 +193,34 @@ export default function ProdukDetail() {
       <main style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 28, alignItems: 'start' }}>
         {/* gallery */}
         <div style={{ display: 'grid', gap: 10 }} className="m-fade-up">
-          <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: C.white, border: `1px solid ${C.border}`, aspectRatio: '1 / 1' }}>
-            <SafeImage src={imgs[activeImg]?.path ? `${api.replace('/api','')}${imgs[activeImg].path}` : ''} alt={product.name} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', objectFit: 'cover', objectPosition: 'center', ...((imgs[activeImg]?.transform||'').trim() ? (() => { const t = (imgs[activeImg].transform||'').split(',').map(Number); return { objectFit: 'cover', transform: `translate(${t[1]||0}%, ${t[2]||0}%) scale(${t[0]})` }; })() : {}) }} />
+          <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? '16 / 9' : '1 / 1' }}>
+            {activeMedia?.media_type === 'video' ? (
+              <video
+                key={activeMedia.path}
+                src={`${mediaOrigin}${activeMedia.path}`}
+                poster={firstProductImage}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={`Video produk ${product.name}`}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', objectFit: 'contain', background: '#0b1020' }}
+              />
+            ) : (
+              <SafeImage src={activeMedia?.path ? `${mediaOrigin}${activeMedia.path}` : ''} alt={product.name} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', objectFit: 'cover', objectPosition: 'center', ...((activeMedia?.transform||'').trim() ? (() => { const t = (activeMedia.transform||'').split(',').map(Number); return { objectFit: 'cover', transform: `translate(${t[1]||0}%, ${t[2]||0}%) scale(${t[0]})` }; })() : {}) }} />
+            )}
           </div>
           {imgs.length > 1 && (
             <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
               {imgs.map((m, i) => (
-                <button type="button" key={`${m.path}-${i}`} onClick={() => setActiveImg(i)} title={m.color || `Foto ${i + 1}`} aria-label={`Tampilkan foto ${i + 1}${m.color ? `, ${m.color}` : ''}`} aria-pressed={i === activeImg} style={{ flex: '0 0 56px', width: 56, height: 56, borderRadius: 6, overflow: 'hidden', border: i === activeImg ? `2px solid ${C.accent}` : `1px solid ${C.border}`, padding: 0, background: C.white }}>
-                  <SafeImage src={`${api.replace('/api','')}${m.path}`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }} />
+                <button type="button" key={`${m.path}-${i}`} onClick={() => setActiveImg(i)} title={m.media_type === 'video' ? 'Putar video produk' : (m.color || `Foto ${i + 1}`)} aria-label={m.media_type === 'video' ? 'Tampilkan video produk' : `Tampilkan foto ${i + 1}${m.color ? `, ${m.color}` : ''}`} aria-pressed={i === activeImg} style={{ position: 'relative', flex: '0 0 56px', width: 56, height: 56, borderRadius: 6, overflow: 'hidden', border: i === activeImg ? `2px solid ${C.accent}` : `1px solid ${C.border}`, padding: 0, background: m.media_type === 'video' ? '#0b1020' : C.white }}>
+                  {m.media_type === 'video' ? (
+                    <>
+                      {firstProductImage && <SafeImage src={firstProductImage} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.55 }} />}
+                      <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: C.white, background: 'rgba(15,23,42,.24)' }}><I.play style={{ width: 24, height: 24 }} /></span>
+                    </>
+                  ) : (
+                    <SafeImage src={`${mediaOrigin}${m.path}`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }} />
+                  )}
                 </button>
               ))}
             </div>
@@ -238,7 +265,6 @@ export default function ProdukDetail() {
                         style={{ padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${active ? C.accent : C.border}`, background: active ? C.accent : C.white, color: active ? '#fff' : C.ink, fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: Number(v.available_stock || 0) <= 0 ? 'not-allowed' : 'pointer', opacity: Number(v.available_stock || 0) <= 0 ? .5 : 1 }}
                       >
                         {v.color || 'Varian'}
-                        <span style={{ display: 'block', fontSize: 'var(--fs-xs)', opacity: .8 }}>Stok {Number(v.available_stock || 0)}</span>
                         {Number(v.price) > 0 && Number(v.price) !== Number(product.price) && <span style={{ display: 'block', fontSize: 'var(--fs-xs)', opacity: .85 }}>Rp{Number(v.price).toLocaleString('id-ID')}</span>}
                       </button>
                     );

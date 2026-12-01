@@ -241,7 +241,7 @@ router.get('/products/:id', async (req, res, next) => {
     if (!rows[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
 
     const [media] = await db.execute(
-      `SELECT id, path, media_type, is_primary, sort_order, \`transform\` FROM product_photos WHERE product_id=? ORDER BY is_primary DESC, sort_order ASC, id DESC`,
+      `SELECT id, path, media_type, is_primary, sort_order, \`transform\` FROM product_photos WHERE product_id=? AND variant_id IS NULL ORDER BY is_primary DESC, sort_order ASC, id DESC`,
       [id]
     );
     // Varian hanya pembeda gambar: stoknya mengikuti stok produk, bukan baris
