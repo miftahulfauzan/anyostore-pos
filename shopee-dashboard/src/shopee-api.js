@@ -72,7 +72,7 @@ export function createShopeeClient(config = {}) {
       return requestJson('/api/v2/order/get_order_detail', {
         query: signedQuery('/api/v2/order/get_order_detail', {
           order_sn_list: orderSnList.join(','),
-          response_optional_fields: 'buyer_user_id,item_list,total_amount,create_time,order_status',
+          response_optional_fields: 'item_list,create_time,order_status',
         }),
       });
     },
