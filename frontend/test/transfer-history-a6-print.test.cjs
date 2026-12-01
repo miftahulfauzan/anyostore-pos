@@ -68,5 +68,5 @@ test('cetak rincian transfer menyembunyikan konten aplikasi dari layout', () => 
   assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.app-content > \*:not\(\.transfer-print-root\)\s*\{[^}]*display:\s*none/s);
   assert.match(styles, /\.app-content > \*:not\(\.transfer-print-root\)\s*\{[^}]*display:\s*none/s);
   assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.app-header,/);
-  assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-root \{ display:\s*block !important; \}/);
+  assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-root\s*\{[^}]*display:\s*block !important;/s);
 });
