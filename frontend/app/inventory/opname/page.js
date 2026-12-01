@@ -303,7 +303,7 @@ export default function Opname() {
   const statusLabels = { approved: 'Disetujui', pending_approval: 'Menunggu persetujuan', rejected: 'Ditolak', draft: 'Draft' };
 
   return (
-    <AppShell title="Stok Opname" eyebrow="PRODUK & INVENTORI" actions={<a className="button-link" href="/inventory">Lihat Stok</a>}>
+    <AppShell title="Stok Opname" eyebrow="Produk & inventori" actions={<a className="button-link" href="/inventory">Lihat Stok</a>}>
       <section className="panel opname-panel">
         <p className="muted opname-intro">Masukkan jumlah fisik yang dihitung. Stok akan disesuaikan setelah opname ditinjau dan disimpan.</p>
         <form onSubmit={reviewSave}>
@@ -331,7 +331,7 @@ export default function Opname() {
                 {search.trim() || opnameFilter !== 'all' ? `${visibleStock.length} dari ${stock.length} item stok` : `${stock.length} item stok`}
               </div>
               <button type="button" className="secondary" onClick={exportOpname} disabled={exporting || stockLoading}>
-                {exporting ? 'Menyiapkan…' : 'Export Excel'}
+                {exporting ? 'Menyiapkan…' : 'Ekspor Excel'}
               </button>
             </div>
             <section className="opname-progress" aria-label="Progres stok opname">
@@ -365,16 +365,18 @@ export default function Opname() {
             </div>
             <div className="table-wrap opname-table-wrap">
               <table className="opname-table">
+                <caption className="sr-only">Daftar produk dan jumlah stok fisik untuk opname</caption>
                 <colgroup><col className="opname-product-column" /><col className="opname-system-column" /><col className="opname-physical-column" /><col className="opname-difference-column" /></colgroup>
-              <thead><tr><th>Produk</th><th>Stok sistem</th><th>Stok fisik</th><th>Selisih</th></tr></thead>
+              <thead><tr><th scope="col">Produk</th><th scope="col">Stok sistem</th><th scope="col">Stok fisik</th><th scope="col">Selisih</th></tr></thead>
               <tbody>
                 {visibleStock.map((item) => {
                   const countState = opnameCountState(item);
                   return <tr key={`${item.product_id}-${item.variant_id || 0}`}>
-                    <td><strong>{item.name}</strong>{opnameProductSubLabel(item) && <small>{opnameProductSubLabel(item)}</small>}{item.rack_position && <small>Posisi Rak: {item.rack_position}</small>}</td>
-                    <td>{item.quantity}</td>
-                    <td><input type="number" min="0" step="1" inputMode="numeric" value={item.physical_stock} aria-label={`Stok fisik ${item.name}`} onChange={(event) => setStock((rows) => rows.map((row) => row === item ? { ...row, physical_stock: event.target.value } : row))} /></td>
+                    <td className="opname-product-cell"><strong>{item.name}</strong>{opnameProductSubLabel(item) && <small>{opnameProductSubLabel(item)}</small>}{item.rack_position && <small>Posisi Rak: {item.rack_position}</small>}</td>
+                    <td className="opname-system-cell"><span className="opname-mobile-label">Stok sistem</span><strong>{item.quantity}</strong></td>
+                    <td className="opname-physical-cell"><span className="opname-mobile-label">Stok fisik</span><input type="number" min="0" step="1" inputMode="numeric" value={item.physical_stock} aria-label={`Stok fisik ${item.name}`} onChange={(event) => setStock((rows) => rows.map((row) => row === item ? { ...row, physical_stock: event.target.value } : row))} /></td>
                     <td className={`opname-delta${countState.valid && countState.difference < 0 ? ' negative' : countState.valid && countState.difference > 0 ? ' positive' : ''}`}>
+                      <span className="opname-mobile-label">Selisih</span>
                       {!countState.entered ? <span className="opname-not-counted"><strong>-</strong><small>Belum dihitung</small></span>
                         : !countState.valid ? <span className="opname-invalid-count">Jumlah tidak valid</span>
                           : <strong>{countState.difference > 0 ? '+' : ''}{countState.difference}</strong>}
