@@ -2,10 +2,21 @@ const MAX_DATA_UPLOAD_SIZE = 3 * 1024 * 1024;
 const MAX_COMPRESS_DIMENSION = 1600;
 export const MAX_PRODUCT_VIDEO_SIZE = 512 * 1024 * 1024;
 
+function effectiveMimeType(file) {
+  const mimetype = String(file?.type || '').toLowerCase();
+  if ((!mimetype || mimetype === 'application/octet-stream') && /\.mov$/i.test(file?.name || '')) return 'video/quicktime';
+  return mimetype;
+}
+
+export function isVideoFile(file) {
+  return effectiveMimeType(file).startsWith('video/');
+}
+
 export function validateDataUpload(file, allowedTypes) {
   if (!file) return 'Pilih file terlebih dahulu.';
-  if (!allowedTypes.includes(file.type)) return 'Jenis file tidak didukung.';
-  if (file.type.startsWith('video/') && file.size > MAX_PRODUCT_VIDEO_SIZE) return 'Ukuran video maksimal 512 MB.';
+  const mimetype = effectiveMimeType(file);
+  if (!allowedTypes.includes(mimetype)) return 'Jenis file tidak didukung.';
+  if (mimetype.startsWith('video/') && file.size > MAX_PRODUCT_VIDEO_SIZE) return 'Ukuran video maksimal 512 MB.';
   return '';
 }
 
@@ -73,7 +84,7 @@ export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimens
 
 // Upload media. Gambar besar otomatis dikompres sebelum dikirim.
 export async function uploadMediaData(url, file, videoOptions) {
-  if (file?.type.startsWith('video/')) {
+  if (isVideoFile(file)) {
     const videoUrl = url.replace(/\/media-data(?=\?|$)/, '/video');
     if (videoUrl === url) throw new Error('Endpoint video produk tidak valid');
     return uploadProductVideo(videoUrl, file, videoOptions);

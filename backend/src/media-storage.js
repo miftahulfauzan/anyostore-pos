@@ -16,6 +16,7 @@ const SAFE_EXTENSIONS = {
   'image/webp': '.webp',
   'video/mp4': '.mp4',
   'video/webm': '.webm',
+  'video/quicktime': '.mov',
 };
 const extensionForMime = (mimetype) => SAFE_EXTENSIONS[normalizeMimeType(mimetype)] || '';
 const makeFilename = (file) => `${Date.now()}-${crypto.randomUUID()}${extensionForMime(file.mimetype)}`;
@@ -24,12 +25,21 @@ function normalizeMimeType(mimetype) {
   return String(mimetype || '').toLowerCase() === 'image/jpg' ? 'image/jpeg' : String(mimetype || '').toLowerCase();
 }
 
+function normalizeUploadedMimeType(file) {
+  let mimetype = normalizeMimeType(file?.mimetype);
+  if ((!mimetype || mimetype === 'application/octet-stream') && path.extname(file?.originalname || '').toLowerCase() === '.mov') {
+    mimetype = 'video/quicktime';
+  }
+  if (file) file.mimetype = mimetype;
+  return mimetype;
+}
+
 function matchesSignature(buffer, mimetype) {
   mimetype = normalizeMimeType(mimetype);
   if (mimetype === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   if (mimetype === 'image/png') return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   if (mimetype === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
-  if (mimetype === 'video/mp4') return buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp';
+  if (mimetype === 'video/mp4' || mimetype === 'video/quicktime') return buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp';
   if (mimetype === 'video/webm') return buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
   return false;
 }
@@ -48,7 +58,10 @@ function decodeDataUpload(payload, { fileSize, mimeTypes }) {
   if (!match) throw Object.assign(new Error('Data media tidak valid'), { status: 400 });
   const buffer = Buffer.from(match[2].replace(/\s/g, ''), 'base64');
   if (!buffer.length || buffer.length > fileSize) throw Object.assign(new Error(`Ukuran media maksimal ${Math.floor(fileSize / 1024 / 1024)} MB`), { status: 400 });
-  const detectedMimetype = detectMimeType(buffer);
+  const declaredMimetype = normalizeMimeType(match[1]);
+  const detectedMimetype = declaredMimetype === 'video/quicktime' && matchesSignature(buffer, declaredMimetype)
+    ? declaredMimetype
+    : detectMimeType(buffer);
   const allowedMimeTypes = new Set(mimeTypes.map(normalizeMimeType));
   if (!detectedMimetype || !allowedMimeTypes.has(detectedMimetype)) {
     throw Object.assign(new Error('Isi file tidak sesuai dengan format media'), { status: 400 });
@@ -88,7 +101,7 @@ function createMediaUpload(folder, { fileSize, mimeTypes }) {
   return multer({
     storage,
     limits: { fileSize },
-    fileFilter: (_req, file, callback) => callback(null, mimeTypes.includes(file.mimetype)),
+    fileFilter: (_req, file, callback) => callback(null, mimeTypes.includes(normalizeUploadedMimeType(file))),
   });
 }
 
@@ -202,7 +215,7 @@ async function copyMediaFile(srcPublicPath, folder) {
     const src = path.join(process.cwd(), srcPublicPath.replace(/^\/+/, ''));
     try { buffer = await fs.promises.readFile(src); } catch { return srcPublicPath; }
     const ext = path.extname(src).toLowerCase();
-    const map = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm' };
+    const map = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
     mimetype = map[ext] || 'application/octet-stream';
   }
   const ext = path.extname(srcPublicPath).toLowerCase();
@@ -228,4 +241,4 @@ async function serveBlob(req, res, next) {
   }
 }
 
-module.exports = { assertValidUpload, createMediaUpload, decodeDataUpload, decodeMediaFromStorage, discardUploadedFile, encodeMediaForStorage, persistUploadedFile, persistUploadedPath, removeMedia, serveBlob, copyMediaFile };
+module.exports = { assertValidUpload, createMediaUpload, decodeDataUpload, decodeMediaFromStorage, discardUploadedFile, encodeMediaForStorage, normalizeUploadedMimeType, persistUploadedFile, persistUploadedPath, removeMedia, serveBlob, copyMediaFile };

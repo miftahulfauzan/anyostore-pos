@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const db = require('../db');
 const { authenticate, authorize } = require('../auth');
-const { assertValidUpload, createMediaUpload, decodeDataUpload, discardUploadedFile, persistUploadedFile, persistUploadedPath, removeMedia, copyMediaFile } = require('../media-storage');
+const { assertValidUpload, createMediaUpload, decodeDataUpload, discardUploadedFile, normalizeUploadedMimeType, persistUploadedFile, persistUploadedPath, removeMedia, copyMediaFile } = require('../media-storage');
 const { transcodeProductVideo } = require('../product-video-transcode');
 const { money } = require('../money');
 const { deleteCatalogProduct, productCapabilities } = require('../product-lifecycle');
@@ -20,11 +20,11 @@ router.use(authenticate);
 
 const upload = createMediaUpload('products', {
   fileSize: 30 * 1024 * 1024,
-  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'],
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'],
 });
 const dataUploadOptions = {
   fileSize: 3 * 1024 * 1024,
-  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'],
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'],
 };
 const MAX_PRODUCT_VIDEO_BYTES = 512 * 1024 * 1024;
 const videoUpload = multer({
@@ -33,7 +33,7 @@ const videoUpload = multer({
     filename: (_req, _file, callback) => callback(null, crypto.randomUUID()),
   }),
   limits: { fileSize: MAX_PRODUCT_VIDEO_BYTES, files: 1, fields: 0, parts: 1 },
-  fileFilter: (_req, file, callback) => callback(null, ['video/mp4', 'video/webm'].includes(file.mimetype)),
+  fileFilter: (_req, file, callback) => callback(null, ['video/mp4', 'video/webm', 'video/quicktime'].includes(normalizeUploadedMimeType(file))),
 });
 async function removeVideoTempDirectory(req) {
   const directory = req.videoTempDirectory;
@@ -626,10 +626,12 @@ router.post(
     let transactionStarted = false;
     let publicPath = null;
     try {
-      if (!req.file) return res.status(400).json({ success: false, message: 'Pilih video MP4 atau WebM.' });
+      if (!req.file) return res.status(400).json({ success: false, message: 'Pilih video MP4, WebM, atau MOV.' });
       await assertValidUpload(req.file);
       const outputPath = path.join(req.videoTempDirectory, crypto.randomUUID() + '.mp4');
-      const transcode = await transcodeProductVideo(req.file.path, outputPath);
+      const transcode = await transcodeProductVideo(req.file.path, outputPath, {
+        forceTranscode: req.file.mimetype === 'video/quicktime',
+      });
 
       connection = await db.getConnection();
       await connection.beginTransaction();

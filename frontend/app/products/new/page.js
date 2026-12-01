@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { GripVertical, ImagePlus, Plus, Trash2, Video, X } from 'lucide-react';
 import AppShell from '../../components/AppShell';
-import { uploadMediaData, validateDataUpload } from '../../lib/media-upload';
+import { isVideoFile, uploadMediaData, validateDataUpload } from '../../lib/media-upload';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const emptyForm = { name: '', category_id: '', sku: '', barcode: '', price: '', cost: '', min_stock: '5', weight_gram: '0', gender: 'unisex', description: '' };
@@ -94,7 +94,7 @@ export default function NewProductPage() {
   }
   function chooseVideo(file) {
     if (!file) return;
-    const error = validateDataUpload(file, ['video/mp4', 'video/webm']);
+    const error = validateDataUpload(file, ['video/mp4', 'video/webm', 'video/quicktime']);
     if (error) {
       setMessage(error);
       return;
@@ -134,7 +134,7 @@ export default function NewProductPage() {
     setDropFilesOver(false);
     const files = Array.from(event.dataTransfer?.files || []);
     const images = files.filter((f) => f.type.startsWith('image/'));
-    const video = files.find((f) => f.type.startsWith('video/'));
+    const video = files.find(isVideoFile);
     if (images.length) chooseMany(images);
     if (video) chooseVideo(video);
   }
@@ -161,7 +161,7 @@ export default function NewProductPage() {
       // becomes primary on the server. The user's Foto 1 remains the cover.
       const selectedMedia = [...imageFiles.filter(Boolean).reverse(), ...(videoFile ? [videoFile] : [])];
       for (const file of selectedMedia) {
-        if (file.type.startsWith('video/')) {
+        if (isVideoFile(file)) {
           setVideoProgress({ phase: 'uploading', percent: 0 });
           await uploadMediaData(
             `${apiUrl}/products/${body.data.id}/media-data`,
@@ -253,7 +253,7 @@ export default function NewProductPage() {
             <div className="media-video-row">
               <div className="media-video-head">
                 <span className="media-video-title"><Video aria-hidden="true" size={14} /> Video produk</span>
-                <span className="muted">Maksimal 1 · MP4/WebM hingga 512 MB</span>
+                <span className="muted">Maksimal 1 · MP4/WebM/MOV hingga 512 MB</span>
               </div>
               {videoPreview ? (
                 <figure className="media-video-card">
@@ -269,8 +269,8 @@ export default function NewProductPage() {
                 <label className="media-video-add">
                   <Video aria-hidden="true" size={20} />
                   <strong>Tambah video</strong>
-                  <span>MP4/WebM hingga 512 MB · target sekitar 20 MB, video panjang bisa lebih besar</span>
-                  <input type="file" accept="video/mp4,video/webm" disabled={saving} onChange={(event) => chooseVideo(event.target.files?.[0])} />
+                  <span>MP4/WebM/MOV hingga 512 MB · target sekitar 20 MB, video panjang bisa lebih besar</span>
+                  <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov" disabled={saving} onChange={(event) => chooseVideo(event.target.files?.[0])} />
                 </label>
               )}
               {videoProgress && (

@@ -58,6 +58,7 @@ const UPLOAD_CONTENT_TYPES = {
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
 };
 
 // Sebagian berkas lama tersimpan tanpa ekstensi. Tanpa deteksi isi, berkas itu

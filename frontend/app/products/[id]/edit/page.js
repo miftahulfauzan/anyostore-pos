@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Crop, FlipHorizontal2, FlipVertical2, GripVertical, ImagePlus, Plus, RotateCcw, RotateCw, Trash2, Video, X, ZoomIn, ZoomOut } from 'lucide-react';
 import AppShell from '../../../components/AppShell';
-import { fileToDataUrl, uploadMediaData, validateDataUpload } from '../../../lib/media-upload';
+import { fileToDataUrl, isVideoFile, uploadMediaData, validateDataUpload } from '../../../lib/media-upload';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const emptyVariant = () => ({ color: '', size: '', sku: '', barcode: '', price: '' });
@@ -436,16 +436,16 @@ export default function EditProductPage() {
     const selected = Array.from(files || []);
     if (!selected.length) return;
     const images = selected.filter((file) => file.type.startsWith('image/'));
-    const videos = selected.filter((file) => file.type.startsWith('video/'));
+    const videos = selected.filter(isVideoFile);
     const imageCount = media.filter((item) => item.media_type === 'image').length;
     const videoCount = media.filter((item) => item.media_type === 'video').length;
     if (images.length + imageCount > 10 || videos.length + videoCount > 1) { setMessage('Produk maksimal memiliki 10 foto dan 1 video.'); return; }
-    const invalid = selected.map((file) => validateDataUpload(file, ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'])).find(Boolean);
+    const invalid = selected.map((file) => validateDataUpload(file, ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'])).find(Boolean);
     if (invalid) { setMessage(invalid); return; }
     setMediaUploading(true); setMessage('');
     try {
       for (const file of selected) {
-        if (file.type.startsWith('video/')) {
+        if (isVideoFile(file)) {
           setVideoUploadProgress({ phase: 'uploading', percent: 0 });
           await uploadMediaData(
             `${apiUrl}/products/${productId}/media-data${branchQuery}`,
@@ -647,7 +647,7 @@ export default function EditProductPage() {
               <div className="media-video-row">
                 <div className="media-video-head">
                   <span className="media-video-title"><Video aria-hidden="true" size={14} /> Video produk</span>
-                  <span className="muted">Maksimal 1 · MP4/WebM hingga 512 MB</span>
+                  <span className="muted">Maksimal 1 · MP4/WebM/MOV hingga 512 MB</span>
                 </div>
                 {productVideo ? (
                   <figure className="media-video-card">
@@ -663,8 +663,8 @@ export default function EditProductPage() {
                   <label className="media-video-add">
                     <Video aria-hidden="true" size={20} />
                     <strong>Tambah video</strong>
-                    <span>MP4/WebM hingga 512 MB · target sekitar 20 MB, video panjang bisa lebih besar</span>
-                    <input type="file" accept="video/mp4,video/webm" disabled={mediaUploading} onChange={(event) => uploadMedia(event.target.files)} />
+                    <span>MP4/WebM/MOV hingga 512 MB · target sekitar 20 MB, video panjang bisa lebih besar</span>
+                    <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov" disabled={mediaUploading} onChange={(event) => uploadMedia(event.target.files)} />
                   </label>
                 )}
               </div>

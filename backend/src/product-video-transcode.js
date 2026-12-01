@@ -75,10 +75,10 @@ async function probeVideo(filePath) {
   return { duration, width: Number(video.width), height: Number(video.height) };
 }
 
-async function transcodeProductVideo(inputPath, outputPath) {
+async function transcodeProductVideo(inputPath, outputPath, { forceTranscode = false } = {}) {
   await probeVideo(inputPath);
   const inputStats = await fs.promises.stat(inputPath);
-  if (inputStats.size <= SOFT_TARGET_BYTES) {
+  if (inputStats.size <= SOFT_TARGET_BYTES && !forceTranscode) {
     return { path: inputPath, size: inputStats.size, useOriginal: true };
   }
   await run('ffmpeg', [
