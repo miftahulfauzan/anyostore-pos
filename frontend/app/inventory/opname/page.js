@@ -2,11 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AppShell from '../../components/AppShell';
+import SafeImage from '../../components/SafeImage';
 import { useAppSession, useUnsavedWork } from '../../components/AppStateProvider';
 import { createRequestSequence } from '../../components/app-state.cjs';
 import { countedOpnameItems, createOpnameRows, mergeOpnameRows, opnameProductSubLabel } from './opname-state.cjs';
+import styles from './opname.module.css';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const mediaUrl = (path) => (path ? api.replace('/api', '') + path : '');
+
+function opnameItemKey(item) {
+  return `${item.product_id}:${item.variant_id ?? 0}`;
+}
 
 function opnameCountState(item) {
   const value = String(item.physical_stock ?? '').trim();
@@ -27,7 +34,9 @@ export default function Opname() {
   const [stock, setStock] = useState([]);
   const [stockLoading, setStockLoading] = useState(false);
   const [search, setSearch] = useState('');
-  const [opnameFilter, setOpnameFilter] = useState('all');
+  const [sort, setSort] = useState('name_asc');
+  const [selectedKeys, setSelectedKeys] = useState(() => new Set());
+  const [opnameDate, setOpnameDate] = useState('');
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
@@ -55,7 +64,13 @@ export default function Opname() {
     : warehouses, [warehouses, branchId, isOwner]);
 
   const headers = () => ({ 'Content-Type': 'application/json' });
-  useUnsavedWork('stock-opname', stock.some((item) => String(item.physical_stock ?? '').trim() !== ''));
+  useUnsavedWork('stock-opname', selectedKeys.size > 0 || stock.some((item) => String(item.physical_stock ?? '').trim() !== ''));
+
+  useEffect(() => {
+    setOpnameDate(new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric',
+    }).format(new Date()));
+  }, []);
 
   async function load(id, { preservePhysical = false, signal } = {}) {
     const selectedWarehouse = warehouses.find((item) => String(item.id) === String(id));
@@ -65,6 +80,10 @@ export default function Opname() {
     const body = await response.json();
     if (!response.ok) throw Error(body.message);
     if (signal?.aborted) return;
+    if (preservePhysical) {
+      const freshKeys = new Set(body.data.map(opnameItemKey));
+      setSelectedKeys((current) => new Set([...current].filter((key) => freshKeys.has(key))));
+    }
     setStock((previous) => preservePhysical
       ? mergeOpnameRows(previous, body.data)
       : createOpnameRows(body.data));
@@ -126,7 +145,7 @@ export default function Opname() {
     setHistory([]);
     setHistoryLoading(false);
     setSearch('');
-    setOpnameFilter('all');
+    setSelectedKeys(new Set());
   }, [activeBranchId, isOwner]);
 
   useEffect(() => {
@@ -146,26 +165,22 @@ export default function Opname() {
 
   const visibleStock = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return stock.filter((item) => {
-      const state = opnameCountState(item);
-      const matchesSearch = !query || `${item.name || ''} ${item.sku || ''} ${item.rack_position || ''}`.toLowerCase().includes(query);
-      const matchesFilter = opnameFilter === 'all'
-        || (opnameFilter === 'uncounted' && !state.valid)
-        || (opnameFilter === 'difference' && state.valid && state.difference !== 0);
-      return matchesSearch && matchesFilter;
-    });
-  }, [opnameFilter, search, stock]);
+    const filtered = stock.filter((item) => !query || `${item.name || ''} ${item.sku || ''} ${item.rack_position || ''}`.toLowerCase().includes(query));
+    if (sort === 'name_desc') filtered.sort((a, b) => String(b.name || '').localeCompare(String(a.name || '')));
+    else if (sort === 'sku') filtered.sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || '')));
+    else filtered.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    return filtered;
+  }, [search, sort, stock]);
 
-  const opnameCount = stock.filter((item) => opnameCountState(item).valid).length;
-  const enteredCount = stock.filter((item) => opnameCountState(item).entered).length;
-  const differenceCount = stock.filter((item) => {
+  const selectedStock = useMemo(() => stock.filter((item) => selectedKeys.has(opnameItemKey(item))), [selectedKeys, stock]);
+  const opnameCount = selectedStock.filter((item) => opnameCountState(item).valid).length;
+  const differenceCount = selectedStock.filter((item) => {
     const state = opnameCountState(item);
     return state.valid && state.difference !== 0;
   }).length;
-  const uncountedCount = Math.max(0, stock.length - opnameCount);
-  const progressPercent = stock.length ? Math.round((opnameCount / stock.length) * 100) : 0;
+  const canReview = selectedStock.length > 0 && opnameCount === selectedStock.length;
   const reviewSummary = useMemo(() => {
-    const counted = stock.filter((item) => opnameCountState(item).valid);
+    const counted = selectedStock.filter((item) => opnameCountState(item).valid);
     const differences = counted
       .map((item) => ({ ...item, difference: opnameCountState(item).difference }))
       .filter((item) => item.difference !== 0);
@@ -175,7 +190,27 @@ export default function Opname() {
       surplus: differences.reduce((total, item) => total + Math.max(0, item.difference), 0),
       shortage: differences.reduce((total, item) => total + Math.max(0, -item.difference), 0),
     };
-  }, [stock]);
+  }, [selectedStock]);
+
+  function toggleSelection(item) {
+    const key = opnameItemKey(item);
+    const removing = selectedKeys.has(key);
+    setSelectedKeys((current) => {
+      const next = new Set(current);
+      if (removing) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    if (removing) {
+      setStock((rows) => rows.map((row) => opnameItemKey(row) === key ? { ...row, physical_stock: '' } : row));
+    }
+    setMessage('');
+  }
+
+  function updatePhysicalStock(item, value) {
+    const key = opnameItemKey(item);
+    setStock((rows) => rows.map((row) => opnameItemKey(row) === key ? { ...row, physical_stock: value } : row));
+  }
 
   useEffect(() => {
     if (!reviewOpen) return undefined;
@@ -188,15 +223,12 @@ export default function Opname() {
 
   function reviewSave(event) {
     event.preventDefault();
-    let items;
     try {
-      items = countedOpnameItems(stock);
+      if (!selectedStock.length) throw new Error('Pilih minimal satu produk untuk opname.');
+      if (!canReview) throw new Error('Isi stok fisik semua produk terpilih sebelum menyimpan.');
+      countedOpnameItems(selectedStock);
     } catch (error) {
       setMessage(error.message);
-      return;
-    }
-    if (!items.length) {
-      setMessage('Isi stok fisik minimal satu produk sebelum menyimpan.');
       return;
     }
     setMessage('');
@@ -206,7 +238,9 @@ export default function Opname() {
   async function save() {
     let items;
     try {
-      items = countedOpnameItems(stock);
+      if (!selectedStock.length) throw new Error('Pilih minimal satu produk untuk opname.');
+      if (!canReview) throw new Error('Isi stok fisik semua produk terpilih sebelum menyimpan.');
+      items = countedOpnameItems(selectedStock);
     } catch (error) {
       setMessage(error.message);
       return;
@@ -229,6 +263,8 @@ export default function Opname() {
       if (!response.ok) throw Error(body.message);
       setMessage(`Stok opname tersimpan. Total selisih: ${body.data.total_selisih}.`);
       setReviewOpen(false);
+      setSelectedKeys(new Set());
+      setStock((rows) => rows.map((row) => ({ ...row, physical_stock: '' })));
       await load(warehouse);
       await loadHistory(warehouse);
     } catch (error) {
@@ -253,7 +289,7 @@ export default function Opname() {
     setBranchId(id === 'all' ? '' : id);
     setWarehouse('');
     setSearch('');
-    setOpnameFilter('all');
+    setSelectedKeys(new Set());
     setStock([]);
     setHistory([]);
   }
@@ -293,9 +329,10 @@ export default function Opname() {
 
   function changeWarehouse(event) {
     const id = event.target.value;
+    if (id !== warehouse && selectedKeys.size && !window.confirm('Produk terpilih dan hitungan fisik akan dikosongkan karena gudang berubah. Lanjutkan?')) return;
     setWarehouse(id);
     setSearch('');
-    setOpnameFilter('all');
+    setSelectedKeys(new Set());
     setStock([]);
     setHistory([]);
   }
@@ -303,99 +340,133 @@ export default function Opname() {
   const statusLabels = { approved: 'Disetujui', pending_approval: 'Menunggu persetujuan', rejected: 'Ditolak', draft: 'Draft' };
 
   return (
-    <AppShell title="Stok Opname" eyebrow="Produk & inventori" actions={<a className="button-link" href="/inventory">Lihat Stok</a>}>
-      <section className="panel opname-panel">
-        <p className="muted opname-intro">Masukkan jumlah fisik yang dihitung. Stok akan disesuaikan setelah opname ditinjau dan disimpan.</p>
-        <form onSubmit={reviewSave}>
-          <div className={`opname-controls${isOwner ? ' is-owner' : ''}`}>
-            {isOwner && <label>Toko / gudang
-              <select value={branchId || (activeBranchId === 'all' ? 'all' : '')} onChange={changeBranch} aria-label="Pilih toko atau gudang untuk opname">
+    <AppShell title="Stok Opname" eyebrow="PRODUK & INVENTORI" actions={<a className="button-link" href="/inventory">Lihat Stok</a>}>
+      <form className={styles.form} onSubmit={reviewSave}>
+        <section className={`panel opname-panel ${styles.infoPanel}`}>
+          <h2>Informasi Opname</h2>
+          <div className={styles.infoGrid}>
+            <label>Tanggal opname
+              <div className={styles.readOnlyField}><strong>{opnameDate || '—'}</strong><small>Otomatis</small></div>
+            </label>
+            {isOwner ? <label>Toko / Cabang
+              <select className="input" value={branchId || (activeBranchId === 'all' ? 'all' : '')} onChange={changeBranch} aria-label="Pilih toko atau gudang untuk opname">
                 <option value="" disabled>Pilih toko/gudang</option>
                 <option value="all">Semua toko/gudang (pilih satu lokasi untuk opname)</option>
                 {branchOptions.map((branch) => <option key={branch.id} value={branch.id}>{branch.type === 'gudang' ? 'Gudang' : 'Toko'} · {branch.name}</option>)}
               </select>
+            </label> : <label>Toko / Cabang
+              <input className="input" readOnly value={warehouses.find((item) => String(item.id) === String(warehouse))?.branch_name || 'Cabang akun'} />
             </label>}
             <label>Gudang
-              <select value={warehouse} onChange={changeWarehouse} disabled={isOwner && !branchId} aria-label="Pilih gudang untuk opname">
+              <select className="input" value={warehouse} onChange={changeWarehouse} disabled={isOwner && !branchId} aria-label="Pilih gudang untuk opname">
                 <option value="">{isOwner && !branchId ? 'Pilih toko terlebih dahulu' : 'Pilih gudang'}</option>
                 {visibleWarehouses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-            <label>Cari produk
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama atau SKU..." aria-label="Cari produk berdasarkan nama atau SKU" disabled={!warehouse} />
+            <label>Catatan
+              <input className="input" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Contoh: hitung rak A–C…" />
             </label>
           </div>
-          {warehouse && <>
+        </section>
+
+        {warehouse ? <div className={styles.selectionLayout}>
+          <section className={`panel ${styles.catalogPanel}`}>
+            <div className={styles.catalogToolbar}>
+              <label className={styles.searchField}>
+                <span className={styles.visuallyHidden}>Cari produk</span>
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} placeholder="Cari nama / kode produk…" aria-label="Cari produk berdasarkan nama atau SKU" disabled={!warehouse} />
+              </label>
+              <label className={styles.sortField}>
+                <span className={styles.visuallyHidden}>Urutkan produk</span>
+                <select className="input" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Urutkan produk">
+                  <option value="name_asc">Abjad A-Z</option>
+                  <option value="name_desc">Abjad Z-A</option>
+                  <option value="sku">Kode produk</option>
+                </select>
+              </label>
+            </div>
+            <p className={`muted ${styles.catalogHint}`}>Pilih produk yang akan dihitung. Produk yang tidak dipilih tidak ikut disesuaikan.</p>
             <div className="opname-toolbar">
               <div className="opname-search-meta" aria-live="polite">
-                {search.trim() || opnameFilter !== 'all' ? `${visibleStock.length} dari ${stock.length} item stok` : `${stock.length} item stok`}
+                {search.trim() ? `${visibleStock.length} dari ${stock.length} item stok` : `${stock.length} item stok`}
               </div>
               <button type="button" className="secondary" onClick={exportOpname} disabled={exporting || stockLoading}>
-                {exporting ? 'Menyiapkan…' : 'Ekspor Excel'}
+                {exporting ? 'Menyiapkan…' : 'Export Excel'}
               </button>
             </div>
-            <section className="opname-progress" aria-label="Progres stok opname">
-              <div className="opname-progress-stats">
-                <div><strong>{opnameCount} / {stock.length}</strong><span>item dihitung</span></div>
-                <div><strong>{differenceCount}</strong><span>item ada selisih</span></div>
-                <div><strong>{uncountedCount}</strong><span>belum dihitung</span></div>
-              </div>
-              <div className="opname-progress-meter">
-                <div
-                  className="opname-progress-track"
-                  role="progressbar"
-                  aria-label="Persentase stok opname"
-                  aria-valuemin="0"
-                  aria-valuemax={stock.length || 1}
-                  aria-valuenow={opnameCount}
-                ><span style={{ width: `${progressPercent}%` }} /></div>
-                <strong>{progressPercent}%</strong>
-              </div>
-            </section>
-            <div className="opname-filters" role="group" aria-label="Filter item stok opname">
-              {[['all', 'Semua'], ['uncounted', 'Belum dihitung'], ['difference', 'Ada selisih']].map(([value, label]) => (
-                <button
-                  key={value}
+            {stockLoading ? <p className={`muted ${styles.empty}`}>Memuat daftar produk…</p> : visibleStock.length ? <div className={`stock-picker-grid ${styles.productGrid}`}>
+              {visibleStock.map((item) => {
+                const selected = selectedKeys.has(opnameItemKey(item));
+                return <button
+                  key={opnameItemKey(item)}
                   type="button"
-                  className={`opname-filter-chip${opnameFilter === value ? ' active' : ''}`}
-                  aria-pressed={opnameFilter === value}
-                  onClick={() => setOpnameFilter(value)}
-                >{label}</button>
-              ))}
+                  className={`stock-picker-card ${styles.opnameProductCard}${selected ? ` ${styles.selectedProduct}` : ''}`}
+                  aria-pressed={selected}
+                  onClick={() => toggleSelection(item)}
+                  disabled={saving}
+                >
+                  <div className={`stock-picker-media ${styles.productMedia}`}>
+                    {item.photo_path ? <SafeImage src={mediaUrl(item.photo_path)} alt={item.name} /> : <div className="stock-picker-ph">Tanpa foto</div>}
+                    {selected && <span className={styles.selectedMark} aria-hidden="true">✓</span>}
+                  </div>
+                  <div className={styles.productInfo}>
+                    <strong>{item.name}</strong>
+                    <span className={styles.productSku}>{item.sku || 'Tanpa SKU'}</span>
+                    <span className="stock-picker-badge">Stok: {Number(item.quantity || 0)}</span>
+                    {item.rack_position && <span className={styles.productRack}>Posisi Rak: {item.rack_position}</span>}
+                    <span className={styles.productAction}>{selected ? '✓ Sudah dipilih' : '+ Tambahkan ke opname'}</span>
+                  </div>
+                </button>;
+              })}
+            </div> : <p className={`muted ${styles.empty}`}>{search.trim() ? 'Produk tidak ditemukan.' : 'Belum ada produk di gudang ini.'}</p>}
+          </section>
+
+          <aside className={`panel ${styles.cart}`} aria-label="Keranjang opname">
+            <div className={styles.cartHeader}>
+              <h2>Produk yang Diopname</h2>
+              <span className={styles.selectedCount}>{selectedStock.length} produk</span>
             </div>
-            <div className="table-wrap opname-table-wrap">
-              <table className="opname-table">
-                <caption className="sr-only">Daftar produk dan jumlah stok fisik untuk opname</caption>
-                <colgroup><col className="opname-product-column" /><col className="opname-system-column" /><col className="opname-physical-column" /><col className="opname-difference-column" /></colgroup>
-              <thead><tr><th scope="col">Produk</th><th scope="col">Stok sistem</th><th scope="col">Stok fisik</th><th scope="col">Selisih</th></tr></thead>
-              <tbody>
-                {visibleStock.map((item) => {
-                  const countState = opnameCountState(item);
-                  return <tr key={`${item.product_id}-${item.variant_id || 0}`}>
-                    <td className="opname-product-cell"><strong>{item.name}</strong>{opnameProductSubLabel(item) && <small>{opnameProductSubLabel(item)}</small>}{item.rack_position && <small>Posisi Rak: {item.rack_position}</small>}</td>
-                    <td className="opname-system-cell"><span className="opname-mobile-label">Stok sistem</span><strong>{item.quantity}</strong></td>
-                    <td className="opname-physical-cell"><span className="opname-mobile-label">Stok fisik</span><input type="number" min="0" step="1" inputMode="numeric" value={item.physical_stock} aria-label={`Stok fisik ${item.name}`} onChange={(event) => setStock((rows) => rows.map((row) => row === item ? { ...row, physical_stock: event.target.value } : row))} /></td>
-                    <td className={`opname-delta${countState.valid && countState.difference < 0 ? ' negative' : countState.valid && countState.difference > 0 ? ' positive' : ''}`}>
-                      <span className="opname-mobile-label">Selisih</span>
-                      {!countState.entered ? <span className="opname-not-counted"><strong>-</strong><small>Belum dihitung</small></span>
-                        : !countState.valid ? <span className="opname-invalid-count">Jumlah tidak valid</span>
-                          : <strong>{countState.difference > 0 ? '+' : ''}{countState.difference}</strong>}
-                    </td>
-                  </tr>;
-                })}
-                {!visibleStock.length && <tr><td colSpan="4" className="opname-empty">{opnameFilter === 'difference' ? 'Tidak ada item dengan selisih.' : opnameFilter === 'uncounted' ? 'Semua item sudah dihitung.' : 'Produk tidak ditemukan.'}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-            <label className="opname-notes">Catatan<textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
-            <div className="opname-save-bar">
-              <div className="opname-save-summary"><strong>{opnameCount} item terisi</strong><span>{differenceCount} selisih</span></div>
-              <button type="submit" disabled={saving || stockLoading || !enteredCount}>{saving ? 'Menyimpan…' : stockLoading ? 'Memuat stok…' : 'Tinjau & simpan'}</button>
+            <p className={`muted ${styles.cartIntro}`}>Masukkan stok fisik untuk produk yang dipilih.</p>
+            <div className={styles.cartList}>
+              {!selectedStock.length ? <p className={styles.cartEmpty}>Belum ada produk di keranjang.<br />Pilih produk dari daftar sebelah kiri.</p> : selectedStock.map((item) => {
+                const countState = opnameCountState(item);
+                const itemKey = opnameItemKey(item);
+                return <article className={styles.cartItem} key={itemKey}>
+                  <div className={styles.cartItemHeader}>
+                    <div className={styles.cartItemInfo}>
+                      <strong>{item.name}</strong>
+                      <span>{opnameProductSubLabel(item) || 'Tanpa SKU'}{item.rack_position ? ` · Rak ${item.rack_position}` : ''}</span>
+                    </div>
+                    <button type="button" className={styles.removeButton} onClick={() => toggleSelection(item)} aria-label={`Hapus ${item.name} dari opname`} disabled={saving}>×</button>
+                  </div>
+                  <div className={styles.cartItemValues}>
+                    <div><span>Stok sistem</span><strong>{Number(item.quantity || 0)} pcs</strong></div>
+                    <label>Stok fisik
+                      <input type="number" min="0" step="1" inputMode="numeric" value={item.physical_stock} onChange={(event) => updatePhysicalStock(item, event.target.value)} aria-label={`Stok fisik ${item.name}`} disabled={saving} />
+                    </label>
+                  </div>
+                  <div className={styles.cartDifference}>
+                    <span>{!countState.entered ? 'Belum dihitung' : !countState.valid ? 'Jumlah tidak valid' : countState.difference === 0 ? 'Sesuai sistem' : 'Selisih'}</span>
+                    {countState.valid && <strong className={countState.difference === 0 ? styles.neutralDifference : countState.difference > 0 ? styles.positiveDifference : styles.negativeDifference}>{countState.difference > 0 ? '+' : ''}{countState.difference} pcs</strong>}
+                  </div>
+                </article>;
+              })}
             </div>
-          </>}
-        </form>
-        {message && <p className="message">{message}</p>}
-      </section>
+            <div className={styles.cartSummary}>
+              <div><strong>{selectedStock.length}</strong><span>produk dipilih</span></div>
+              <div><strong>{opnameCount}</strong><span>sudah dihitung</span></div>
+              <div><strong>{differenceCount}</strong><span>ada selisih</span></div>
+            </div>
+            <p className={styles.cartNotice}>
+              {!selectedStock.length ? 'Produk yang tidak dipilih tidak akan masuk opname.' : opnameCount < selectedStock.length ? `${selectedStock.length - opnameCount} produk belum dihitung. Lengkapi semua produk untuk lanjut.` : 'Hanya produk di keranjang ini yang akan disimpan; produk lainnya tetap seperti semula.'}
+            </p>
+            <button className={styles.saveButton} type="submit" disabled={saving || stockLoading || !canReview}>
+              {saving ? 'Menyimpan…' : stockLoading ? 'Memuat stok…' : `Tinjau & simpan ${selectedStock.length} produk`}
+            </button>
+          </aside>
+        </div> : <p className={`muted ${styles.locationHint}`}>Pilih toko dan gudang untuk mulai memilih produk opname.</p>}
+        {message && <p className="message" role="status">{message}</p>}
+      </form>
       {reviewOpen && <div className="opname-review-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setReviewOpen(false); }}>
         <section className="opname-review-dialog" role="dialog" aria-modal="true" aria-labelledby="opname-review-title">
           <div className="opname-review-heading">
