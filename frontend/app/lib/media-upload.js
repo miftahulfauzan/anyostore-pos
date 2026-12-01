@@ -122,7 +122,9 @@ export function uploadProductVideo(url, file, { onProgress, onProcessing } = {})
     request.open('POST', url);
     request.withCredentials = true;
     request.upload.addEventListener('progress', (event) => {
-      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+      const total = event.lengthComputable && event.total > 0 ? event.total : file.size;
+      const percent = total > 0 ? Math.round((event.loaded / total) * 100) : 0;
+      onProgress?.(Math.max(0, Math.min(99, percent)));
     });
     request.upload.addEventListener('load', () => onProcessing?.());
     request.addEventListener('load', () => {

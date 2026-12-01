@@ -274,11 +274,23 @@ export default function NewProductPage() {
                 </label>
               )}
               {videoProgress && (
-                <p className="muted" role="status">
-                  {videoProgress.phase === 'uploading'
-                    ? 'Mengunggah video… ' + videoProgress.percent + '%'
-                    : 'Unggahan selesai; sedang menyiapkan video dengan kualitas tinggi…'}
-                </p>
+                <div className="video-upload-status" role="status" aria-live="polite">
+                  <span>
+                    {videoProgress.phase === 'uploading'
+                      ? 'Mengunggah video… ' + videoProgress.percent + '%'
+                      : 'Unggahan selesai; sedang menyiapkan video dengan kualitas tinggi…'}
+                  </span>
+                  <div
+                    className={`video-upload-meter${videoProgress.phase === 'processing' ? ' is-indeterminate' : ''}`}
+                    role="progressbar"
+                    aria-label={videoProgress.phase === 'uploading' ? 'Progres unggah video' : 'Memproses video'}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow={videoProgress.phase === 'uploading' ? videoProgress.percent : undefined}
+                  >
+                    {videoProgress.phase === 'uploading' && <span style={{ width: `${videoProgress.percent}%` }} />}
+                  </div>
+                </div>
               )}
             </div>
           </section>

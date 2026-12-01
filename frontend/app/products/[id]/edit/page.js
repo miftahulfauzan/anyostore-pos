@@ -636,13 +636,25 @@ export default function EditProductPage() {
                 )}
               </div>
               {mediaUploading && (
-                <p className="muted" role="status">
-                  {videoUploadProgress?.phase === 'uploading'
-                    ? 'Mengunggah video… ' + videoUploadProgress.percent + '%'
-                    : videoUploadProgress?.phase === 'processing'
-                      ? 'Unggahan selesai; sedang menyiapkan video dengan kualitas tinggi…'
-                      : 'Mengunggah media…'}
-                </p>
+                videoUploadProgress ? (
+                  <div className="video-upload-status" role="status" aria-live="polite">
+                    <span>
+                      {videoUploadProgress.phase === 'uploading'
+                        ? 'Mengunggah video… ' + videoUploadProgress.percent + '%'
+                        : 'Unggahan selesai; sedang menyiapkan video dengan kualitas tinggi…'}
+                    </span>
+                    <div
+                      className={`video-upload-meter${videoUploadProgress.phase === 'processing' ? ' is-indeterminate' : ''}`}
+                      role="progressbar"
+                      aria-label={videoUploadProgress.phase === 'uploading' ? 'Progres unggah video' : 'Memproses video'}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-valuenow={videoUploadProgress.phase === 'uploading' ? videoUploadProgress.percent : undefined}
+                    >
+                      {videoUploadProgress.phase === 'uploading' && <span style={{ width: `${videoUploadProgress.percent}%` }} />}
+                    </div>
+                  </div>
+                ) : <p className="muted" role="status">Mengunggah media…</p>
               )}
               <div className="media-video-row">
                 <div className="media-video-head">
