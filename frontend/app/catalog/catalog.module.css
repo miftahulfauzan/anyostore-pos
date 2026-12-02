@@ -49,6 +49,7 @@
 }
 
 .tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.detailMeta { color: var(--catalog-muted); font-size: var(--fs-md); white-space: nowrap; }
 
 .tools a, .footerNav a, .textAction { font-size: var(--fs-sm); }
 

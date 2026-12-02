@@ -8,7 +8,14 @@ import { APP_ORIGIN, CatalogFooter, CatalogHeader } from './catalog/CatalogChrom
 import { catalogApi as api, catalogPhotoSrc, photoStyle } from './catalog/photo';
 import catalogStyles from './catalog/catalog.module.css';
 
-const T = { black: '#1a1a1a', blue: '#1e3a5f', white: '#ffffff', card: '#ffffff', muted: '#71717a', border: '#e5e7eb' };
+const T = {
+  black: 'var(--catalog-ink, #192127)',
+  blue: 'var(--catalog-denim, #1e3a5f)',
+  white: 'var(--catalog-paper, #fffefd)',
+  card: 'var(--catalog-paper, #fffefd)',
+  muted: 'var(--catalog-muted, #535c64)',
+  border: 'var(--catalog-line, #d8dde0)',
+};
 const DEFAULT_MIN_ORDER_QTY = 4;
 
 const I = {
@@ -48,25 +55,65 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   // Hover: langsung ganti ke foto berikutnya, lalu lanjut tiap 1 detik selama mouse di kartu.
   const [photoIdx, setPhotoIdx] = useState(0);
   const photoTimer = useRef(null);
+  const swipeStart = useRef(null);
+  const ignoreSwipeClick = useRef(false);
+  const ignoreSwipeClickTimer = useRef(null);
   function stopCycle() {
     if (photoTimer.current) { clearInterval(photoTimer.current); photoTimer.current = null; }
   }
   function onEnter() {
-    if (photos.length <= 1) return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches || photos.length <= 1) return;
     stopCycle();
     setPhotoIdx((i) => (i + 1) % photos.length);
     photoTimer.current = setInterval(() => setPhotoIdx((i) => (i + 1) % photos.length), 1000);
   }
   function onLeave() {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     stopCycle();
     setPhotoIdx(0);
   }
-  useEffect(() => stopCycle, []);
+  function onImagePointerDown(event) {
+    if (event.pointerType !== 'touch' || photos.length <= 1) return;
+    swipeStart.current = { x: event.clientX, y: event.clientY };
+  }
+  function onImagePointerUp(event) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || photos.length <= 1) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaX) < 32 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+    setPhotoIdx((index) => (index + (deltaX < 0 ? 1 : -1) + photos.length) % photos.length);
+    ignoreSwipeClick.current = true;
+    clearTimeout(ignoreSwipeClickTimer.current);
+    ignoreSwipeClickTimer.current = window.setTimeout(() => { ignoreSwipeClick.current = false; }, 400);
+  }
+  function onImageClick(event) {
+    if (!ignoreSwipeClick.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    ignoreSwipeClick.current = false;
+    clearTimeout(ignoreSwipeClickTimer.current);
+  }
+  useEffect(() => () => {
+    stopCycle();
+    clearTimeout(ignoreSwipeClickTimer.current);
+  }, []);
   const photo = photos[photoIdx] || photos[0];
   const colors = (product.variant_colors || '').split('|').filter(Boolean).slice(0, 4);
   return (
     <article className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
-      <a href={`/produk/${product.id}`} className={`${catalogStyles.photo} pcard-img`} onFocus={onEnter} onBlur={onLeave} aria-label={`Lihat detail ${product.name}`}>
+      <a
+        href={`/produk/${product.id}`}
+        className={`${catalogStyles.photo} pcard-img`}
+        onFocus={onEnter}
+        onBlur={onLeave}
+        onPointerDown={onImagePointerDown}
+        onPointerUp={onImagePointerUp}
+        onPointerCancel={() => { swipeStart.current = null; }}
+        onClick={onImageClick}
+        aria-label={`Lihat detail ${product.name}`}
+      >
         {photo ? (
           <SafeImage key={photo.path} src={catalogPhotoSrc(photo.path)} alt={product.name} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
         ) : (
@@ -773,7 +820,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       {/* Keranjang: grosir langsung WhatsApp; reseller 3 langkah (produk -> alamat -> review) */}
       {cartOpen && (
         <div onClick={() => setCartOpen(false)} role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 120, padding: 12, backdropFilter: 'blur(4px)' }}>
-          <div onClick={(e) => e.stopPropagation()} className="wa-modal-in" style={{ background: T.card, borderRadius: 14, maxWidth: 480, width: '100%', maxHeight: 'min(860px, 94vh)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
+          <div onClick={(e) => e.stopPropagation()} className="wa-modal-in" style={{ background: T.card, borderRadius: 10, maxWidth: 480, width: '100%', maxHeight: 'min(860px, 94vh)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 8px' }}>
               <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>Keranjang <span style={{ color: T.muted, fontWeight: 500, fontSize: 'var(--fs-md)' }}>{cartPcs} pcs</span></h3>
               <button type="button" onClick={() => setCartOpen(false)} aria-label="Tutup" style={{ width: 34, height: 34, padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
@@ -792,7 +839,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                     <div key={it.key} style={{ display: 'grid', gridTemplateColumns: '42px minmax(0,1fr) auto', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: `1px solid ${T.border}` }}>
                       {it.photo
                         ? <img src={catalogPhotoSrc(it.photo)} alt={it.name} style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6 }} />
-                        : <div style={{ width: 42, height: 42, borderRadius: 6, background: '#f3f4f6' }} />}
+                        : <div style={{ width: 42, height: 42, borderRadius: 6, background: '#edf1f4' }} />}
                       <div style={{ minWidth: 0 }}>
                         <strong style={{ fontSize: 12.5, display: 'block', color: T.black, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</strong>
                         {it.variantLabel && <span style={{ fontSize: 10.5, color: T.muted }}>{it.variantLabel}</span>}
@@ -1047,7 +1094,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .qty-btn svg { display: block; }
         .qty-input { width: 52px; height: 28px; text-align: center; border: 1px solid #94a3b8; border-radius: 8px; font-weight: 700; font-size: 13px; color: #1a1a1a; background: #fff; -moz-appearance: textfield; }
         .qty-input::-webkit-outer-spin-button, .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .pcard-img { position: relative; }
+        .pcard-img { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
         .pcard-img img { animation: photoIn .35s ease; }
         .pcard-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 4px; z-index: 2; pointer-events: none; }
         .pcard-dot { width: 5px; height: 5px; border-radius: 999px; background: rgba(255,255,255,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.18); transition: all .25s cubic-bezier(.4,0,.2,1); }

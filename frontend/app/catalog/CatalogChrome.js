@@ -2,11 +2,11 @@ import styles from './catalog.module.css';
 
 export const APP_ORIGIN = 'https://anyostore.id';
 export const GROSIR_ORIGIN = 'https://grosir.anyostore.id';
-export function CatalogHeader({ home = false, children }) {
+export function CatalogHeader({ home = false, brandHref, children }) {
   return (
     <header className={styles.header}>
       <div className={styles.headerInner}>
-        <a className={styles.brand} href={home ? '/' : APP_ORIGIN} aria-label="Beranda Anyostore">ANYOSTORE</a>
+        <a className={styles.brand} href={brandHref || (home ? '/' : APP_ORIGIN)} aria-label="Beranda Anyostore">ANYOSTORE</a>
         <div className={styles.tools}>{children}</div>
       </div>
     </header>

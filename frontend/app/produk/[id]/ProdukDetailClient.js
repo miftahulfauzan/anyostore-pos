@@ -6,9 +6,17 @@ import FloatingWA from '../../components/FloatingWA';
 import SafeImage from '../../components/SafeImage';
 import { marketplaceLinks } from '../../lib/marketplace';
 import { ShopeeMark, TikTokMark } from '../../lib/brand-icons';
+import { CatalogHeader } from '../../catalog/CatalogChrome';
+import catalogStyles from '../../catalog/catalog.module.css';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-const C = { white: '#ffffff', bg: '#f8fafc', ink: '#0f172a', muted: '#64748b', border: '#e2e8f0', accent: '#1e3a5f', accentLight: '#eef2ff' };
+const C = {
+  white: 'var(--catalog-paper, #fffefd)',
+  ink: 'var(--catalog-ink, #192127)',
+  muted: 'var(--catalog-muted, #535c64)',
+  border: 'var(--catalog-line, #d8dde0)',
+  accent: 'var(--catalog-denim, #1e3a5f)',
+};
 
 const I = {
   box: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>),
@@ -161,8 +169,8 @@ export default function ProdukDetail() {
   }, [id]);
 
   if (!mounted) return null;
-  if (loading) return <div style={{ padding: 24, maxWidth: 1100, margin: '0 auto', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Memuat produk…</div>;
-  if (!product) return <div style={{ padding: 24, maxWidth: 1100, margin: '0 auto', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Produk tidak ditemukan. <a href={catalogHref} style={{ color: C.accent, fontWeight: 700 }}>Kembali ke katalog</a></div>;
+  if (loading) return <div className={catalogStyles.page} style={{ padding: 24 }}>Memuat produk…</div>;
+  if (!product) return <div className={catalogStyles.page} style={{ padding: 24 }}>Produk tidak ditemukan. <a href={catalogHref} className={catalogStyles.textAction}>Kembali ke katalog</a></div>;
 
   const media = product.media || [];
   const variants = product.variants || [];
@@ -187,18 +195,20 @@ export default function ProdukDetail() {
   if (!waPhones.length && waPhone) waPhones.push(waPhone);
 
   return (
-    <div style={{ background: C.bg, color: C.ink, minHeight: '100vh', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
-      <header style={{ background: C.white, borderBottom: `1px solid ${C.border}`, position: 'sticky', top: 0, zIndex: 40 }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <a href={catalogHref} style={{ fontSize: 14, fontWeight: 600, color: C.ink, textDecoration: 'none' }}>← Katalog</a>
-          <span style={{ fontSize: 'var(--fs-md)', color: C.muted }}>{product.branch_name || ''}</span>
-        </div>
-      </header>
+    <div className={catalogStyles.page}>
+      <CatalogHeader brandHref={catalogHref}>
+        {product.branch_name && <span className={`${catalogStyles.detailMeta} ${catalogStyles.desktopTool}`}>{product.branch_name}</span>}
+        <a href={catalogHref} className={catalogStyles.textAction}>← Katalog</a>
+        <a href={catalogHref} className={catalogStyles.cartButton} aria-label={`Buka katalog, ${cartCount} pcs di keranjang`}>
+          <I.cart aria-hidden="true" />
+          <span>{cartCount}</span>
+        </a>
+      </CatalogHeader>
 
       <main style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 28, alignItems: 'start' }}>
         {/* gallery */}
         <div style={{ display: 'grid', gap: 10 }} className="m-fade-up">
-          <div style={{ position: 'relative', width: isPortraitVideo ? `${videoAspectRatio * 100}%` : '100%', marginInline: 'auto', borderRadius: 12, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? videoAspectRatio : '1 / 1' }}>
+          <div style={{ position: 'relative', width: isPortraitVideo ? `${videoAspectRatio * 100}%` : '100%', marginInline: 'auto', borderRadius: 0, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? videoAspectRatio : '1 / 1' }}>
             {activeMedia?.media_type === 'video' ? (
               <video
                 key={activeMedia.path}
@@ -223,7 +233,7 @@ export default function ProdukDetail() {
           {imgs.length > 1 && (
             <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
               {imgs.map((m, i) => (
-                <button type="button" key={`${m.path}-${i}`} onClick={() => setActiveImg(i)} title={m.media_type === 'video' ? 'Putar video produk' : (m.color || `Foto ${i + 1}`)} aria-label={m.media_type === 'video' ? 'Tampilkan video produk' : `Tampilkan foto ${i + 1}${m.color ? `, ${m.color}` : ''}`} aria-pressed={i === activeImg} style={{ position: 'relative', flex: '0 0 56px', width: 56, height: 56, borderRadius: 6, overflow: 'hidden', border: i === activeImg ? `2px solid ${C.accent}` : `1px solid ${C.border}`, padding: 0, background: m.media_type === 'video' ? '#0b1020' : C.white }}>
+                <button type="button" key={`${m.path}-${i}`} onClick={() => setActiveImg(i)} title={m.media_type === 'video' ? 'Putar video produk' : (m.color || `Foto ${i + 1}`)} aria-label={m.media_type === 'video' ? 'Tampilkan video produk' : `Tampilkan foto ${i + 1}${m.color ? `, ${m.color}` : ''}`} aria-pressed={i === activeImg} style={{ position: 'relative', flex: '0 0 56px', width: 56, height: 56, borderRadius: 0, overflow: 'hidden', border: i === activeImg ? `2px solid ${C.accent}` : `1px solid ${C.border}`, padding: 0, background: m.media_type === 'video' ? '#0b1020' : C.white }}>
                   {m.media_type === 'video' ? (
                     <>
                       {firstProductImage && <SafeImage src={firstProductImage} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.55 }} />}
@@ -357,16 +367,9 @@ export default function ProdukDetail() {
         <section style={{ maxWidth: 1100, margin: '0 auto', padding: '0 16px 24px' }}>
           <div style={{ padding: 20, borderRadius: 10, background: C.white, border: `1px solid ${C.border}` }}>
             <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700 }}>Deskripsi Produk</h2>
-            <div style={{ fontSize: 14, lineHeight: 1.7, color: '#334155', whiteSpace: 'pre-wrap' }}>{product.description}</div>
+            <div style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.7, color: C.ink, whiteSpace: 'pre-wrap' }}>{product.description}</div>
           </div>
         </section>
-      )}
-
-      {cartCount > 0 && (
-        <a href={catalogHref} aria-label="Buka keranjang" style={{ position: 'fixed', right: 16, bottom: 82, zIndex: 95, width: 56, height: 56, borderRadius: '50%', background: C.accent, color: '#fff', display: 'grid', placeItems: 'center', boxShadow: '0 12px 28px rgba(15,23,42,.25)', textDecoration: 'none' }}>
-          <I.cart style={{ width: 22, height: 22 }} />
-          <span style={{ position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 999, background: '#dc2626', color: '#fff', fontSize: 'var(--fs-xs)', fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 5px', border: '2px solid #fff' }}>{cartCount}</span>
-        </a>
       )}
 
       <FloatingWA phones={waPhones} message={`Saya tertarik dengan ${product.name}. Harga grosir, stok, warna ready?`} />
