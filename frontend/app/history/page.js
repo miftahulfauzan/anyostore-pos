@@ -300,7 +300,7 @@ export default function HistoryPage() {
                   <button type="button" className="small secondary" data-dialog-close onClick={() => setSelected(null)}>Tutup</button>
                 </div>
 
-              <div className="history-detail-tabs" style={{ display: 'flex', gap: '.4rem', marginTop: '.75rem', flexWrap: 'wrap' }}>
+              <div className="history-detail-tabs">
                 <button type="button" className={activeTab === 'info' ? 'small' : 'small secondary'} onClick={() => setActiveTab('info')}>Info</button>
                 {selected.source_system !== 'olsera' && <button type="button" className={activeTab === 'retur' ? 'small' : 'small secondary'} onClick={() => setActiveTab('retur')}>Retur</button>}
                 {canCancel && selected.source_system !== 'olsera' && (
@@ -313,19 +313,18 @@ export default function HistoryPage() {
                 )}
               </div>
 
-              <div style={{ marginTop: '1rem' }}>
+              <div className="history-detail-content">
                 {activeTab === 'info' && (
-                  <div style={{ display: 'grid', gap: '.5rem' }}>
-                    <div className="history-primary-actions" style={{ display: 'grid', gap: '.5rem' }}>
+                  <div className="history-info-content">
+                    <div className="history-primary-actions">
                       <a
-                        className="button-link"
+                        className="button-link history-action-link history-action-primary"
                         href={'/receipt/' + selected.id + '?print=1'}
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48 }}
                       >Cetak ulang struk</a>
                       {selected.status === 'completed' && (
-                        <a className="button-link secondary" href={`/receipt/${selected.id}?invoice=paid`} target="_blank" rel="noopener noreferrer">
+                        <a className="button-link secondary history-action-link" href={`/receipt/${selected.id}?invoice=paid`} target="_blank" rel="noopener noreferrer">
                           Cetak ulang invoice
                         </a>
                       )}
@@ -333,8 +332,7 @@ export default function HistoryPage() {
                         href={'/receipt/' + selected.id}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="small secondary"
-                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, textDecoration: 'none' }}
+                        className="small secondary history-action-link history-action-details"
                       >Lihat rincian lengkap</a>
                       {(selected.source_system !== 'olsera' || canCancel) && (
                         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '.25rem' }}>

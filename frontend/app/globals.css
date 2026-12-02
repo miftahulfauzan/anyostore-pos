@@ -5825,6 +5825,50 @@ html[data-theme] .app-main :where(button[type="submit"], .button-link, .view-but
   color: #fff;
 }
 
+/* Riwayat: tab and action links stay compact and consistently aligned. */
+.app-main .history-detail-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.app-main .history-detail-tabs > button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+}
+.app-main .history-detail-content { margin-top: 16px; }
+.app-main .history-info-content { display: grid; gap: 12px; }
+.app-main .history-primary-actions { display: grid; gap: 8px; }
+.app-main .history-primary-actions > .history-action-link {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: var(--fs-md);
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  box-shadow: none;
+}
+.app-main .history-primary-actions > .history-action-primary {
+  box-shadow: 0 2px 4px rgba(15, 23, 42, .14);
+}
+.app-main .history-primary-actions > .history-action-details { font-weight: 600; }
+
 /* Chip periode aktif ikut satu warna aksi (termasuk mode gelap). */
 .date-range-presets button[aria-pressed="true"],
 .dashboard-report-periods button[aria-pressed="true"],
