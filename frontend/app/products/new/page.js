@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { GripVertical, ImagePlus, Plus, Trash2, Video, X } from 'lucide-react';
+import { GripVertical, ImagePlus, Trash2, Video } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import { isVideoFile, uploadMediaData, validateDataUpload } from '../../lib/media-upload';
+import ProductVariantsField from '../ProductVariantsField';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const emptyForm = { name: '', category_id: '', sku: '', barcode: '', price: '', cost: '', min_stock: '5', weight_gram: '0', gender: 'unisex', description: '' };
@@ -152,11 +153,20 @@ export default function NewProductPage() {
       const response = await fetch(`${apiUrl}/products`, {
         method: 'POST',
         headers: headers(),
-        body: JSON.stringify({ ...form, category_id: Number(form.category_id), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants }),
+        body: JSON.stringify({ ...form, category_id: Number(form.category_id), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants: variants.map(({ photoFile, ...variant }) => variant) }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Gagal menyimpan produk');
       createdProductId = body.data.id;
+      const hasVariantPhotos = variants.some((variant) => variant.photoFile);
+      if (hasVariantPhotos && body.data.variant_ids?.length !== variants.length) {
+        throw new Error('ID varian belum tersedia. Buka produk untuk mengunggah foto varian.');
+      }
+      for (let index = 0; index < variants.length; index += 1) {
+        const file = variants[index].photoFile;
+        if (!file) continue;
+        await uploadMediaData(`${apiUrl}/products/${createdProductId}/variants/${body.data.variant_ids[index]}/photo-data`, file);
+      }
       // Upload the first selected photo last because every newly uploaded photo
       // becomes primary on the server. The user's Foto 1 remains the cover.
       const selectedMedia = [...imageFiles.filter(Boolean).reverse(), ...(videoFile ? [videoFile] : [])];
@@ -185,7 +195,7 @@ export default function NewProductPage() {
       setVariants([]);
       setRecoveryProductId(null);
       formElement.reset();
-      setMessage(selectedMedia.length ? 'Produk, varian, foto, dan video berhasil disimpan.' : 'Produk dan varian berhasil disimpan.');
+      setMessage(selectedMedia.length || hasVariantPhotos ? 'Produk, varian, foto, dan video berhasil disimpan.' : 'Produk dan varian berhasil disimpan.');
     } catch (error) {
       if (createdProductId) {
         setRecoveryProductId(createdProductId);
@@ -301,10 +311,7 @@ export default function NewProductPage() {
           <div className="two-fields"><label>Stok minimum<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: event.target.value })} required /></label><label>Berat (gram)<input type="number" min="0" value={form.weight_gram} onChange={(event) => setForm({ ...form, weight_gram: event.target.value })} placeholder="0" /></label></div>
           <div className="two-fields"><label>Target pengguna<select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="unisex">Unisex</option><option value="male">Pria</option><option value="female">Wanita</option><option value="kids">Anak</option></select></label></div>
           <label>Deskripsi<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={5} style={{ resize: 'vertical', minHeight: 100 }} /></label>
-          <section className="variant-section">
-            <div className="section-heading"><div><h3>Varian warna</h3><p>Tambahkan warna dan harga khusus bila diperlukan. Stok setiap warna diatur dari menu inventori.</p></div><button type="button" className="secondary small" onClick={() => setVariants((current) => [...current, emptyVariant()])}><Plus aria-hidden="true" size={14} /> Tambah warna</button></div>
-            {variants.length > 0 && <div className="variant-list">{variants.map((variant, index) => <div className="variant-row" key={index}><label>Warna<input value={variant.color} onChange={(event) => updateVariant(index, 'color', event.target.value)} placeholder="Contoh: Navy" required /></label><label>SKU varian<input value={variant.sku} onChange={(event) => updateVariant(index, 'sku', event.target.value)} placeholder="Opsional" /></label><button className="remove-variant" type="button" onClick={() => setVariants((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Hapus varian ${index + 1}`}><X aria-hidden="true" size={16} /></button></div>)}</div>}
-          </section>
+          <ProductVariantsField variants={variants} setVariants={setVariants} setMessage={setMessage} disabled={saving || Boolean(recoveryProductId)} />
           <section className="wholesale-section"><div className="section-heading"><div><h3>Harga grosir</h3><p>Berlaku otomatis saat pembelian mencapai jumlah minimum.</p></div><button type="button" className="secondary small" onClick={() => setTiers((current) => [...current, { min_qty: '', max_qty: '', price: '' }])}>Tambah tingkat</button></div>{tiers.map((tier, index) => <div className="wholesale-row" key={index}><label>Min. qty<input type="number" min="1" value={tier.min_qty} onChange={(event) => updateTier(index, 'min_qty', event.target.value)} required /></label><label>Maks. qty<input type="number" min="1" value={tier.max_qty} onChange={(event) => updateTier(index, 'max_qty', event.target.value)} placeholder="Tanpa batas" /></label><label>Harga/unit<input type="number" min="0" value={tier.price} onChange={(event) => updateTier(index, 'price', event.target.value)} required /></label><button type="button" className="remove-tier" onClick={() => setTiers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Hapus</button></div>)}</section>
           <div className="form-actions"><button type="submit" disabled={saving || Boolean(recoveryProductId)}>{saving ? 'Menyimpan…' : recoveryProductId ? 'Produk Sudah Dibuat' : 'Simpan Produk'}</button><a href="/products">Batal</a></div>
           {message && <p className="message" role="status">{message}</p>}

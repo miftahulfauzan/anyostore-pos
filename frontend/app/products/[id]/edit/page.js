@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Crop, FlipHorizontal2, FlipVertical2, GripVertical, ImagePlus, Plus, RotateCcw, RotateCw, Trash2, Video, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Crop, FlipHorizontal2, FlipVertical2, GripVertical, ImagePlus, RotateCcw, RotateCw, Trash2, Video, X, ZoomIn, ZoomOut } from 'lucide-react';
 import AppShell from '../../../components/AppShell';
 import { fileToDataUrl, isVideoFile, uploadMediaData, validateDataUpload } from '../../../lib/media-upload';
+import ProductVariantsField from '../../ProductVariantsField';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-const emptyVariant = () => ({ color: '', size: '', sku: '', barcode: '', price: '' });
 const ACCENT = '#1e3a5f';
 
 // Transform lama disimpan sebagai "scale,xPct,yPct" untuk thumbnail WYSIWYG.
@@ -431,7 +431,6 @@ export default function EditProductPage() {
     setMessage('');
   }
   function updateTier(index, key, value) { setTiers((current) => current.map((tier, itemIndex) => itemIndex === index ? { ...tier, [key]: value } : tier)); }
-  function updateVariant(index, key, value) { setVariants((current) => current.map((variant, itemIndex) => itemIndex === index ? { ...variant, [key]: value } : variant)); }
   async function uploadMedia(files) {
     const selected = Array.from(files || []);
     if (!selected.length) return;
@@ -465,15 +464,21 @@ export default function EditProductPage() {
       setMessage('Media produk berhasil diunggah.');
     } catch (error) { setMessage(error.message); } finally { setMediaUploading(false); setVideoUploadProgress(null); }
   }
+  async function saveVariantPhoto(variantId, file) {
+    const body = await uploadMediaData(`${apiUrl}/products/${productId}/variants/${variantId}/photo-data${branchQuery}`, file);
+    setVariants((current) => current.map((variant) => variant.id === variantId ? { ...variant, photo_path: body.data.path, photoFile: null } : variant));
+  }
+
   async function uploadVariantPhoto(variantId, file) {
-    if (!file) return;
-    const invalid = validateDataUpload(file, ['image/jpeg', 'image/png', 'image/webp']);
-    if (invalid) { setMessage(invalid); return; }
+    setMediaUploading(true);
     try {
-      const body = await uploadMediaData(`${apiUrl}/products/${productId}/variants/${variantId}/photo-data${branchQuery}`, file);
-      setVariants((current) => current.map((variant) => variant.id === variantId ? { ...variant, photo_path: body.data.path } : variant));
+      await saveVariantPhoto(variantId, file);
       setMessage('Foto varian berhasil diperbarui.');
-    } catch (error) { setMessage(error.message); }
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setMediaUploading(false);
+    }
   }
 
   async function deleteMedia(mediaId, kind = 'foto') {
@@ -554,12 +559,22 @@ export default function EditProductPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (saving || mediaUploading) return;
     setSaving(true);
     setMessage('');
+    let productSaved = false;
     try {
-      const response = await fetch(`${apiUrl}/products/${productId}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ ...form, branch_id: Number(form.branch_id || branchId || 0), category_id: Number(form.category_id), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants }) });
+      const response = await fetch(`${apiUrl}/products/${productId}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ ...form, branch_id: Number(form.branch_id || branchId || 0), category_id: Number(form.category_id), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants: variants.map(({ id, color, size, sku, barcode }) => ({ id, color, size, sku, barcode })) }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Produk gagal diperbarui');
+      productSaved = true;
+      const savedVariants = variants.map((variant, index) => ({ ...variant, id: variant.id ?? body.data.variant_ids?.[index] }));
+      setVariants(savedVariants);
+      for (const { id, photoFile } of savedVariants) {
+        if (!photoFile) continue;
+        if (!id) throw new Error('ID varian belum tersedia. Simpan ulang produk untuk mengunggah foto.');
+        await saveVariantPhoto(id, photoFile);
+      }
       if (photo) {
         const upload = new FormData();
         upload.append('photo', photo);
@@ -570,9 +585,11 @@ export default function EditProductPage() {
         setPhoto(null);
         setPreview('');
       }
-      setMessage('Produk dan varian berhasil diperbarui.');
+      setMessage('Produk, varian, dan foto berhasil diperbarui.');
       router.replace('/products');
-    } catch (error) { setMessage(error.message); } finally { setSaving(false); }
+    } catch (error) {
+      setMessage(productSaved ? `Data produk tersimpan, tetapi foto belum selesai diunggah: ${error.message}` : error.message);
+    } finally { setSaving(false); }
   }
 
   const productImages = media.filter((item) => item.media_type === 'image');
@@ -688,12 +705,16 @@ export default function EditProductPage() {
             <div className="two-fields"><label>Stok minimum<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: event.target.value })} required /></label><label>Berat (gram)<input type="number" min="0" value={form.weight_gram} onChange={(event) => setForm({ ...form, weight_gram: event.target.value })} placeholder="0" /></label></div>
           <div className="two-fields"><label>Target pengguna<select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="unisex">Unisex</option><option value="male">Pria</option><option value="female">Wanita</option><option value="kids">Anak</option></select></label></div>
             <label>Deskripsi<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={5} style={{ resize: 'vertical', minHeight: 100 }} /></label>
-            <section className="variant-section">
-              <div className="section-heading"><div><h3>Varian warna</h3><p>Warna dan harga khusus. Stok setiap warna dikelola melalui inventori.</p></div><button type="button" className="secondary small" onClick={() => setVariants((current) => [...current, emptyVariant()])}><Plus aria-hidden="true" size={14} /> Tambah warna</button></div>
-              {variants.length > 0 && <div className="variant-list">{variants.map((variant, index) => <div className="variant-row" key={variant.id || index}><label>Warna<input value={variant.color} onChange={(event) => updateVariant(index, 'color', event.target.value)} placeholder="Contoh: Navy" required /></label><label>SKU varian<input value={variant.sku} onChange={(event) => updateVariant(index, 'sku', event.target.value)} placeholder="Opsional" /></label>{variant.id && <label className="variant-photo-upload">{variant.photo_path ? <img src={mediaUrl(variant.photo_path)} alt={`Foto varian ${variant.color}`} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }} /> : 'Foto varian'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadVariantPhoto(variant.id, event.target.files?.[0])} /></label>}<button className="remove-variant" type="button" onClick={() => setVariants((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Hapus varian ${index + 1}`}><X aria-hidden="true" size={16} /></button></div>)}</div>}
-            </section>
+            <ProductVariantsField
+              variants={variants}
+              setVariants={setVariants}
+              setMessage={setMessage}
+              disabled={saving || mediaUploading}
+              mediaUrl={mediaUrl}
+              uploadPhoto={uploadVariantPhoto}
+            />
             <section className="wholesale-section"><div className="section-heading"><div><h3>Harga grosir</h3><p>Atur harga berdasarkan jumlah pembelian.</p></div><button type="button" className="secondary small" onClick={() => setTiers((current) => [...current, { min_qty: '', max_qty: '', price: '' }])}>Tambah tingkat</button></div>{tiers.map((tier, index) => <div className="wholesale-row" key={index}><label>Min. qty<input type="number" min="1" value={tier.min_qty} onChange={(event) => updateTier(index, 'min_qty', event.target.value)} required /></label><label>Maks. qty<input type="number" min="1" value={tier.max_qty} onChange={(event) => updateTier(index, 'max_qty', event.target.value)} placeholder="Tanpa batas" /></label><label>Harga/unit<input type="number" min="0" value={tier.price} onChange={(event) => updateTier(index, 'price', event.target.value)} required /></label><button type="button" className="remove-tier" onClick={() => setTiers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Hapus</button></div>)}</section>
-            <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button><a href="/products">Batal</a></div>
+            <div className="form-actions"><button type="submit" disabled={saving || mediaUploading}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button><a href="/products">Batal</a></div>
             {message && <p className="message" role="status">{message}</p>}
           </form>
         )}

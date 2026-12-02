@@ -129,7 +129,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   );
 }
 
-export default function LandingPage({ branchMatch = '', branchSlug = '', wholesaleCopy = true, basePath = '/', orderMode = 'whatsapp', resellerHref = 'https://reseller.anyostore.id' } = {}) {
+export default function LandingPage({ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp' } = {}) {
   // Landing utama tetap memakai alur WhatsApp saja. Landing reseller
   // (orderMode="reseller") menambahkan akun pembeli, info pembayaran QRIS/
   // rekening, dan tombol "Kirim Pesanan ke Sistem".
@@ -678,7 +678,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   return (
     <div className={catalogStyles.page}>
       {stockNotice && <div role="status" aria-live="polite" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 160, width: 'min(520px, calc(100% - 32px))', padding: '12px 16px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', fontSize: 14, fontWeight: 700, boxShadow: '0 8px 24px rgba(15,23,42,.16)' }}>{stockNotice}</div>}
-      <CatalogHeader active={isResellerOrder ? 'reseller' : 'grosir'} basePath={basePath} resellerHref={resellerHref}>
+      <CatalogHeader>
         {isResellerOrder && <a className={catalogStyles.desktopTool} href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>}
         <button type="button" onClick={() => { setCartStep('cart'); setCartOpen(true); }} className={catalogStyles.cartButton} aria-label="Buka keranjang">
           <I.cart aria-hidden="true" />
@@ -744,7 +744,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         </section>
       </main>
 
-      <CatalogFooter resellerHref={resellerHref}>
+      <CatalogFooter>
         {isResellerOrder && <a href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk reseller'}</a>}
         <a href={`${APP_ORIGIN}/login`}>Masuk staf</a>
         {waPhones.map((ph, index) => (

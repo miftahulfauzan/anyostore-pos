@@ -978,7 +978,7 @@ a, .photo-upload { color:var(--expressive-secondary); }
 .picker-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .55rem; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: .85rem; cursor: pointer; }
 .picker-chip:has(input:checked) { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
 .picker-footer { display: flex; justify-content: space-between; align-items: center; padding-top: .5rem; border-top: 1px solid var(--border); }
-.variant-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(88px, .7fr) minmax(120px, 1fr) minmax(120px, 1fr) auto; gap: 8px; align-items: end; padding: 11px; border: 1px solid #dbe3ee; border-radius: 6px; background: #f8fafc; }
+.variant-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, .6fr) auto; gap: 8px; align-items: end; padding: 11px; border: 1px solid #dbe3ee; border-radius: 6px; background: #f8fafc; }
 .variant-row label { color: #475569; font-size: 10px; }
 .variant-row input { min-height: 38px; margin-top: 4px; padding: 7px 8px; border-radius: 4px; background: #fff; font-size: 11px; }
 .variant-stock { display: grid; min-width: 48px; gap: 3px; padding-bottom: 6px; color: #64748b; font-size: 10px; }
@@ -991,7 +991,7 @@ a, .photo-upload { color:var(--expressive-secondary); }
 .media-manager { display: grid; gap: 12px; padding: 16px 0; border-top: 1px solid #dbe3ee; }
 .media-manager h3 { margin: 0; font-size: 14px; }
 .media-manager p { max-width: 55ch; margin: 5px 0 0; font-size: 11px; }
-.media-upload, .variant-photo-upload { cursor: pointer; }
+.media-upload { cursor: pointer; }
 .media-upload {
   display: inline-flex;
   align-items: center;
@@ -1003,7 +1003,7 @@ a, .photo-upload { color:var(--expressive-secondary); }
   font-size: 11px;
   font-weight: 750;
 }
-.media-upload input, .variant-photo-upload input { display: none; }
+.media-upload input { display: none; }
 .media-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; }
 .media-grid.drop-files-over { outline: 2px dashed #2563eb; outline-offset: 3px; border-radius: 8px; background: #eff6ff; }
 .media-drop-hint { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(30,58,95,.82); color: #fff; font-size: 13px; font-weight: 700; border-radius: 8px; pointer-events: none; }
@@ -1155,21 +1155,38 @@ a, .photo-upload { color:var(--expressive-secondary); }
 .modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .54); }
 .modal-card { width: 100%; max-width: 420px; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); }
 .modal-actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+.variant-photo-field { position: relative; min-width: 0; }
+.variant-photo-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.variant-photo-field input:disabled { cursor: default; }
+.variant-photo-field:focus-within .variant-photo-upload { outline: 2px solid var(--action-bg, #1e3a5f); outline-offset: 2px; }
 .variant-photo-upload {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 3px 7px;
   border: 1px dashed #93c5fd;
   border-radius: 4px;
   background: #eff6ff;
   color: #1d4ed8;
   font-size: var(--fs-2xs);
   font-weight: 700;
-  text-align: center;
 }
-.variant-photo-upload img { width: 100%; height: 100%; object-fit: cover; }
+.variant-photo-upload svg { flex: 0 0 auto; }
+.variant-photo-upload img { width: 34px; height: 34px; object-fit: contain; border-radius: 2px; }
 .pos-variant-picker { display: grid; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid #93c5fd; border-radius: 6px; background: #eff6ff; }
 .pos-variant-modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .54); }
 .pos-variant-modal { width: min(520px, 100%); max-height: min(620px, calc(100dvh - 40px)); overflow: auto; padding: 18px; border: 1px solid #93c5fd; border-radius: 8px; background: #fff; box-shadow: 0 20px 55px rgba(15,23,42,.28); }

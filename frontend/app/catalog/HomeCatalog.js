@@ -36,7 +36,7 @@ export default function HomeCatalog() {
 
   return (
     <div className={styles.page}>
-      <CatalogHeader active="home">
+      <CatalogHeader home>
         <a className={styles.desktopTool} href="/login">Masuk staf</a>
       </CatalogHeader>
       <main className={styles.collection} id="main-content">

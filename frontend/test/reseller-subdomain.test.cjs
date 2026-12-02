@@ -32,10 +32,8 @@ test('panel staf di subdomain reseller dialihkan ke domain utama', () => {
   assert.match(middleware, /\/pos/);
 });
 
-test('logo mengarah ke beranda dan tab reseller aktif mengikuti root katalog', () => {
-  assert.match(catalogHeader, /href=\{active === 'home' \? '\/' : APP_ORIGIN\}/);
-  assert.match(catalogHeader, /href=\{active === 'reseller' \? basePath : resellerHref\}/);
-  assert.match(read('app/reseller/page.js'), /basePath="\/"/);
+test('logo katalog mengarah ke beranda domain utama', () => {
+  assert.match(catalogHeader, /href=\{home \? '\/' : APP_ORIGIN\}/);
 });
 
 test('detail produk kembali ke katalog sesuai domain', () => {

@@ -27,11 +27,5 @@ export const metadata = {
 };
 
 export default function GrosirLandingPage() {
-  return (
-    <LandingClient
-      basePath="/"
-      wholesaleCopy
-      resellerHref="https://reseller.anyostore.id"
-    />
-  );
+  return <LandingClient wholesaleCopy />;
 }

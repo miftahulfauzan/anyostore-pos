@@ -828,9 +828,13 @@ router.post('/', authorize('owner', 'manager', 'admin', 'gudang'), async (req, r
       [branchId, categoryId, name.trim(), description?.trim() || null, sku?.trim() || null, barcode?.trim() || null, Number(price), Number(cost), Number(minStock), gender, Math.max(0, Number(weightGram) || 0)]
     );
     for (const tier of tiers) await db.execute('INSERT INTO wholesale_prices (product_id, min_qty, max_qty, price) VALUES (?, ?, ?, ?)', [result.insertId, tier.min_qty, tier.max_qty, tier.price]);
-    for (const variant of variants) await db.execute('INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price) VALUES (?, ?, ?, ?, ?, 0, NULL)', [result.insertId, variant.size || null, variant.color || null, variant.sku, variant.barcode]);
+    const variantIds = [];
+    for (const variant of variants) {
+      const [inserted] = await db.execute('INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price) VALUES (?, ?, ?, ?, ?, 0, NULL)', [result.insertId, variant.size || null, variant.color || null, variant.sku, variant.barcode]);
+      variantIds.push(inserted.insertId);
+    }
     await syncVariantColorsAcrossStores(result.insertId, branchId);
-    res.status(201).json({ success: true, data: { id: result.insertId } });
+    res.status(201).json({ success: true, data: { id: result.insertId, variant_ids: variantIds } });
   } catch (error) { next(error); }
 });
 
@@ -934,12 +938,15 @@ router.put('/:id', authorize('owner', 'manager', 'admin', 'gudang'), async (req,
     } else {
       await db.execute('UPDATE product_variants SET is_active = FALSE WHERE product_id = ? AND stock = 0', [req.params.id]);
     }
+    const variantIds = [];
     for (const variant of variants) {
       if (variant.id) {
         const [updated] = await db.execute('UPDATE product_variants SET size = ?, color = ?, sku = ?, barcode = ?, price = NULL, is_active = TRUE WHERE id = ? AND product_id = ?', [variant.size || null, variant.color || null, variant.sku, variant.barcode, variant.id, req.params.id]);
         if (!updated.affectedRows) throw Object.assign(new Error('Varian produk tidak ditemukan'), { status: 404 });
+        variantIds.push(variant.id);
       } else {
-        await db.execute('INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price) VALUES (?, ?, ?, ?, ?, 0, NULL)', [req.params.id, variant.size || null, variant.color || null, variant.sku, variant.barcode]);
+        const [inserted] = await db.execute('INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price) VALUES (?, ?, ?, ?, ?, 0, NULL)', [req.params.id, variant.size || null, variant.color || null, variant.sku, variant.barcode]);
+        variantIds.push(inserted.insertId);
       }
     }
     await syncVariantColorsAcrossStores(Number(req.params.id), branchId);
@@ -949,7 +956,7 @@ router.put('/:id', authorize('owner', 'manager', 'admin', 'gudang'), async (req,
       ? `Produk ${oldProduct.name}${priceChanged ? `: harga ${money(oldProduct.price)} -> ${money(Number(price))}` : ' diperbarui'}`
       : `Produk ${name.trim()} diperbarui`;
     await db.execute('INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)', [req.user.id, priceChanged ? 'product_price_update' : 'product_update', desc, req.ip, req.get('user-agent') || null]);
-    res.json({ success: true, data: { id: Number(req.params.id) } });
+    res.json({ success: true, data: { id: Number(req.params.id), variant_ids: variantIds } });
   } catch (error) { next(error); }
 });
 

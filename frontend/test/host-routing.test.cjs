@@ -48,10 +48,9 @@ test('halaman pembeli reseller selalu di subdomain reseller', () => {
   assert.match(middleware, /return redirect\(`https:\/\/\$\{RESELLER_HOST\}`/);
 });
 
-test('beranda menautkan dua katalog dan aplikasi staf', () => {
+test('beranda menampilkan katalog grosir dan akses aplikasi staf', () => {
   assert.match(gateway, /<HomeCatalog \/>/);
-  assert.match(catalogChrome, /grosir\.anyostore\.id/);
-  assert.match(catalogChrome, /reseller\.anyostore\.id/);
+  assert.doesNotMatch(catalogChrome, /Grosir|Reseller/);
   assert.match(homeCatalog, /href="\/login">Masuk staf/);
   assert.match(grosirPage, /<LandingClient/);
   assert.match(grosirPage, /canonical: 'https:\/\/grosir\.anyostore\.id'/);

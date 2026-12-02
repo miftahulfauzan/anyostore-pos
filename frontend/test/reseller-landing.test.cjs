@@ -12,7 +12,7 @@ const sitemap = read('app/sitemap.js');
 
 test('halaman /reseller memakai landing yang sama dengan cabang Blok B', () => {
   assert.match(reseller, /import LandingClient from '\.\.\/LandingClient';/);
-  assert.match(reseller, /<LandingClient branchSlug="reseller" wholesaleCopy=\{false\} basePath="\/" orderMode="reseller" \/>/);
+  assert.match(reseller, /<LandingClient branchSlug="reseller" wholesaleCopy=\{false\} orderMode="reseller" \/>/);
   assert.match(landing, /wholesaleCopy \? 'Katalog Grosir' : 'Katalog Reseller'/);
   // Canonical absolut ke subdomain reseller (katalog punya URL sendiri).
   assert.match(reseller, /canonical: 'https:\/\/reseller\.anyostore\.id'/);
@@ -20,7 +20,7 @@ test('halaman /reseller memakai landing yang sama dengan cabang Blok B', () => {
 });
 
 test('landing cabang mengirim branch_id ke API publik', () => {
-  assert.match(landing, /export default function LandingPage\(\{ branchMatch = '', branchSlug = '', wholesaleCopy = true, basePath = '\/', orderMode = 'whatsapp', resellerHref = 'https:\/\/reseller\.anyostore\.id' \} = \{\}\)/);
+  assert.match(landing, /export default function LandingPage\(\{ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp' \} = \{\}\)/);
   assert.match(landing, /public\/branches/);
   assert.match(landing, /public\/branches\?slug=\$\{encodeURIComponent\(branchSlug\)\}/);
   assert.match(landing, /: `\$\{api\}\/public\/branches`/);

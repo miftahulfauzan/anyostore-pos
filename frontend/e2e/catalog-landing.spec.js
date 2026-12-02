@@ -57,7 +57,8 @@ for (const [path, title, name] of [
       expect(photos.filter((photo) => photo.top === photos[0].top)).toHaveLength(columns);
       expect(photos.every((photo) => Math.abs(photo.width - photo.height) < 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      await expect(page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('link', { name: 'Reseller' })).toBeVisible();
+      await expect(page.getByRole('banner').getByRole('link', { name: /^(Grosir|Reseller)$/ })).toHaveCount(0);
+      await expect(page.getByRole('contentinfo').getByRole('link', { name: /^(Grosir|Reseller)$/ })).toHaveCount(0);
     });
   }
 }
