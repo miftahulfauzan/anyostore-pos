@@ -78,7 +78,7 @@ function serializeWhatsAppCatalogCsv(rows) {
       '',
       String(row.category_name || '').trim(),
       'ID',
-      images.length > 0 && price ? 'published' : 'staging',
+      availableStock > 0 && images.length > 0 && price ? 'published' : 'staging',
     ];
     lines.push(values.map(csvCell).join(','));
   }
