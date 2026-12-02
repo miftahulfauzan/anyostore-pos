@@ -4,15 +4,47 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Share2 } from 'lucide-react';
 import { openPrintView } from '../../lib/print-utils';
-import { shareInvoiceImage, storePhones, instagramFor, customerTierLabel, invoiceDate, storeLogoUrl } from '../../lib/invoice-image';
+import { createInvoiceCanvas, shareInvoiceImage, storePhones, instagramFor, customerTierLabel, invoiceDate, storeLogoUrl } from '../../lib/invoice-image';
 import { storeNameFontSize } from '../../lib/receipt-name';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+
+function invoicePayload(data) {
+  return {
+    storeName: data.store?.store_name || 'Anyostore',
+    storeAddress: data.store?.store_address || '',
+    phones: storePhones(data.store || {}).length ? storePhones(data.store || {}) : [data.store?.store_phone].filter(Boolean),
+    instagram: instagramFor(data.store?.store_name),
+    logoUrl: storeLogoUrl(data.store || {}, api),
+    invoiceNo: data.invoice_no,
+    dateText: invoiceDate(data.created_at || data.transaction_date),
+    cashier: data.cashier || '-',
+    customerLabel: data.customer_name
+      ? `${data.customer_name} · ${customerTierLabel(data.customer_tier || data.price_tier)}`
+      : 'Umum',
+    customerName: data.customer_name || '',
+    customerPhone: data.customer_phone || '',
+    customerAddress: data.customer_address || '',
+    expedition: data.customer_expedition || '',
+    items: (data.items || []).map((item) => ({
+      name: item.name,
+      variant: item.variant_detail || '',
+      qty: item.quantity,
+      price: item.price,
+      subtotal: item.subtotal,
+    })),
+    subtotal: data.subtotal,
+    discount: data.discount,
+    total: data.grand_total,
+    notes: data.notes || '',
+  };
+}
 
 export default function Receipt() {
   const [data, setData] = useState(null);
   const [message, setMessage] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [paidInvoiceImage, setPaidInvoiceImage] = useState('');
   const search = useSearchParams();
   const { id } = useParams();
   const paidInvoice = search.get('invoice') === 'paid';
@@ -40,40 +72,25 @@ export default function Receipt() {
 
   const canSharePaidInvoice = data?.id != null && data.status === 'completed';
 
+  useEffect(() => {
+    if (!paidInvoice || !canSharePaidInvoice) {
+      setPaidInvoiceImage('');
+      return undefined;
+    }
+    let cancelled = false;
+    createInvoiceCanvas(invoicePayload(data), { paidWatermark: true })
+      .then((canvas) => { if (!cancelled) setPaidInvoiceImage(canvas.toDataURL('image/png')); })
+      .catch((error) => { if (!cancelled) setMessage(error.message || 'Invoice gagal disiapkan.'); });
+    return () => { cancelled = true; };
+  }, [data, paidInvoice, canSharePaidInvoice]);
+
   // Bagikan invoice sebagai gambar 3:4 (siap dikirim ke WhatsApp pembeli).
   async function shareInvoice() {
     if (!data || sharing || (paidInvoice && !canSharePaidInvoice)) return;
     setSharing(true);
     setMessage('');
     try {
-      const result = await shareInvoiceImage({
-        storeName: data.store?.store_name || 'Anyostore',
-        storeAddress: data.store?.store_address || '',
-        phones: storePhones(data.store || {}).length ? storePhones(data.store || {}) : [data.store?.store_phone].filter(Boolean),
-        instagram: instagramFor(data.store?.store_name),
-        logoUrl: storeLogoUrl(data.store || {}, api),
-        invoiceNo: data.invoice_no,
-        dateText: invoiceDate(data.created_at || data.transaction_date),
-        cashier: data.cashier || '-',
-        customerLabel: data.customer_name
-          ? `${data.customer_name} · ${customerTierLabel(data.customer_tier || data.price_tier)}`
-          : 'Umum',
-        customerName: data.customer_name || '',
-        customerPhone: data.customer_phone || '',
-        customerAddress: data.customer_address || '',
-        expedition: data.customer_expedition || '',
-        items: (data.items || []).map((item) => ({
-          name: item.name,
-          variant: item.variant_detail || '',
-          qty: item.quantity,
-          price: item.price,
-          subtotal: item.subtotal,
-        })),
-        subtotal: data.subtotal,
-        discount: data.discount,
-        total: data.grand_total,
-        notes: data.notes || '',
-      }, { paidWatermark: paidInvoice });
+      const result = await shareInvoiceImage(invoicePayload(data), { paidWatermark: paidInvoice });
       if (result === 'downloaded') setMessage('Browser tidak mendukung berbagi file. Gambar invoice sudah diunduh.');
     } catch (error) {
       setMessage(error.message || 'Gagal membagikan invoice');
@@ -82,7 +99,24 @@ export default function Receipt() {
     }
   }
 
-  if (!data) return <main className="workspace"><p>{message || 'Memuat struk…'}</p></main>;
+  if (!data) return <main className="workspace"><p>{message || (paidInvoice ? 'Memuat invoice…' : 'Memuat struk…')}</p></main>;
+
+  if (paidInvoice) return <main className="paid-invoice-page">
+    <div className="receipt-share-bar no-print">
+      {canSharePaidInvoice && <>
+        <button type="button" onClick={shareInvoice} disabled={sharing}>
+          <Share2 aria-hidden="true" size={16} /> {sharing ? 'Menyiapkan…' : 'Bagikan Invoice Lunas'}
+        </button>
+        <button type="button" className="secondary" disabled={!paidInvoiceImage} onClick={() => openPrintView({ selector: '.paid-invoice-paper', title: `Invoice ${data.invoice_no}` })}>Cetak invoice lunas</button>
+      </>}
+      {!canSharePaidInvoice && <span role="status">Invoice lunas hanya tersedia untuk transaksi selesai.</span>}
+      <a className="button-link" href="/history">← Riwayat</a>
+      {message && <span className="message" role="status">{message}</span>}
+    </div>
+    {canSharePaidInvoice && <article className="paid-invoice-paper" aria-label={`Invoice lunas ${data.invoice_no}`} style={{ width: 'min(100%, 540px)', margin: '24px auto', background: '#fff' }}>
+      {paidInvoiceImage ? <img src={paidInvoiceImage} alt={`Invoice ${data.invoice_no} dengan watermark PAID / LUNAS`} style={{ display: 'block', width: '100%', height: 'auto' }} /> : <p role="status">Menyiapkan invoice lunas…</p>}
+    </article>}
+  </main>;
 
   const logoPath = data.store.invoice_logo || data.store.store_logo;
   const logo = logoPath ? api.replace('/api', '') + logoPath : '';

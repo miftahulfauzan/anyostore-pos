@@ -44,6 +44,10 @@ test('POS dan riwayat membuka alur struk pratinjau dan invoice lunas yang terpis
   assert.match(pos, /Cetak pratinjau struk/);
   assert.match(read('app/history/page.js'), /selected\.status === 'completed'[\s\S]*\?invoice=paid/);
   assert.match(receipt, /data\.status === 'completed'/);
+  assert.match(receipt, /paid-invoice-paper/);
+  assert.match(receipt, /Cetak invoice lunas/);
+  assert.match(receipt, /createInvoiceCanvas\(/);
+  assert.match(receipt, /selector: '\.paid-invoice-paper'/);
 });
 
 test('harga per pcs dan qty invoice berwarna hitam seperti nama barang', () => {

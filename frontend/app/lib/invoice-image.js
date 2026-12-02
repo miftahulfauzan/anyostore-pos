@@ -712,15 +712,10 @@ function canvasToBlob(canvas) {
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }
 
-/**
- * Bagikan gambar invoice. Mengembalikan 'shared' bila memakai Web Share API,
- * atau 'downloaded' bila file diunduh.
- */
-export async function shareInvoiceImage(payload, { paidWatermark = false } = {}) {
+export async function createInvoiceCanvas(payload, { paidWatermark = false } = {}) {
   if (document.fonts?.ready) {
     try { await document.fonts.ready; } catch { /* font sistem tetap dipakai */ }
   }
-  // Logo dimuat sebelum kanvas digambar; bila gagal, inisial toko yang dipakai.
   const logo = payload.logo || (payload.logoUrl ? await loadInvoiceLogo(payload.logoUrl) : null);
   const canvas = renderInvoiceCanvas(logo ? { ...payload, logo } : payload);
   if (paidWatermark) {
@@ -733,6 +728,15 @@ export async function shareInvoiceImage(payload, { paidWatermark = false } = {})
     ctx.fillText('PAID / LUNAS', canvas.width / 2, canvas.height / 2);
     ctx.restore();
   }
+  return canvas;
+}
+
+/**
+ * Bagikan gambar invoice. Mengembalikan 'shared' bila memakai Web Share API,
+ * atau 'downloaded' bila file diunduh.
+ */
+export async function shareInvoiceImage(payload, { paidWatermark = false } = {}) {
+  const canvas = await createInvoiceCanvas(payload, { paidWatermark });
   const blob = await canvasToBlob(canvas);
   if (!blob) throw new Error('Gambar invoice gagal dibuat');
   const safeName = String(payload.invoiceNo || 'invoice').replace(/[^A-Za-z0-9-]/g, '');
