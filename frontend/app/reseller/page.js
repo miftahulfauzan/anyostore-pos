@@ -11,7 +11,7 @@ export const metadata = {
   openGraph: {
     type: 'website',
     title: 'Anyostore Reseller - Pakaian Denim Wanita',
-    description: 'Katalog reseller Anyostore (Blok B). Minimal 4 pcs per model, pengiriman ke seluruh Indonesia.',
+    description: 'Katalog reseller Anyostore (Blok B). Bisa belanja satuan, pengiriman ke seluruh Indonesia.',
     url: 'https://reseller.anyostore.id',
     siteName: 'Anyostore',
     images: [{ url: 'https://reseller.anyostore.id/og-image.png', width: 1200, height: 630, alt: 'Anyostore Reseller' }],

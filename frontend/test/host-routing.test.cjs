@@ -9,6 +9,8 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const middleware = read('middleware.js');
 const gateway = read('app/page.js');
+const homeCatalog = read('app/catalog/HomeCatalog.js');
+const catalogChrome = read('app/catalog/CatalogChrome.js');
 const grosirPage = read('app/grosir/page.js');
 const caddy = fs.readFileSync(path.join(repo, 'deploy', 'Caddyfile'), 'utf8');
 const release = fs.readFileSync(path.join(repo, 'scripts', 'deploy', 'release.sh'), 'utf8');
@@ -46,14 +48,13 @@ test('halaman pembeli reseller selalu di subdomain reseller', () => {
   assert.match(middleware, /return redirect\(`https:\/\/\$\{RESELLER_HOST\}`/);
 });
 
-test('root sekarang gateway, katalog grosir punya halaman sendiri', () => {
-  assert.match(gateway, /grosir\.anyostore\.id/);
-  assert.match(gateway, /reseller\.anyostore\.id/);
-  assert.match(gateway, /Masuk staf/);
-  assert.match(gateway, /\/api\/public\/settings/);
+test('beranda menautkan dua katalog dan aplikasi staf', () => {
+  assert.match(gateway, /<HomeCatalog \/>/);
+  assert.match(catalogChrome, /grosir\.anyostore\.id/);
+  assert.match(catalogChrome, /reseller\.anyostore\.id/);
+  assert.match(homeCatalog, /href="\/login">Masuk staf/);
   assert.match(grosirPage, /<LandingClient/);
   assert.match(grosirPage, /canonical: 'https:\/\/grosir\.anyostore\.id'/);
-  // Root bukan lagi katalog grosir.
   assert.doesNotMatch(gateway, /LandingClient/);
 });
 

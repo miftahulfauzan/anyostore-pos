@@ -1,0 +1,141 @@
+.page {
+  --catalog-ink: #192127;
+  --catalog-muted: #535c64;
+  --catalog-line: #d8dde0;
+  --catalog-paper: #fffefd;
+  --catalog-denim: var(--action-bg, #1e3a5f);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--catalog-paper);
+  color: var(--catalog-ink);
+  color-scheme: light;
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--catalog-paper);
+  border-bottom: 1px solid var(--catalog-line);
+}
+
+.headerInner, .collection, .footerInner {
+  width: min(calc(100% - 32px), 1200px);
+  margin-inline: auto;
+}
+
+.headerInner {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand, .navigation a, .tools a, .footerNav a, .homeProductName {
+  color: var(--catalog-ink);
+  text-decoration: none;
+}
+
+.brand {
+  justify-self: start;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  letter-spacing: .09em;
+  white-space: nowrap;
+}
+
+.navigation, .tools { display: flex; align-items: center; gap: 18px; }
+.tools { justify-content: flex-end; gap: 12px; }
+
+.navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 64px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: var(--fs-md);
+}
+
+.navigation a[aria-current='page'] {
+  border-color: var(--catalog-denim);
+  color: var(--catalog-denim);
+  font-weight: 700;
+}
+
+.tools a, .footerNav a, .textAction { font-size: var(--fs-sm); }
+
+.cartButton, .textAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--catalog-denim);
+  font-family: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cartButton { min-width: 44px; justify-content: center; font-size: var(--fs-xs); }
+.cartButton svg { width: 17px; height: 17px; }
+.page .textAction:hover, .footerNav a:hover, .homeProductName:hover { text-decoration: underline; text-underline-offset: 4px; }
+.page a:focus-visible, .page button:focus-visible, .page input:focus-visible, .page select:focus-visible { outline: 2px solid var(--catalog-denim); outline-offset: 2px; }
+
+.collection {
+  flex: 1;
+  min-width: 0;
+  padding-block: clamp(20px, 3vw, 36px) clamp(30px, 4vw, 48px);
+  scroll-margin-top: calc(66px + env(safe-area-inset-top, 0px));
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 12px;
+  margin-bottom: 16px;
+}
+
+.heading h1 {
+  margin: 0;
+  color: var(--catalog-ink);
+  font-size: clamp(var(--fs-xl), 3vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+
+.note, .productCategory { color: var(--catalog-muted); font-size: var(--fs-sm); }
+.heading .note { margin: 4px 0 0; }
+
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 14px; }
+.photo { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; background: #edf1f4; }
+.photo img { display: block; }
+.homeProduct { min-width: 0; }
+.productCategory { display: block; line-height: 1.35; }
+.homeProduct .productCategory { margin-top: 8px; }
+.homeProductName { display: block; margin-top: 3px; font-size: var(--fs-md); font-weight: 700; overflow-wrap: anywhere; }
+
+.footer { border-top: 1px solid var(--catalog-line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.footerInner, .footerNav { display: flex; flex-wrap: wrap; align-items: center; }
+.footerInner { min-height: 60px; justify-content: space-between; gap: 4px 16px; padding-block: 8px; }
+.footerNav { gap: 0 15px; }
+.footerNav a { display: inline-flex; align-items: center; min-height: 44px; }
+.footer .brand { font-size: var(--fs-sm); }
+
+@media (max-width: 680px) {
+  .headerInner { grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
+  .navigation { gap: 12px; }
+  .navigation a { min-height: 54px; }
+  .tools .desktopTool { display: none; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+}

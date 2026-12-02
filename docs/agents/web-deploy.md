@@ -8,7 +8,7 @@
 
 | Route | File | Catatan |
 |-------|------|---------|
-| `/` | `page.js` | Landing grosir (public) |
+| `/` | `page.js` + `catalog/HomeCatalog.js` | Pilihan Denim, tautan Grosir, Reseller, dan login staf |
 | `/produk/[id]` | `produk/[id]/page.js` | Detail produk (public) |
 | `/login` | `login/page.js` | Login POS |
 | `/pos` | `pos/page.js` | Kasir |
@@ -54,14 +54,11 @@ Semua pemakaian `SafeImage` wajib mengimpor komponen tersebut secara eksplisit. 
 
 ## Desain UI
 
-### Landing page
-- Palet: hitam `#1a1a1a`, denim blue `#1e3a5f` (aksen), bg `#fafafa`, muted `#71717a`, border `#e5e7eb`
-- Font: DM Sans (700 heading, 400/500 body)
-- Liquid glass: `backdrop-filter: blur(16-20px) saturate(150-180%)`, translucent white `rgba(255,255,255,.55)`, radius 12-16px
-- Hero slideshow: 2 kolom (teks kiri, gambar kanan), auto-rotate 5 detik, arrow prev/next, dots
-- 10 produk random stabil per tanggal (seeded shuffle, prioritas yang punya foto)
-- Grid 4 kolom → 3 (900px) → 2 (600px), kartu foto 1:1, 24/halaman
-- Tombol: primary = denim blue + shadow; secondary = outline biru
+### Beranda dan katalog publik
+- Beranda, Grosir, dan Reseller langsung menampilkan koleksi di bawah header, tanpa banner. Header dan footer memakai `catalog/CatalogChrome.js`.
+- Beranda menampilkan hingga empat produk terbaru dari katalog Grosir, dengan prioritas pada produk yang punya foto.
+- Grosir dan Reseller memakai `LandingClient.js`. Pencarian, kategori, pengurutan, serta keranjang berada di area atas. Minimum order Grosir ditampilkan di bawah judul dan Reseller menyediakan tautan Lacak Pesanan.
+- DM Sans, latar putih hangat, aksen denim. Foto produk 1:1, empat kolom di desktop dan dua kolom sampai 680px.
 
 ### Detail produk
 - DM Sans + Instrument Serif (hanya di heading)

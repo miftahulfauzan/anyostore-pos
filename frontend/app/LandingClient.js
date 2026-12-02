@@ -3,17 +3,16 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { marketplaceLinks, showMarketplaceOnCards } from './lib/marketplace';
 import { ShopeeMark, TikTokMark } from './lib/brand-icons';
-import FloatingWA from './components/FloatingWA';
 import SafeImage from './components/SafeImage';
+import { APP_ORIGIN, CatalogFooter, CatalogHeader } from './catalog/CatalogChrome';
+import { catalogApi as api, catalogPhotoSrc, photoStyle } from './catalog/photo';
+import catalogStyles from './catalog/catalog.module.css';
 
-const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-
-const T = { black: '#1a1a1a', blue: '#1e3a5f', white: '#ffffff', bg: '#fafafa', card: '#ffffff', muted: '#71717a', border: '#e5e7eb' };
+const T = { black: '#1a1a1a', blue: '#1e3a5f', white: '#ffffff', card: '#ffffff', muted: '#71717a', border: '#e5e7eb' };
 const DEFAULT_MIN_ORDER_QTY = 4;
 
 const I = {
   box: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>),
-  truck: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M14 18V6a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h2" /><path d="M14 9h4l3 3v5a1 1 0 0 1-1 1h-1" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></svg>),
   chat: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>),
   chevL: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m15 18-6-6 6-6" /></svg>),
   chevR: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m9 18 6-6-6-6" /></svg>),
@@ -36,11 +35,6 @@ function parsePhotos(paths) {
   if (!paths) return [];
   return String(paths).split('||').filter(Boolean).map((p) => ({ path: p.trim() }));
 }
-function photoStyle(transform, base) {
-  const t = String(transform || '').split(',').map(Number);
-  return t.length === 3 && isFinite(t[0]) && (t[0] !== 1 || t[1] !== 0 || t[2] !== 0) ? { objectFit: 'cover', objectPosition: 'center', transform: `translate(${t[1] || 0}%, ${t[2] || 0}%) scale(${t[0]})`, ...base } : { objectFit: 'cover', objectPosition: 'center', ...base };
-}
-
 function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   const photos = useMemo(() => {
     const seen = new Set();
@@ -72,9 +66,9 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   const colors = (product.variant_colors || '').split('|').filter(Boolean).slice(0, 4);
   return (
     <article className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
-      <a href={`/produk/${product.id}`} className="pcard-img" onFocus={onEnter} onBlur={onLeave} aria-label={`Lihat detail ${product.name}`}>
+      <a href={`/produk/${product.id}`} className={`${catalogStyles.photo} pcard-img`} onFocus={onEnter} onBlur={onLeave} aria-label={`Lihat detail ${product.name}`}>
         {photo ? (
-          <SafeImage key={photo.path} src={`${api.replace('/api', '')}${photo.path}`} alt={product.name} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
+          <SafeImage key={photo.path} src={catalogPhotoSrc(photo.path)} alt={product.name} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
         ) : (
           <span className="pcard-photo-placeholder">
             <span className="pcard-photo-placeholder-icon"><I.box style={{ width: 22, height: 22 }} /></span>
@@ -90,11 +84,12 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
         )}
       </a>
       <div className="pcard-body">
+        {product.category_name && <span className={catalogStyles.productCategory}>{product.category_name}</span>}
         <a href={`/produk/${product.id}`} className="pcard-title"><strong>{product.name}</strong></a>
-        <span className="pcard-price">Rp{Number(product.price || 0).toLocaleString('id-ID')}</span>
-        <div className="pcard-colors" aria-hidden={colors.length === 0}>
+        <span className="pcard-price">{fmtRp(product.price)} / pcs</span>
+        {colors.length > 0 && <div className="pcard-colors">
           {colors.map((c) => <span key={c} className="pcard-color">{c}</span>)}
-        </div>
+        </div>}
         <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={`Tambah ${product.name} ke keranjang`} title="Tambah ke keranjang">
           <I.cart style={{ width: 15, height: 15 }} />
           <span>Tambah</span>
@@ -124,9 +119,9 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
                 <TikTokMark size={18} /> TikTok
               </a>
             )}
-            <button type="button" className="pcard-market-chat" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`}>
-              <I.chat style={{ width: 14, height: 14 }} /> Chat Admin
-            </button>
+            {onWa && <button type="button" className="pcard-market-chat" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`}>
+              <I.chat style={{ width: 14, height: 14 }} /> Chat
+            </button>}
           </div>
           )}
       </div>
@@ -139,9 +134,6 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   // (orderMode="reseller") menambahkan akun pembeli, info pembayaran QRIS/
   // rekening, dan tombol "Kirim Pesanan ke Sistem".
   const isResellerOrder = orderMode === 'reseller';
-  // Beberapa teks memakai kata "grosir" untuk landing utama; landing reseller
-  // mematikannya lewat prop wholesaleCopy={false}.
-  const supplierLine = wholesaleCopy ? 'Grosir langsung dari supplier' : 'Langsung dari supplier';
   // Landing cabang: cari id cabang berdasarkan potongan nama (mis. "Blok B").
   const [branchId, setBranchId] = useState(null);
   const [branchReady, setBranchReady] = useState(!branchMatch && !branchSlug);
@@ -615,8 +607,6 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     }
   }
 
-  const [today, setToday] = useState('');
-  useEffect(() => { setToday(`${new Date().getFullYear()}-${new Date().getMonth() + 1}-${new Date().getDate()}`); }, []);
   useEffect(() => {
     if (!branchReady) return;
     const settingsUrl = `${api}/public/settings${branchQuery ? `?${branchQuery}` : ''}`;
@@ -686,136 +676,81 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   }, [cat, categoryGroups, q, sort, page, settings?.landing_page_size, branchReady, branchId]);
   const pages = useMemo(() => { const tp = totalPages; let s = Math.max(1, page - 2); let e = Math.min(tp, s + 4); s = Math.max(1, e - 4); const o = []; for (let i = s; i <= e; i++) o.push(i); return o; }, [page, totalPages]);
   return (
-    <div id="main-content" style={{ background: T.bg, color: T.black, minHeight: '100vh', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+    <div className={catalogStyles.page}>
       {stockNotice && <div role="status" aria-live="polite" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 160, width: 'min(520px, calc(100% - 32px))', padding: '12px 16px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', fontSize: 14, fontWeight: 700, boxShadow: '0 8px 24px rgba(15,23,42,.16)' }}>{stockNotice}</div>}
-      <h1 style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>{wholesaleCopy ? 'Anyostore - Grosir Pakaian Denim Wanita' : 'Anyostore - Pakaian Denim Wanita'}</h1>
-      {/* 1. Top bar */}
-      <div style={{ background: T.black, color: '#fff', textAlign: 'center', padding: '6px 16px', fontSize: 'var(--fs-xs)', fontWeight: 500, letterSpacing: '.04em' }}>
-        {hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model · ${supplierLine}` : `Tanpa minimum order · ${supplierLine}`}
-      </div>
+      <CatalogHeader active={isResellerOrder ? 'reseller' : 'grosir'} basePath={basePath} resellerHref={resellerHref}>
+        {isResellerOrder && <a className={catalogStyles.desktopTool} href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>}
+        <button type="button" onClick={() => { setCartStep('cart'); setCartOpen(true); }} className={catalogStyles.cartButton} aria-label="Buka keranjang">
+          <I.cart aria-hidden="true" />
+          <span aria-hidden="true">{cartPcs}</span>
+          <span className="sr-only" role="status">{cartPcs} pcs di keranjang</span>
+        </button>
+      </CatalogHeader>
 
-      {/* 2. Header */}
-      <header className="site-header" style={{ zIndex: 40 }}>
-        <div className="site-header-inner">
-          <a className="site-brand" href={basePath} aria-label={wholesaleCopy ? 'Landing grosir' : 'Landing reseller'}>ANYOSTORE</a>
-          <nav className="site-nav" aria-label="Navigasi utama">
-            <a className="site-nav-link site-nav-products" href="#produk" onMouseOver={(e) => e.target.style.color = T.black} onMouseOut={(e) => e.target.style.color = T.muted}>Produk</a>
-            {isResellerOrder && (
-              <a className="site-nav-link" href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>
+      <main id="main-content" className={catalogStyles.collection}>
+        <section id="produk" aria-labelledby="catalog-title">
+          <div className={catalogStyles.heading}>
+            <div>
+              <h1 id="catalog-title">{wholesaleCopy ? 'Katalog Grosir' : 'Katalog Reseller'}</h1>
+              <p className={catalogStyles.note}>{hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model` : 'Bisa belanja satuan'}</p>
+            </div>
+            {isResellerOrder ? (
+              <a href="/lacak" className={catalogStyles.textAction}>Lacak pesanan <span aria-hidden="true">↗</span></a>
+            ) : waPhones.length > 0 && (
+              <button type="button" onClick={() => pickWa('')} className={catalogStyles.textAction}>Chat admin <span aria-hidden="true">↗</span></button>
             )}
-            {isResellerOrder && (
-              <a className="site-nav-link" href="/lacak">Lacak</a>
+          </div>
+
+          <div className="product-controls">
+            {categoryGroups.length > 0 && (
+              <div className="category-strip" role="group" aria-label="Filter kategori">
+                <button type="button" className={'category-chip' + (!cat ? ' active' : '')} aria-pressed={!cat} onClick={() => { setCat(''); setPage(1); }}>Semua</button>
+                {categoryGroups.map((category) => (
+                  <button
+                    type="button"
+                    key={category.key}
+                    className={'category-chip' + (category.key === cat ? ' active' : '')}
+                    aria-pressed={category.key === cat}
+                    onClick={() => { setCat(category.key); setPage(1); }}
+                  >
+                    {category.label}
+                  </button>
+                ))}
+              </div>
             )}
-            <button type="button" onClick={() => pickWa('')} className="hero-btn site-nav-chat">
-              <span className="site-nav-chat-desktop">Hubungi Admin</span>
-              <span className="site-nav-chat-mobile">Chat Admin</span>
-            </button>
-          </nav>
-        </div>
-      </header>
-
-      {/* 4. Feature strip */}
-      <div className="feature-strip">
-        <div className="feature-item">
-          <span className="feature-icon"><I.box style={{ width: 20, height: 20 }} /></span>
-          <span><strong>{hasMinimumOrder ? `Min ${minOrderQty} pcs/model` : 'Tanpa minimum'}</strong><span className="feature-desc">{supplierLine}</span></span>
-        </div>
-        <div className="feature-item">
-          <span className="feature-icon"><I.truck style={{ width: 20, height: 20 }} /></span>
-          <span><strong>Pengiriman nasional</strong><span className="feature-desc">Kirim ke seluruh Indonesia</span></span>
-        </div>
-        <div className="feature-item">
-          <span className="feature-icon"><I.chat style={{ width: 20, height: 20 }} /></span>
-          <span><strong className="feature-title-long">Konsultasi via WhatsApp</strong><strong className="feature-title-short">Chat admin</strong><span className="feature-desc">Admin siap membantu Anda</span></span>
-        </div>
-      </div>
-
-      {/* 6. Katalog */}
-      <section id="produk" className="catalog-section">
-        <div className="catalog-heading">
-          <div>
-            <h2>Produk Kami</h2>
-            <p>{total} produk tersedia</p>
-          </div>
-          <select className="catalog-sort" aria-label="Urutkan produk" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
-            {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </div>
-        <div className="product-controls">
-          <div className="catalog-search-wrap">
-            <I.search className="catalog-search-icon" />
-            <input className="catalog-search" aria-label="Cari produk" placeholder="Cari produk…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-          </div>
-        </div>
-        {categoryGroups.length > 0 && (
-          <div className="category-strip" aria-label="Filter kategori">
-            <button type="button" className={'category-chip' + (!cat ? ' active' : '')} aria-pressed={!cat} onClick={() => { setCat(''); setPage(1); }}>Semua</button>
-            {categoryGroups.map((category) => (
-              <button
-                type="button"
-                key={category.key}
-                className={'category-chip' + (category.key === cat ? ' active' : '')}
-                aria-pressed={category.key === cat}
-                onClick={() => { setCat(category.key); setPage(1); }}
-              >
-                {category.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="pcard-grid">
-          {loading && Array.from({ length: 8 }).map((_, i) => <div key={i} className="pcard-skeleton" />)}
-          {!loading && products.map((p) => <ProductCard key={p.id} product={p} onWa={pickWa} onAdd={openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
-        </div>
-        {!loading && !products.length && <p style={{ textAlign: 'center', color: T.muted, marginTop: 32, fontSize: 15 }}>Tidak ada produk ditemukan.</p>}
-        {!loading && totalPages > 1 && (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 32 }}>
-            <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="page-btn"><I.chevL style={{ width: 14, height: 14 }} /></button>
-            {pages.map((p) => <button type="button" key={p} onClick={() => setPage(p)} className={`page-btn${p === page ? ' active' : ''}`}>{p}</button>)}
-            <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="page-btn"><I.chevR style={{ width: 14, height: 14 }} /></button>
-          </div>
-        )}
-      </section>
-
-      {/* 7. CTA */}
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '0 16px 48px' }}>
-        <div style={{ borderRadius: 14, padding: '48px 32px', textAlign: 'center', background: T.blue, color: T.white }}>
-          <h2 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 700, color: T.white }}>{wholesaleCopy ? 'Siap order grosir?' : 'Siap order?'}</h2>
-          <p style={{ margin: '0 auto 20px', maxWidth: 440, color: 'rgba(255,255,255,.82)', fontSize: 15, lineHeight: 1.6 }}>Konsultasi harga, stok, dan warna langsung dengan admin via WhatsApp.</p>
-          <button type="button" onClick={() => pickWa('')} className="hero-btn" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 46, padding: '0 30px', borderRadius: 10, background: T.white, color: T.blue, fontWeight: 700, fontSize: 15, textDecoration: 'none', boxShadow: '0 4px 14px rgba(0,0,0,.18)' }}>Hubungi Admin</button>
-        </div>
-      </section>
-
-      {/* 8. Footer */}
-      <footer className="landing-footer" style={{ maxWidth: 1200, margin: '0 auto', borderTop: `1px solid ${T.border}` }}>
-        <div className="landing-footer-grid">
-          <div className="landing-footer-brand">
-            <strong>ANYOSTORE</strong>
-            <p>{wholesaleCopy ? 'Supplier baju denim grosir wanita.' : 'Pakaian denim wanita.'} {hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model.` : 'Tanpa minimum order, bisa campur model.'}</p>
-          </div>
-          <div className="landing-footer-column">
-            <strong className="landing-footer-heading">Navigasi</strong>
-            <nav className="landing-footer-nav" aria-label="Navigasi footer">
-              <a href="#produk">Produk</a>
-              <button type="button" onClick={() => pickWa('')} className="landing-footer-link">Hubungi Admin</button>
-              {wholesaleCopy && <a href={resellerHref}>Katalog Reseller</a>}
-              <a href="/login">Login Pegawai</a>
-            </nav>
-          </div>
-          <div className="landing-footer-column">
-            <strong className="landing-footer-heading">Kontak</strong>
-            <div className="landing-footer-nav">
-              {waPhones.length ? waPhones.map((ph, i) => (
-                <a key={i} href={waLink(ph, '')} target="_blank" rel="noopener noreferrer">Admin {i + 1}: {ph}</a>
-              )) : <span className="landing-footer-empty">Kontak admin belum tersedia</span>}
+            <div className="catalog-fields">
+              <div className="catalog-search-wrap">
+                <I.search className="catalog-search-icon" aria-hidden="true" />
+                <input type="search" className="public-catalog-search" aria-label="Cari produk" placeholder="Cari produk" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+              </div>
+              <select className="catalog-sort" aria-label="Urutkan produk" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
+                {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
             </div>
           </div>
-        </div>
-        <div className="landing-footer-bottom">
-          <span>© {today ? `${today.slice(0, 4)} ` : ''}Anyostore</span>
-          <span>{wholesaleCopy ? 'Grosir denim wanita' : 'Denim wanita'}</span>
-        </div>
-      </footer>
+          <span className="sr-only" role="status">{loading ? 'Memuat produk' : `${total} produk tersedia`}</span>
+          <div className={catalogStyles.grid}>
+            {loading && Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard-skeleton" aria-hidden="true" />)}
+            {!loading && products.map((p) => <ProductCard key={p.id} product={p} onWa={waPhones.length ? pickWa : undefined} onAdd={openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
+          </div>
+          {!loading && !products.length && <p style={{ textAlign: 'center', color: T.muted, marginTop: 32, fontSize: 15 }}>Tidak ada produk ditemukan.</p>}
+          {!loading && totalPages > 1 && (
+            <div className="catalog-pagination">
+              <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="page-btn" aria-label="Halaman sebelumnya"><I.chevL style={{ width: 14, height: 14 }} /></button>
+              {pages.map((p) => <button type="button" key={p} onClick={() => setPage(p)} className={`page-btn${p === page ? ' active' : ''}`} aria-current={p === page ? 'page' : undefined}>{p}</button>)}
+              <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="page-btn" aria-label="Halaman berikutnya"><I.chevR style={{ width: 14, height: 14 }} /></button>
+            </div>
+          )}
+        </section>
+      </main>
+
+      <CatalogFooter resellerHref={resellerHref}>
+        {isResellerOrder && <a href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk reseller'}</a>}
+        <a href={`${APP_ORIGIN}/login`}>Masuk staf</a>
+        {waPhones.map((ph, index) => (
+          <a key={ph} href={waLink(ph, '')} target="_blank" rel="noopener noreferrer">WhatsApp{waPhones.length > 1 ? ` Admin ${index + 1}` : ''}</a>
+        ))}
+      </CatalogFooter>
 
       {/* WA picker modal */}
       {waPicker && (
@@ -833,13 +768,6 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
             <p style={{ margin: '16px 0 0', fontSize: 'var(--fs-sm)', color: T.muted, textAlign: 'center' }}>{wholesaleCopy ? 'Pilih admin untuk chat harga grosir & stok.' : 'Pilih admin untuk chat harga & stok.'}</p>
           </div>
         </div>
-      )}
-
-      {cartPcs > 0 && (
-        <button type="button" onClick={() => { setCartStep('cart'); setCartOpen(true); }} className="cart-fab" aria-label="Buka keranjang">
-          <I.cart style={{ width: 20, height: 20 }} />
-          <span className="cart-fab-badge">{cartPcs}</span>
-        </button>
       )}
 
       {/* Keranjang: grosir langsung WhatsApp; reseller 3 langkah (produk -> alamat -> review) */}
@@ -863,7 +791,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                   {cart.map((it) => (
                     <div key={it.key} style={{ display: 'grid', gridTemplateColumns: '42px minmax(0,1fr) auto', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: `1px solid ${T.border}` }}>
                       {it.photo
-                        ? <img src={`${api.replace('/api', '')}${it.photo}`} alt={it.name} style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6 }} />
+                        ? <img src={catalogPhotoSrc(it.photo)} alt={it.name} style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6 }} />
                         : <div style={{ width: 42, height: 42, borderRadius: 6, background: '#f3f4f6' }} />}
                       <div style={{ minWidth: 0 }}>
                         <strong style={{ fontSize: 12.5, display: 'block', color: T.black, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</strong>
@@ -1072,7 +1000,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
             </div>
             <div style={{ width: '100%', maxWidth: 280, aspectRatio: '1 / 1', margin: '0 auto 16px', borderRadius: 10, overflow: 'hidden', background: '#f3f4f6' }}>
               {pickerPhoto
-                ? <img src={`${api.replace('/api', '')}${pickerPhoto}`} alt={picker.product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                ? <img src={catalogPhotoSrc(pickerPhoto)} alt={picker.product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                 : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: T.muted, fontSize: 'var(--fs-md)' }}>Tanpa foto</div>}
             </div>
             {pickerLoading && <p style={{ color: T.muted, fontSize: 'var(--fs-md)' }}>Memuat varian…</p>}
@@ -1103,64 +1031,34 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
               <button type="button" className="qty-btn" disabled={pickQty >= pickMax} onClick={() => setPickQty((q) => Math.min(pickMax, q + 1))} aria-label="Tambah jumlah"><I.plus style={{ width: 18, height: 18, color: '#fff' }} /></button>
             </div>
             <button type="button" onClick={addFromPicker} disabled={!pickMax || pickerLoading} className="pcard-btn primary" style={{ width: '100%', minHeight: 46, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14 }}><I.cart style={{ width: 16, height: 16 }} /> Tambah ke Keranjang</button>
-            <p style={{ margin: '12px 0 0', fontSize: 'var(--fs-sm)', color: T.muted, textAlign: 'center' }}>Minimal 4 pcs per model. Varian boleh dicampur.</p>
+            <p style={{ margin: '12px 0 0', fontSize: 'var(--fs-sm)', color: T.muted, textAlign: 'center' }}>{hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model.` : 'Bisa belanja satuan.'} Varian boleh dicampur.</p>
           </div>
         </div>
       )}
 
-      <div className="landing-floating-chat">
-        <FloatingWA phones={waPhones} message={wholesaleCopy ? "Halo Anyostore, saya ingin order grosir." : "Halo Anyostore, saya ingin order."} />
-      </div>
-
       <style>{`
-        .site-header { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,.92); border-bottom: 1px solid rgba(229,231,235,.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-        .btn-primary { display: inline-flex; align-items: center; gap: 6; min-height: 44px; padding: 0 22px; border-radius: 12px; background: ${T.blue}; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; border: none; cursor: pointer; box-shadow: 0 4px 16px rgba(30,58,95,.3); transition: all .35s cubic-bezier(.4,0,.2,1); }
-        .btn-primary:hover { background: #152d4a; box-shadow: 0 8px 24px rgba(30,58,95,.4); transform: translateY(-2px); }
-        .btn-primary:active { transform: scale(.97); }
-        .btn-outline { display: inline-flex; align-items: center; gap: 6; min-height: 44px; padding: 0 22px; border-radius: 12px; background: #fff; color: ${T.blue}; font-weight: 700; font-size: 14px; text-decoration: none; border: 1.5px solid rgba(30,58,95,.35); cursor: pointer; transition: all .35s cubic-bezier(.4,0,.2,1); }
-        .btn-outline:hover { background: ${T.blue}; color: #fff; border-color: ${T.blue}; transform: translateY(-2px); }
-        .btn-outline:active { transform: scale(.97); }
-        .hero-btn { transition: all .35s cubic-bezier(.4,0,.2,1); }
-        .hero-btn:hover { transform: translateY(-2px); }
-        .hero-btn:active { transform: scale(.97); }
-        .feature-strip { max-width: 1200px; margin: 0 auto; padding: 20px 16px 6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-        .feature-item { display: flex; align-items: center; gap: 12px; background: ${T.card}; border: 1px solid ${T.border}; border-radius: 12px; padding: 14px 16px; }
-        .feature-icon { width: 40px; height: 40px; border-radius: 10px; background: rgba(30,58,95,.08); color: ${T.blue}; display: grid; place-items: center; flex-shrink: 0; }
-        .feature-item strong { display: block; font-size: 13px; font-weight: 700; color: ${T.black}; }
-        .feature-desc { display: block; font-size: 12px; color: ${T.muted}; margin-top: 2px; }
-        .pcard-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-        .pcard { position: relative; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid #e5e7eb; transition: all .3s cubic-bezier(.4,0,.2,1); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
-        .pcard:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(15,23,42,.08); border-color: #d1d5db; }
-        .pcard:active { transform: scale(.985); }
-        .pcard-add { position: static; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 44px; margin-top: 0; padding: 0 12px; border: 1px solid #1e3a5f; border-radius: 8px; background: #1e3a5f; color: #fff; font-weight: 700; font-size: var(--fs-sm); cursor: pointer; transition: all .2s; }
-        .pcard-add:hover { background: #152d4a; transform: translateY(-1px); }
-        .pcard-add.has { background: #152d4a; }
-        .pcard-add-badge { min-width: 18px; height: 18px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; }
-        .cart-fab { position: fixed; right: 16px; bottom: 82px; z-index: 95; width: 56px; height: 56px; border-radius: 999px; border: 0; background: ${T.blue}; color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 28px rgba(15,23,42,.25); transition: all .2s; }
-        .cart-fab:hover { transform: translateY(-2px); }
-        .cart-fab-badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 5px; border: 2px solid #fff; }
+        .pcard { display: flex; flex-direction: column; min-width: 0; }
+        .pcard-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; margin-top: 3px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 2px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); cursor: pointer; }
+        .pcard-add:hover, .pcard-add.has { border-color: var(--catalog-denim); }
+        .pcard-add-badge { color: var(--catalog-denim); font-size: var(--fs-xs); }
         .qty-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid ${T.blue}; background: ${T.blue}; color: #fff; display: grid; place-items: center; cursor: pointer; transition: all .2s; box-shadow: 0 2px 6px rgba(30,58,95,.22); }
         .qty-btn:hover { background: #152d4a; }
         .qty-btn.small { width: 28px; height: 28px; }
         .qty-btn svg { display: block; }
         .qty-input { width: 52px; height: 28px; text-align: center; border: 1px solid #94a3b8; border-radius: 8px; font-weight: 700; font-size: 13px; color: #1a1a1a; background: #fff; -moz-appearance: textfield; }
         .qty-input::-webkit-outer-spin-button, .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .pcard-img { display: grid; place-items: center; aspect-ratio: 1/1; overflow: hidden; position: relative; background: #f3f4f6; }
+        .pcard-img { position: relative; }
         .pcard-img img { animation: photoIn .35s ease; }
         .pcard-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 4px; z-index: 2; pointer-events: none; }
         .pcard-dot { width: 5px; height: 5px; border-radius: 999px; background: rgba(255,255,255,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.18); transition: all .25s cubic-bezier(.4,0,.2,1); }
         .pcard-dot.active { width: 14px; background: #fff; }
         @keyframes photoIn { from { opacity: .25; } to { opacity: 1; } }
-        .pcard-body { padding: 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-        .pcard-body strong { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .pcard-price { color: ${T.blue}; font-weight: 700; font-size: 16px; }
-        .pcard-market { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin-top: 0; padding-top: 0; }
-        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 6px; border: 1px solid #e2e4e8; border-radius: 10px; background: #fff; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; transition: background .18s, border-color .18s, color .18s, transform .18s; }
-        .pcard-market-shopee { border-color: #f2d6cd; background: #fff7f4; color: #bd4127; }
-        .pcard-market-tiktok { border-color: #dedfe2; background: #f7f7f8; color: #202124; }
-        .pcard-market-shopee:hover { border-color: #eabdae; background: #fff1eb; color: #a9341c; text-decoration: none; }
-        .pcard-market-tiktok:hover { border-color: #cfd1d5; background: #f0f0f1; color: #111827; text-decoration: none; }
-        .pcard-market-tag:focus-visible, .pcard-market-chat:focus-visible { outline: 2px solid ${T.blue}; outline-offset: 2px; }
+        .pcard-body { padding-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+        .pcard-body strong { font-size: var(--fs-md); line-height: 1.35; overflow-wrap: anywhere; }
+        .pcard-price { color: var(--catalog-denim); font-size: var(--fs-md); }
+        .pcard-market { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 2px; }
+        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 32px; color: ${T.muted}; font-size: var(--fs-2xs); font-weight: 650; line-height: 1; text-decoration: none; }
+        .pcard-market-tag:hover { color: ${T.blue}; text-decoration: underline; }
         /* Mark brand memakai file gambar; radius mengikuti bentuk logonya. */
         .pcard-market-shopee img { border-radius: 999px; }
         .pcard-market-tiktok img { border-radius: 5px; }
@@ -1170,108 +1068,45 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-btn.primary:hover { background: #152d4a; transform: translateY(-1px); }
         .pcard-btn.secondary { background: #fff; color: ${T.blue}; border: 1.5px solid rgba(30,58,95,.3); }
         .pcard-btn.secondary:hover { background: ${T.blue}; color: #fff; border-color: ${T.blue}; }
-        .pcard-skeleton { height: 380px; border-radius: 16px; background: linear-gradient(135deg, rgba(243,244,246,.8), rgba(243,244,246,.4)); }
+        .pcard-skeleton { aspect-ratio: 1; background: #edf1f4; }
         .page-btn { min-width: 42px; min-height: 42px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; font-weight: 600; font-size: 14px; color: ${T.black}; cursor: pointer; transition: all .3s cubic-bezier(.4,0,.2,1); display: inline-flex; align-items: center; justify-content: center; }
         .page-btn:hover { border-color: ${T.blue}; color: ${T.blue}; background: rgba(255,255,255,.8); }
         .page-btn.active { background: ${T.blue}; color: ${T.white}; border-color: ${T.blue}; box-shadow: 0 2px 8px rgba(30,58,95,.25); }
         .wa-modal-in { animation: modalIn .35s cubic-bezier(.4,0,.2,1); }
         @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-        .landing-footer { padding: 52px 20px 28px; }
-        .landing-footer-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(2, minmax(180px, 1fr)); gap: 48px; align-items: start; }
-        .landing-footer-brand strong { display: block; color: ${T.black}; font-size: 16px; font-weight: 800; letter-spacing: .02em; }
-        .landing-footer-brand p { max-width: 280px; margin: 12px 0 0; color: ${T.muted}; font-size: 13px; line-height: 1.65; }
-        .landing-footer-column { min-width: 0; }
-        .landing-footer-heading { display: block; color: ${T.black}; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-        .landing-footer-nav { display: grid; justify-items: start; gap: 5px; margin-top: 14px; }
-        .landing-footer-nav a, .landing-footer-link, .landing-footer-empty { display: inline-flex; align-items: center; min-height: 30px; padding: 0; color: ${T.muted}; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.4; text-decoration: none; }
-        .landing-footer-link { width: auto; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
-        .landing-footer-nav a:hover, .landing-footer-link:hover { color: ${T.blue}; }
-        .landing-footer-nav a:focus-visible, .landing-footer-link:focus-visible { outline: 2px solid ${T.blue}; outline-offset: 3px; border-radius: 3px; }
-        .landing-footer-empty { color: ${T.muted}; font-weight: 500; }
-        .landing-footer-bottom { display: flex; justify-content: space-between; gap: 16px; margin-top: 48px; padding-top: 18px; border-top: 1px solid ${T.border}; color: ${T.muted}; font-size: 12px; }
-        @media (max-width: 900px) {
-          .pcard-grid { grid-template-columns: repeat(3, 1fr); }
-          .landing-footer-grid { grid-template-columns: 1.2fr 1fr 1fr; gap: 28px; }
-        }
-        .feature-item strong.feature-title-short { display: none; }
-        @media (max-width: 600px) {
-          .pcard-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-          .pcard-body { padding: 10px; gap: 6px; }
-          .pcard-body strong { font-size: var(--fs-sm); }
-          .pcard-price { font-size: 15px; }
-          .pcard-market { gap: 8px; }
-          .pcard-market-tag { min-height: 44px; font-size: var(--fs-2xs); }
+        .product-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 18px; border-bottom: 1px solid var(--catalog-line); margin-bottom: 14px; }
+        .category-strip { display: flex; flex: 1 1 260px; min-width: 0; gap: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+        .category-chip { flex: 0 0 auto; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--catalog-muted); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
+        .category-chip.active { border-color: var(--catalog-denim); color: var(--catalog-denim); font-weight: 700; }
+        .product-controls .category-chip:focus-visible { outline-offset: -3px; }
+        .catalog-fields { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; padding-bottom: 7px; }
+        .catalog-search-wrap { position: relative; min-width: 0; }
+        .catalog-search-icon { position: absolute; top: 50%; left: 10px; z-index: 1; width: 15px; height: 15px; color: var(--catalog-muted); transform: translateY(-50%); pointer-events: none; }
+        .public-catalog-search, .catalog-sort { height: 40px; min-width: 0; border: 1px solid var(--catalog-line); border-radius: 0; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-md); }
+        .public-catalog-search { width: 172px; padding: 0 8px 0 32px; }
+        .catalog-sort { width: 126px; padding: 0 6px; }
+        .catalog-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 32px; }
+        @media (max-width: 680px) {
+          .catalog-fields { order: -1; width: 100%; padding-bottom: 0; }
+          .catalog-search-wrap { flex: 1; }
+          .public-catalog-search { width: 100%; font-size: max(16px, var(--fs-md)); }
+          .catalog-sort { width: 112px; }
+          .public-catalog-search, .catalog-sort, .pcard-add { min-height: 44px; }
+          .pcard-market { gap: 2px 10px; }
+          .pcard-market-tag { min-height: 36px; font-size: var(--fs-2xs); }
           .pcard-market-tag img { width: 16px !important; height: 16px !important; }
-          .pcard-btn { height: 36px; min-height: 36px; padding: 0 4px; border-radius: 9px; font-size: 11px; }
-          .feature-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 8px 12px 4px; }
-          .feature-item { display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 8px 5px; border: 0; border-radius: 0; background: transparent; text-align: center; }
-          .feature-item + .feature-item { border-left: 1px solid #e5e7eb; }
-          .feature-item > span:last-child { min-width: 0; }
-          .feature-item strong { font-size: var(--fs-2xs); line-height: 1.25; }
-          .feature-item strong.feature-title-long { display: none; }
-          .feature-item strong.feature-title-short { display: block; }
-          .feature-desc { display: none; }
-          .feature-icon { width: 28px; height: 28px; border-radius: 8px; }
-          .feature-icon svg { width: 16px !important; height: 16px !important; }
-          .landing-footer { padding: 40px 20px 24px; }
-          .landing-footer-grid { grid-template-columns: 1fr; gap: 28px; }
-          .landing-footer-bottom { align-items: flex-start; flex-direction: column; gap: 6px; margin-top: 36px; }
+          .pcard-btn { height: 36px; min-height: 36px; padding: 0 4px; border-radius: 9px; font-size: var(--fs-xs); }
         }
         @media (max-width: 360px) {
-          .pcard-market { gap: 6px 4px; }
-          .pcard-market-tag { gap: 3px; padding: 0 2px; }
-          .pcard-market-tag img { width: 14px !important; height: 14px !important; }
+          .pcard-market { gap: 2px 8px; }
         }
-        .site-header-inner { max-width: 1200px; height: 56px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .site-brand { flex: 0 0 auto; color: #1a1a1a; font-size: 18px; font-weight: 800; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
-        .site-nav { display: flex; align-items: center; gap: 4px; }
-        .site-nav-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 6px; color: #71717a; font-size: var(--fs-md); font-weight: 500; text-decoration: none; white-space: nowrap; }
-        .site-nav-chat { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #1e3a5f; color: #fff; box-shadow: 0 2px 8px rgba(30,58,95,.18); font: inherit; font-size: var(--fs-md); font-weight: 650; white-space: nowrap; cursor: pointer; }
-        .site-nav-chat-mobile { display: none; }
-        .catalog-section { max-width: 1200px; margin: 0 auto; padding: 28px 16px 48px; }
-        .catalog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-        .catalog-heading > div { min-width: 0; }
-        .catalog-heading h2 { margin: 0; color: #1a1a1a; font-size: clamp(22px, 2.5vw, 28px); font-weight: 800; line-height: 1.2; }
-        .catalog-heading p { margin: 4px 0 0; color: #71717a; font-size: var(--fs-sm); }
-        .catalog-sort { flex: 0 0 148px; width: 148px; height: 40px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #1a1a1a; font: inherit; font-size: var(--fs-sm); }
-        .product-controls { margin-bottom: 10px; }
-        .catalog-search-wrap { position: relative; width: 100%; }
-        .catalog-search-icon { position: absolute; top: 50%; left: 14px; width: 16px; height: 16px; color: #71717a; transform: translateY(-50%); pointer-events: none; }
-        .catalog-search { box-sizing: border-box; width: 100%; height: 44px; padding: 0 14px 0 40px; border: 1px solid #e5e7eb; border-radius: 8px; outline: none; background: #fff; color: #1a1a1a; font: inherit; font-size: var(--fs-md); }
-        .catalog-search:focus { border-color: #1e3a5f; box-shadow: 0 0 0 3px rgba(30,58,95,.1); }
-        .category-strip { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 18px; padding: 0 0 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
-        .category-strip::-webkit-scrollbar { display: none; }
-        .category-chip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; color: #71717a; font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
-        .category-chip.active { border-color: #1e3a5f; background: #1e3a5f; color: #fff; }
-        .pcard-title { display: block; min-height: 2.7em; color: inherit; font-size: 14px; text-decoration: none; }
+        .pcard-title { color: inherit; text-decoration: none; }
         .pcard-title:hover { color: #1e3a5f; }
         .pcard-photo-placeholder { display: grid; width: 100%; height: 100%; align-content: center; justify-items: center; gap: 9px; background: #eef1f5; color: #667085; font-size: var(--fs-sm); font-weight: 600; }
         .pcard-photo-placeholder-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #fff; color: #64748b; }
-        .pcard-colors { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 4px; min-height: 22px; overflow-x: auto; scrollbar-width: none; }
-        .pcard-colors::-webkit-scrollbar { display: none; }
-        .pcard-market-chat { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 1px solid #cfe8da; border-radius: 10px; background: #f1faf5; color: #176b48; font: inherit; font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; cursor: pointer; transition: background .18s, border-color .18s, color .18s, transform .18s; }
-        .pcard-market-chat:hover { border-color: #add8bf; background: #e6f5ed; color: #12583c; }
-        .landing-floating-chat { display: contents; }
-        @media (max-width: 700px) {
-          .site-header { position: static; }
-          .site-header-inner { padding: 0 12px; gap: 8px; }
-          .site-brand { font-size: 16px; }
-          .site-nav { gap: 0; }
-          .site-nav-products { display: none; }
-          .site-nav-link { min-height: 44px; padding: 6px 5px; font-size: var(--fs-sm); }
-          .site-nav-chat { min-height: 44px; padding: 0 10px; font-size: var(--fs-sm); }
-          .site-nav-chat-desktop { display: none; }
-          .site-nav-chat-mobile { display: inline; }
-          .catalog-section { padding: 18px 12px 40px; }
-          .catalog-heading { gap: 8px; margin-bottom: 12px; }
-          .catalog-heading h2 { font-size: 22px; }
-          .catalog-heading p { margin-top: 2px; font-size: var(--fs-xs); }
-          .catalog-sort { flex-basis: 136px; width: 136px; height: 38px; padding: 0 8px; font-size: var(--fs-xs); }
-          .category-strip { margin-bottom: 14px; }
-          .pcard-title { font-size: var(--fs-sm); }
-          .pcard-market-chat { min-height: 44px; font-size: var(--fs-xs); }
-          .landing-floating-chat { display: none !important; }
-        }
+        .pcard-colors { display: flex; flex-wrap: wrap; gap: 4px; }
+        .pcard-market-chat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-2xs); font-weight: 650; white-space: nowrap; cursor: pointer; }
+        .pcard-market-chat:hover { color: #1e3a5f; text-decoration: underline; }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
       `}</style>
     </div>

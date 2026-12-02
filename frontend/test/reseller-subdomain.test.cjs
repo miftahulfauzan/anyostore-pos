@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const middleware = read('middleware.js');
 const caddy = fs.readFileSync(path.join(repo, 'deploy', 'Caddyfile'), 'utf8');
 const release = fs.readFileSync(path.join(repo, 'scripts', 'deploy', 'release.sh'), 'utf8');
-const landing = read('app/LandingClient.js');
+const catalogHeader = read('app/catalog/CatalogChrome.js');
 const detail = read('app/produk/[id]/ProdukDetailClient.js');
 
 test('reseller memakai subdomain sendiri', () => {
@@ -32,9 +32,9 @@ test('panel staf di subdomain reseller dialihkan ke domain utama', () => {
   assert.match(middleware, /\/pos/);
 });
 
-test('logo landing mengikuti jalur, bukan selalu ke root', () => {
-  assert.match(landing, /href=\{basePath\}/);
-  // Root subdomain reseller sudah landing reseller, jadi tautan logo "/" .
+test('logo mengarah ke beranda dan tab reseller aktif mengikuti root katalog', () => {
+  assert.match(catalogHeader, /href=\{active === 'home' \? '\/' : APP_ORIGIN\}/);
+  assert.match(catalogHeader, /href=\{active === 'reseller' \? basePath : resellerHref\}/);
   assert.match(read('app/reseller/page.js'), /basePath="\/"/);
 });
 
