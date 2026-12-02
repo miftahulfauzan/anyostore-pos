@@ -42,6 +42,22 @@ function parsePhotos(paths) {
   if (!paths) return [];
   return String(paths).split('||').filter(Boolean).map((p) => ({ path: p.trim() }));
 }
+function colorSwatchColor(color) {
+  const value = String(color || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/stripe|strip|salur/.test(value)) return 'repeating-linear-gradient(45deg, #1e3a5f 0 3px, #fff 3px 6px)';
+  if (/navy|dongker/.test(value)) return '#1e3a5f';
+  if (/light blue|sky blue|biru muda/.test(value)) return '#8cb9d4';
+  if (/denim|jeans/.test(value)) return '#6386a4';
+  if (/blue|biru/.test(value)) return '#426b91';
+  if (/white|putih|ivory|cream|krem/.test(value)) return '#f5f1e8';
+  if (/black|hitam/.test(value)) return '#262a2e';
+  if (/gray|grey|abu/.test(value)) return '#8c9298';
+  if (/red|merah|maroon/.test(value)) return '#a94a50';
+  if (/pink|merah muda/.test(value)) return '#d38b9b';
+  if (/brown|coklat|khaki|tan|mocha/.test(value)) return '#94745f';
+  if (/green|hijau|olive/.test(value)) return '#71816b';
+  return '#8292a1';
+}
 function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   const photos = useMemo(() => {
     const seen = new Set();
@@ -100,7 +116,9 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
     clearTimeout(ignoreSwipeClickTimer.current);
   }, []);
   const photo = photos[photoIdx] || photos[0];
-  const colors = (product.variant_colors || '').split('|').filter(Boolean).slice(0, 4);
+  const colors = [...new Map(String(product.variant_colors || '').split('|').map((color) => color.trim()).filter(Boolean).map((color) => [color.toLocaleLowerCase(), color])).values()];
+  const shownColors = colors.slice(0, 3);
+  const hasVariants = Number(product.variant_count || 0) > 0 || colors.length > 0;
   return (
     <article className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
       <a
@@ -131,18 +149,21 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
         )}
       </a>
       <div className="pcard-body">
-        {product.category_name && <span className={catalogStyles.productCategory}>{product.category_name}</span>}
+        <span className={`${catalogStyles.productCategory} pcard-category`}>{product.category_name || '\u00a0'}</span>
         <a href={`/produk/${product.id}`} className="pcard-title"><strong>{product.name}</strong></a>
         <span className="pcard-price">{fmtRp(product.price)} / pcs</span>
-        {colors.length > 0 && <div className="pcard-colors">
-          {colors.map((c) => <span key={c} className="pcard-color">{c}</span>)}
-        </div>}
-        <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={`Tambah ${product.name} ke keranjang`} title="Tambah ke keranjang">
+        <div className="pcard-colors" role={colors.length || hasVariants ? 'img' : undefined} aria-label={colors.length ? `Warna tersedia: ${colors.join(', ')}` : hasVariants ? 'Varian produk tersedia' : undefined}>
+          {shownColors.map((color) => <span key={color} className="pcard-swatch" style={{ background: colorSwatchColor(color) }} title={color} aria-label={`Warna ${color}`} />)}
+          {colors.length === 1 && <span className="pcard-color-label">{colors[0]}</span>}
+          {colors.length > 1 && colors.length <= 3 && <span className="pcard-color-label">{colors.length} warna</span>}
+          {colors.length > 3 && <span className="pcard-color-label">+{colors.length - 3}</span>}
+          {colors.length === 0 && hasVariants && <span className="pcard-color-label">Ada varian</span>}
+        </div>
+        <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={hasVariants ? `Pilih varian ${product.name}` : `Tambah ${product.name} ke keranjang`} title={hasVariants ? 'Pilih varian' : 'Tambah ke keranjang'}>
           <I.cart style={{ width: 15, height: 15 }} />
-          <span>Tambah</span>
+          <span>{hasVariants ? 'Pilih varian' : 'Tambah'}</span>
           {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
         </button>
-        {(marketplace?.shopee || marketplace?.tiktok || onWa) && (
           <div className="pcard-market">
             {marketplace?.shopee && (
               <a
@@ -169,8 +190,8 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
             {onWa && <button type="button" className="pcard-market-chat" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`}>
               <I.chat style={{ width: 14, height: 14 }} /> Chat
             </button>}
+            {!marketplace?.shopee && !marketplace?.tiktok && !onWa && <span className="pcard-market-empty" aria-hidden="true" />}
           </div>
-          )}
       </div>
     </article>
   );
@@ -264,6 +285,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   const pickerRequest = useRef(0);
   const [pickVariantId, setPickVariantId] = useState(null);
   const [pickQty, setPickQty] = useState(1);
+  const [variantSearch, setVariantSearch] = useState('');
   const [pickerLoading, setPickerLoading] = useState(false);
   const [stockNotice, setStockNotice] = useState('');
   const stockNoticeTimer = useRef(null);
@@ -303,11 +325,10 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   const pickerSelected = picker ? picker.variants.find((v) => v.id === pickVariantId) || null : null;
   const pickerPhoto = pickerSelected?.photo_path || picker?.product?.photo_path || null;
   const modelStockRemaining = picker ? Math.max(0, Number(picker.product.available_stock || 0) - countInCart(picker.product.id)) : 0;
-  const selectedVariantQty = pickerSelected ? cart.filter((item) => item.key === `${picker.product.id}-${pickerSelected.id}`).reduce((sum, item) => sum + item.qty, 0) : 0;
-  const pickerStockRemaining = pickerSelected
-    ? Math.max(0, Number(pickerSelected.available_stock || 0) - selectedVariantQty)
-    : modelStockRemaining;
-  const pickMax = Math.min(modelStockRemaining, pickerStockRemaining);
+  const pickMax = modelStockRemaining;
+  const visiblePickerVariants = picker
+    ? picker.variants.filter((variant) => [variant.color, variant.size].filter(Boolean).join(' ').toLocaleLowerCase().includes(variantSearch.trim().toLocaleLowerCase()))
+    : [];
   const modelTotals = cart.reduce((m, i) => { const id = Number(i.productId); m[id] = (m[id] || 0) + Number(i.qty || 0); return m; }, {});
   const cartWarnings = Object.entries(modelTotals)
     .map(([pid, qty]) => {
@@ -329,11 +350,13 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     pickerRequest.current += 1;
     setPickerLoading(false);
     setPicker(null);
+    setVariantSearch('');
   }
 
   function openPicker(product) {
     const requestId = ++pickerRequest.current;
     setPickVariantId(null);
+    setVariantSearch('');
     setPickerLoading(true);
     setPicker({ product, variants: [] });
     fetch(`${api}/public/products/${product.id}${branchQuery ? `?${branchQuery}` : ''}`)
@@ -357,19 +380,11 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
         const variants = (currentProduct.variants || []).filter((variant) => variant.is_active !== false);
         if (Number(product.variant_count) > 0 && variants.length === 0) throw new Error('Varian produk tidak tersedia');
-        const firstAvailable = variants.find((variant) => Number(variant.available_stock || 0) > 0) || null;
-        if (variants.length > 0 && !firstAvailable) {
-          setPicker(null);
-          showStockNotice(`Stok varian ${product.name} tidak tersedia.`);
-          return;
-        }
+        const firstVariant = variants[0] || null;
 
         setPicker((current) => current?.product.id === product.id ? { product: currentProduct, variants } : current);
-        setPickVariantId(firstAvailable?.id ?? null);
-        const inVariant = firstAvailable
-          ? cart.filter((item) => item.key === `${product.id}-${firstAvailable.id}`).reduce((sum, item) => sum + item.qty, 0)
-          : 0;
-        const remaining = Math.min(minOrderQty - alreadyInCart, available - alreadyInCart, Number(firstAvailable?.available_stock ?? available) - inVariant);
+        setPickVariantId(firstVariant?.id ?? null);
+        const remaining = Math.min(minOrderQty - alreadyInCart, available - alreadyInCart);
         setPickQty(Math.max(1, remaining));
       })
       .catch(() => {
@@ -385,21 +400,19 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     const selected = picker.variants.find((v) => v.id === pickVariantId) || null;
     const key = `${picker.product.id}-${selected?.id || 0}`;
     const variantLabel = selected ? [selected.color, selected.size].filter(Boolean).join(' · ') : '';
-    const price = Number(selected?.price > 0 ? selected.price : picker.product.price ?? 0);
+    const price = Number(picker.product.price ?? 0);
     const photo = selected?.photo_path || picker.product.photo_path || null;
     const qty = Math.max(1, pickQty);
     const modelAvailableStock = Number(picker.product.available_stock || 0);
-    const variantAvailableStock = selected ? Number(selected.available_stock || 0) : modelAvailableStock;
     const alreadyInModel = countInCart(picker.product.id);
-    const alreadyInVariant = cart.filter((item) => item.key === key).reduce((sum, item) => sum + item.qty, 0);
-    if (qty > modelAvailableStock - alreadyInModel || qty > variantAvailableStock - alreadyInVariant) {
+    if (qty > modelAvailableStock - alreadyInModel) {
       showStockNotice(`Stok ${picker.product.name} tidak cukup untuk jumlah yang dipilih.`);
       return;
     }
     setCart((prev) => {
       const existing = prev.find((i) => i.key === key);
-      if (existing) return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + qty, variantId: selected?.id || null, availableStock: variantAvailableStock, modelAvailableStock } : i));
-      return [...prev, { key, productId: picker.product.id, variantId: selected?.id || null, name: picker.product.name, sku: picker.product.sku, variantLabel, price, qty, photo, weightGram: Number(picker.product.weight_gram || 0), availableStock: variantAvailableStock, modelAvailableStock }];
+      if (existing) return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + qty, variantId: selected?.id || null, availableStock: modelAvailableStock, modelAvailableStock } : i));
+      return [...prev, { key, productId: picker.product.id, variantId: selected?.id || null, name: picker.product.name, sku: picker.product.sku, variantLabel, price, qty, photo, weightGram: Number(picker.product.weight_gram || 0), availableStock: modelAvailableStock, modelAvailableStock }];
     });
     closePicker();
     setCartStep('cart');
@@ -595,7 +608,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           showStockNotice(`Varian ${item.variantLabel || item.name} sudah tidak tersedia. Perbarui keranjang.`);
           return;
         }
-        const availableStock = Number(variant?.available_stock ?? product.available_stock ?? 0);
+        const availableStock = Number(product.available_stock || 0);
         if (Number(item.qty) > availableStock) {
           showStockNotice(`Stok ${item.name}${item.variantLabel ? ` (${item.variantLabel})` : ''} tersisa ${availableStock} pcs.`);
           return;
@@ -820,7 +833,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       {/* Keranjang: grosir langsung WhatsApp; reseller 3 langkah (produk -> alamat -> review) */}
       {cartOpen && (
         <div onClick={() => setCartOpen(false)} role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 120, padding: 12, backdropFilter: 'blur(4px)' }}>
-          <div onClick={(e) => e.stopPropagation()} className="wa-modal-in" style={{ background: T.card, borderRadius: 10, maxWidth: 480, width: '100%', maxHeight: 'min(860px, 94vh)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
+          <div onClick={(e) => e.stopPropagation()} className={`wa-modal-in${isResellerOrder ? ' reseller-cart-dialog' : ''}`} style={{ background: T.card, borderRadius: 10, maxWidth: 480, width: '100%', maxHeight: 'min(860px, 94vh)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 8px' }}>
               <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>Keranjang <span style={{ color: T.muted, fontWeight: 500, fontSize: 'var(--fs-md)' }}>{cartPcs} pcs</span></h3>
               <button type="button" onClick={() => setCartOpen(false)} aria-label="Tutup" style={{ width: 34, height: 34, padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
@@ -828,11 +841,11 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
             {isResellerOrder && <div style={{ display: 'flex', gap: 6, padding: '0 18px 10px' }}>
               {[['cart', '1. Keranjang'], ['address', '2. Alamat'], ['review', '3. Review']].map(([key, label]) => (
-                <button key={key} type="button" onClick={() => setCartStep(key)} disabled={key !== 'cart' && !cart.length} style={{ flex: 1, minHeight: 30, padding: '4px 6px', borderRadius: 99, border: `1px solid ${cartStep === key ? T.blue : T.border}`, background: cartStep === key ? T.blue : T.card, color: cartStep === key ? '#fff' : T.muted, fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>{label}</button>
+                <button key={key} type="button" onClick={() => setCartStep(key)} disabled={key !== 'cart' && !cart.length} style={{ flex: 1, minHeight: 30, padding: '4px 6px', borderRadius: 99, border: `1px solid ${cartStep === key ? T.blue : T.border}`, background: cartStep === key ? 'rgba(30,58,95,.08)' : T.card, color: cartStep === key ? T.blue : T.muted, fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>{label}</button>
               ))}
             </div>}
 
-            <div style={{ flex: '1 1 auto', minHeight: 200, overflowY: 'auto', padding: '0 18px 6px', display: 'grid', gap: 8, alignContent: 'start' }}>
+            <div className={isResellerOrder ? 'reseller-cart-body' : undefined} style={{ flex: '1 1 auto', minHeight: 200, overflowY: 'auto', padding: '0 18px 6px', display: 'grid', gap: 8, alignContent: 'start' }}>
               {cartStep === 'cart' && (
                 <>
                   {cart.map((it) => (
@@ -847,9 +860,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                       </div>
                       <div style={{ display: 'grid', gap: 3, justifyItems: 'end' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <button type="button" className="qty-btn small" onClick={() => setItemQty(it.key, it.qty - 1)} aria-label="Kurangi jumlah"><I.minus style={{ width: 12, height: 12, color: '#fff' }} /></button>
+                          <button type="button" className="qty-btn small" onClick={() => setItemQty(it.key, it.qty - 1)} aria-label="Kurangi jumlah"><I.minus style={{ width: 12, height: 12, color: T.blue }} /></button>
                           <input type="number" min="1" value={it.qty} onChange={(e) => setItemQty(it.key, Math.max(1, Number(e.target.value) || 1))} aria-label={`Jumlah ${it.name}`} className="qty-input" />
-                          <button type="button" className="qty-btn small" onClick={() => setItemQty(it.key, it.qty + 1)} aria-label="Tambah jumlah"><I.plus style={{ width: 12, height: 12, color: '#fff' }} /></button>
+                          <button type="button" className="qty-btn small" onClick={() => setItemQty(it.key, it.qty + 1)} aria-label="Tambah jumlah"><I.plus style={{ width: 12, height: 12, color: T.blue }} /></button>
                         </div>
                         <button type="button" onClick={() => removeItem(it.key)} style={{ border: 0, background: 'none', color: '#dc2626', fontSize: 10.5, cursor: 'pointer', padding: 0 }}>Hapus</button>
                       </div>
@@ -946,31 +959,36 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                   </div>
 
                   {isResellerOrder && paymentInfo && (
-                    <div style={{ display: 'grid', gap: 8, padding: '10px 12px', border: `1px solid ${T.border}`, borderRadius: 8 }}>
+                    <div className="reseller-payment-methods" style={{ display: 'grid', gap: 8, padding: '10px 12px', border: `1px solid ${T.border}`, borderRadius: 8 }}>
                       <strong style={{ fontSize: 12.5, color: T.black }}>Pembayaran</strong>
-                      {paymentInfo.qris_image && (
-                        <img
-                          src={`${api.replace('/api', '')}${paymentInfo.qris_image}`}
-                          alt="QRIS"
-                          style={{ width: '100%', maxWidth: 220, borderRadius: 8, border: `1px solid ${T.border}` }}
-                        />
-                      )}
-                      {(paymentInfo.bank_accounts || []).map((account) => (
-                        <div key={`${account.bank}-${account.number}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
-                          <span>
-                            <strong>{account.bank}</strong> {account.number}
-                            {account.holder ? <><br /><small style={{ color: T.muted }}>a.n. {account.holder}</small></> : null}
-                          </span>
-                          <button
-                            type="button"
-                            className="pcard-btn secondary"
-                            style={{ flex: '0 0 auto', minHeight: 32, padding: '4px 10px', fontSize: 11.5 }}
-                            onClick={() => navigator.clipboard?.writeText(account.number)}
-                          >
-                            Salin
-                          </button>
+                      <div className={`reseller-payment-options${paymentInfo.qris_image && paymentInfo.bank_accounts?.length ? ' with-bank' : ''}`}>
+                        {paymentInfo.qris_image && (
+                          <img
+                            className="reseller-payment-qr"
+                            src={`${api.replace('/api', '')}${paymentInfo.qris_image}`}
+                            alt="QRIS"
+                            style={{ width: '100%', maxWidth: 220, borderRadius: 8, border: `1px solid ${T.border}` }}
+                          />
+                        )}
+                        <div className="reseller-payment-accounts" style={{ display: 'grid', gap: 8 }}>
+                          {(paymentInfo.bank_accounts || []).map((account) => (
+                            <div key={`${account.bank}-${account.number}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
+                              <span>
+                                <strong>{account.bank}</strong> {account.number}
+                                {account.holder ? <><br /><small style={{ color: T.muted }}>a.n. {account.holder}</small></> : null}
+                              </span>
+                              <button
+                                type="button"
+                                className="pcard-btn secondary"
+                                style={{ flex: '0 0 auto', minHeight: 32, padding: '4px 10px', fontSize: 11.5 }}
+                                onClick={() => navigator.clipboard?.writeText(account.number)}
+                              >
+                                Salin
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      </div>
                       {paymentInfo.note && <p style={{ margin: 0, fontSize: 11.5, color: T.muted }}>{paymentInfo.note}</p>}
                     </div>
                   )}
@@ -1039,57 +1057,78 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       {/* Pilih varian + jumlah */}
       {picker && (
-        <div onClick={closePicker} role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 130, padding: 16, backdropFilter: 'blur(4px)' }}>
-          <div onClick={(e) => e.stopPropagation()} className="wa-modal-in" style={{ background: T.card, borderRadius: 14, padding: 24, maxWidth: 400, width: '100%', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>{picker.product.name}</h3>
-              <button type="button" onClick={closePicker} aria-label="Tutup" style={{ width: 34, height: 34, padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
+        <div onClick={closePicker} role="dialog" aria-modal="true" className="variant-picker-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 130, padding: 16, backdropFilter: 'blur(4px)' }}>
+          <div onClick={(e) => e.stopPropagation()} className="wa-modal-in variant-picker-dialog" style={{ background: T.card, borderRadius: 14, maxWidth: 480, width: '100%', maxHeight: 'min(760px, calc(100dvh - 32px))', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 12px', borderBottom: `1px solid ${T.border}` }}>
+              <div style={{ minWidth: 0 }}>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>{picker.product.name}</h3>
+                <span style={{ display: 'block', marginTop: 3, color: T.blue, fontSize: 'var(--fs-md)', fontWeight: 700 }}>{fmtRp(picker.product.price)} / pcs</span>
+              </div>
+              <button type="button" onClick={closePicker} aria-label="Tutup" style={{ width: 34, height: 34, flex: '0 0 auto', padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
             </div>
-            <div style={{ width: '100%', maxWidth: 280, aspectRatio: '1 / 1', margin: '0 auto 16px', borderRadius: 10, overflow: 'hidden', background: '#f3f4f6' }}>
-              {pickerPhoto
-                ? <img src={catalogPhotoSrc(pickerPhoto)} alt={picker.product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: T.muted, fontSize: 'var(--fs-md)' }}>Tanpa foto</div>}
-            </div>
-            {pickerLoading && <p style={{ color: T.muted, fontSize: 'var(--fs-md)' }}>Memuat varian…</p>}
-            {!pickerLoading && picker.variants.length > 0 && (
-              <>
-                <strong style={{ fontSize: 'var(--fs-sm)', color: T.muted, textTransform: 'uppercase', letterSpacing: '.05em' }}>Pilih varian</strong>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 8, margin: '10px 0 18px' }}>
-                  {picker.variants.map((v) => {
-                    const active = v.id === pickVariantId;
-                    const label = [v.color, v.size].filter(Boolean).join(' · ') || 'Varian';
-                    const inVariant = cart.filter((item) => item.key === `${picker.product.id}-${v.id}`).reduce((sum, item) => sum + Number(item.qty || 0), 0);
-                    const variantRemaining = Math.max(0, Number(v.available_stock || 0) - inVariant);
-                    return (
-                      <button key={v.id} type="button" disabled={variantRemaining <= 0} onClick={() => { setPickVariantId(v.id); setPickQty((current) => Math.max(1, Math.min(current, variantRemaining, modelStockRemaining))); }} title={variantRemaining <= 0 ? 'Stok varian habis untuk pesanan ini' : `Stok ${variantRemaining} pcs tersedia untuk pesanan ini`} style={{ padding: '9px 10px', borderRadius: 8, border: `1.5px solid ${active ? T.blue : T.border}`, background: active ? T.blue : T.card, color: active ? '#fff' : T.black, fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: variantRemaining <= 0 ? 'not-allowed' : 'pointer', opacity: variantRemaining <= 0 ? .5 : 1, transition: 'all .2s' }}>
-                        {label}
-                        <span style={{ display: 'block', fontSize: 'var(--fs-xs)', opacity: .75 }}>Stok {variantRemaining}</span>
-                        {Number(v.price) > 0 && Number(v.price) !== Number(picker.product.price) && <span style={{ display: 'block', fontSize: 'var(--fs-xs)', opacity: .85 }}>{fmtRp(v.price)}</span>}
-                      </button>
-                    );
-                  })}
+            <div className="variant-picker-content" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '14px 18px' }}>
+              {pickerLoading && <p style={{ margin: 0, color: T.muted, fontSize: 'var(--fs-md)' }}>Memuat varian…</p>}
+              {!pickerLoading && picker.variants.length > 0 && (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+                    <strong style={{ fontSize: 'var(--fs-sm)', color: T.black }}>Pilih varian</strong>
+                    <span style={{ fontSize: 'var(--fs-xs)', color: T.muted }}>{picker.variants.length} pilihan</span>
+                  </div>
+                  {picker.variants.length > 6 && (
+                    <input className="variant-picker-search" type="search" value={variantSearch} onChange={(event) => setVariantSearch(event.target.value)} placeholder="Cari warna atau ukuran" aria-label="Cari warna atau ukuran" />
+                  )}
+                  <div className="variant-picker-grid">
+                    {visiblePickerVariants.map((variant) => {
+                      const active = variant.id === pickVariantId;
+                      const label = [variant.color, variant.size].filter(Boolean).join(' · ') || 'Varian';
+                      return (
+                        <button key={variant.id} type="button" aria-pressed={active} onClick={() => setPickVariantId(variant.id)} className={`variant-picker-option${active ? ' active' : ''}`} title={label}>
+                          {variant.photo_path
+                            ? <img src={catalogPhotoSrc(variant.photo_path)} alt="" className="variant-picker-photo" />
+                            : <span className="variant-picker-photo variant-picker-swatch" style={{ background: colorSwatchColor(variant.color) }} aria-hidden="true" />}
+                          <span className="variant-picker-label">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!visiblePickerVariants.length && <p style={{ margin: '12px 0', color: T.muted, fontSize: 'var(--fs-sm)' }}>Varian tidak ditemukan.</p>}
+                </>
+              )}
+              {!pickerLoading && picker.variants.length === 0 && (
+                <div className="variant-picker-no-variant">
+                  {pickerPhoto
+                    ? <img src={catalogPhotoSrc(pickerPhoto)} alt={picker.product.name} />
+                    : <span>Tanpa foto</span>}
                 </div>
-              </>
-            )}
-            <strong style={{ fontSize: 'var(--fs-sm)', color: T.muted, textTransform: 'uppercase', letterSpacing: '.05em' }}>Jumlah</strong>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0 18px' }}>
-              <button type="button" className="qty-btn" onClick={() => setPickQty((q) => Math.max(1, q - 1))} aria-label="Kurangi jumlah"><I.minus style={{ width: 18, height: 18, color: '#fff' }} /></button>
-              <input type="number" min="1" max={pickMax} value={pickQty} onChange={(e) => setPickQty(Math.max(1, Math.min(pickMax, Number(e.target.value) || 1)))} aria-label="Jumlah" className="qty-input" style={{ width: 60, height: 36, fontSize: 16 }} />
-              <button type="button" className="qty-btn" disabled={pickQty >= pickMax} onClick={() => setPickQty((q) => Math.min(pickMax, q + 1))} aria-label="Tambah jumlah"><I.plus style={{ width: 18, height: 18, color: '#fff' }} /></button>
+              )}
             </div>
-            <button type="button" onClick={addFromPicker} disabled={!pickMax || pickerLoading} className="pcard-btn primary" style={{ width: '100%', minHeight: 46, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14 }}><I.cart style={{ width: 16, height: 16 }} /> Tambah ke Keranjang</button>
-            <p style={{ margin: '12px 0 0', fontSize: 'var(--fs-sm)', color: T.muted, textAlign: 'center' }}>{hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model.` : 'Bisa belanja satuan.'} Varian boleh dicampur.</p>
+            <div className="variant-picker-footer" style={{ flex: '0 0 auto', padding: '12px 18px 16px', borderTop: `1px solid ${T.border}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ display: 'block', color: T.black, fontSize: 'var(--fs-sm)' }}>Jumlah</strong>
+                  <span style={{ color: T.muted, fontSize: 'var(--fs-xs)' }}>{pickerSelected ? [pickerSelected.color, pickerSelected.size].filter(Boolean).join(' · ') : 'Produk'}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
+                  <button type="button" className="qty-btn" disabled={pickQty <= 1} onClick={() => setPickQty((q) => Math.max(1, q - 1))} aria-label="Kurangi jumlah"><I.minus style={{ width: 16, height: 16 }} /></button>
+                  <input type="number" min="1" max={pickMax} value={pickQty} onChange={(e) => setPickQty(Math.max(1, Math.min(pickMax, Number(e.target.value) || 1)))} aria-label="Jumlah" className="qty-input" style={{ width: 54, height: 36, fontSize: 16 }} />
+                  <button type="button" className="qty-btn" disabled={pickQty >= pickMax} onClick={() => setPickQty((q) => Math.min(pickMax, q + 1))} aria-label="Tambah jumlah"><I.plus style={{ width: 16, height: 16 }} /></button>
+                </div>
+              </div>
+              <button type="button" onClick={addFromPicker} disabled={!pickMax || pickerLoading} className="pcard-btn primary" style={{ width: '100%', minHeight: 46, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14 }}><I.cart style={{ width: 16, height: 16 }} /> Tambah ke Keranjang</button>
+              <p style={{ margin: '10px 0 0', fontSize: 'var(--fs-sm)', color: T.muted, textAlign: 'center' }}>{hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model.` : 'Bisa belanja satuan.'} Varian boleh dicampur.</p>
+            </div>
           </div>
         </div>
       )}
 
       <style>{`
-        .pcard { display: flex; flex-direction: column; min-width: 0; }
-        .pcard-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; margin-top: 3px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 2px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); cursor: pointer; }
-        .pcard-add:hover, .pcard-add.has { border-color: var(--catalog-denim); }
+        .pcard { display: flex; height: 100%; min-width: 0; flex-direction: column; }
+        .pcard-add { display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin-top: 3px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 4px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); cursor: pointer; }
+        .pcard-add:hover, .pcard-add.has { border-color: var(--catalog-denim); background: rgba(30,58,95,.04); }
         .pcard-add-badge { color: var(--catalog-denim); font-size: var(--fs-xs); }
-        .qty-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid ${T.blue}; background: ${T.blue}; color: #fff; display: grid; place-items: center; cursor: pointer; transition: all .2s; box-shadow: 0 2px 6px rgba(30,58,95,.22); }
-        .qty-btn:hover { background: #152d4a; }
+        .qty-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid rgba(30,58,95,.3); background: #fff; color: ${T.blue}; display: grid; place-items: center; cursor: pointer; transition: all .2s; }
+        .qty-btn:hover:not(:disabled) { background: rgba(30,58,95,.07); border-color: ${T.blue}; }
+        .qty-btn:disabled { opacity: .45; cursor: not-allowed; }
         .qty-btn.small { width: 28px; height: 28px; }
         .qty-btn svg { display: block; }
         .qty-input { width: 52px; height: 28px; text-align: center; border: 1px solid #94a3b8; border-radius: 8px; font-weight: 700; font-size: 13px; color: #1a1a1a; background: #fff; -moz-appearance: textfield; }
@@ -1100,21 +1139,26 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-dot { width: 5px; height: 5px; border-radius: 999px; background: rgba(255,255,255,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.18); transition: all .25s cubic-bezier(.4,0,.2,1); }
         .pcard-dot.active { width: 14px; background: #fff; }
         @keyframes photoIn { from { opacity: .25; } to { opacity: 1; } }
-        .pcard-body { padding-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+        .pcard-body { flex: 1 1 auto; min-width: 0; padding-top: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+        .pcard-category { min-height: 1.35em; }
         .pcard-body strong { font-size: var(--fs-md); line-height: 1.35; overflow-wrap: anywhere; }
-        .pcard-price { color: var(--catalog-denim); font-size: var(--fs-md); }
-        .pcard-market { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 2px; }
+        .pcard-title { display: block; min-height: 2.7em; overflow: hidden; }
+        .pcard-title strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        .pcard-price { min-height: 1.4em; color: var(--catalog-denim); font-size: var(--fs-md); }
+        .pcard-market { display: flex; min-height: 34px; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 2px; }
         .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 32px; color: ${T.muted}; font-size: var(--fs-2xs); font-weight: 650; line-height: 1; text-decoration: none; }
         .pcard-market-tag:hover { color: ${T.blue}; text-decoration: underline; }
         /* Mark brand memakai file gambar; radius mengikuti bentuk logonya. */
         .pcard-market-shopee img { border-radius: 999px; }
         .pcard-market-tiktok img { border-radius: 5px; }
-        .pcard-color { padding: 2px 8px; border-radius: 4px; background: rgba(30,58,95,.08); font-size: 11px; color: #52525b; }
+        .pcard-colors { display: flex; min-height: 25px; align-items: center; gap: 5px; }
+        .pcard-swatch { display: inline-block; width: 17px; height: 17px; flex: 0 0 17px; border: 1px solid rgba(25,33,39,.2); border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.24); }
+        .pcard-color-label { overflow: hidden; color: var(--catalog-muted); font-size: var(--fs-xs); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
         .pcard-btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 40px; min-height: 40px; padding: 0 8px; border-radius: 10px; font-size: 12.5px; font-weight: 700; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: all .3s cubic-bezier(.4,0,.2,1); }
         .pcard-btn.primary { background: ${T.blue}; color: #fff; border: 1.5px solid ${T.blue}; }
         .pcard-btn.primary:hover { background: #152d4a; transform: translateY(-1px); }
         .pcard-btn.secondary { background: #fff; color: ${T.blue}; border: 1.5px solid rgba(30,58,95,.3); }
-        .pcard-btn.secondary:hover { background: ${T.blue}; color: #fff; border-color: ${T.blue}; }
+        .pcard-btn.secondary:hover { background: rgba(30,58,95,.07); color: ${T.blue}; border-color: ${T.blue}; }
         .pcard-skeleton { aspect-ratio: 1; background: #edf1f4; }
         .page-btn { min-width: 42px; min-height: 42px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; font-weight: 600; font-size: 14px; color: ${T.black}; cursor: pointer; transition: all .3s cubic-bezier(.4,0,.2,1); display: inline-flex; align-items: center; justify-content: center; }
         .page-btn:hover { border-color: ${T.blue}; color: ${T.blue}; background: rgba(255,255,255,.8); }
@@ -1151,7 +1195,29 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-title:hover { color: #1e3a5f; }
         .pcard-photo-placeholder { display: grid; width: 100%; height: 100%; align-content: center; justify-items: center; gap: 9px; background: #eef1f5; color: #667085; font-size: var(--fs-sm); font-weight: 600; }
         .pcard-photo-placeholder-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #fff; color: #64748b; }
-        .pcard-colors { display: flex; flex-wrap: wrap; gap: 4px; }
+        .variant-picker-dialog { border: 1px solid ${T.border}; }
+        .variant-picker-content { overscroll-behavior: contain; }
+        .variant-picker-search { width: 100%; min-height: 40px; margin-bottom: 10px; padding: 8px 11px; border: 1px solid ${T.border}; border-radius: 8px; background: #fff; color: ${T.black}; font: inherit; font-size: var(--fs-md); }
+        .variant-picker-grid { display: grid; max-height: min(360px, 46dvh); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow-y: auto; overscroll-behavior: contain; }
+        .variant-picker-option { display: flex; min-width: 0; min-height: 68px; align-items: center; gap: 9px; padding: 6px; border: 1px solid ${T.border}; border-radius: 9px; background: #fff; color: ${T.black}; text-align: left; cursor: pointer; }
+        .variant-picker-option:hover { border-color: rgba(30,58,95,.55); }
+        .variant-picker-option.active { border-color: ${T.blue}; background: rgba(30,58,95,.055); box-shadow: inset 0 0 0 1px ${T.blue}; }
+        .variant-picker-photo { display: block; width: 54px; height: 54px; flex: 0 0 54px; border-radius: 6px; background: #edf1f4; object-fit: cover; }
+        .variant-picker-swatch { width: 38px; height: 38px; flex-basis: 38px; margin: 0 8px; border: 1px solid rgba(25,33,39,.2); border-radius: 50%; }
+        .variant-picker-label { display: -webkit-box; min-width: 0; overflow: hidden; font-size: var(--fs-sm); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        .variant-picker-no-variant { display: grid; min-height: 180px; place-items: center; border-radius: 8px; background: #f3f4f6; color: ${T.muted}; font-size: var(--fs-sm); }
+        .variant-picker-no-variant img { display: block; width: min(180px, 100%); aspect-ratio: 1; border-radius: 8px; object-fit: cover; }
+        .reseller-payment-options { display: grid; min-width: 0; gap: 8px; }
+        .reseller-payment-qr { display: block; }
+        .reseller-payment-accounts { min-width: 0; }
+        @media (display-mode: browser) {
+          .reseller-cart-dialog { height: min(860px, 94vh); max-height: min(860px, 94vh); }
+          .reseller-cart-body { min-height: 0 !important; }
+        }
+        @media (display-mode: browser) and (min-width: 480px) {
+          .reseller-payment-options.with-bank { grid-template-columns: 110px minmax(0, 1fr); align-items: start; }
+          .reseller-payment-qr { max-width: 110px !important; }
+        }
         .pcard-market-chat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-2xs); font-weight: 650; white-space: nowrap; cursor: pointer; }
         .pcard-market-chat:hover { color: #1e3a5f; text-decoration: underline; }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
