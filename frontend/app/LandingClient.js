@@ -92,9 +92,9 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
       <div className="pcard-body">
         <a href={`/produk/${product.id}`} className="pcard-title"><strong>{product.name}</strong></a>
         <span className="pcard-price">Rp{Number(product.price || 0).toLocaleString('id-ID')}</span>
-        {colors.length > 0 && <div className="pcard-colors">
+        <div className="pcard-colors" aria-hidden={colors.length === 0}>
           {colors.map((c) => <span key={c} className="pcard-color">{c}</span>)}
-        </div>}
+        </div>
         <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={`Tambah ${product.name} ke keranjang`} title="Tambah ke keranjang">
           <I.cart style={{ width: 15, height: 15 }} />
           <span>Tambah</span>
@@ -695,7 +695,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       </div>
 
       {/* 2. Header */}
-      <header className="site-header" style={{ position: 'sticky', top: 0, zIndex: 40 }}>
+      <header className="site-header" style={{ zIndex: 40 }}>
         <div className="site-header-inner">
           <a className="site-brand" href={basePath} aria-label={wholesaleCopy ? 'Landing grosir' : 'Landing reseller'}>ANYOSTORE</a>
           <nav className="site-nav" aria-label="Navigasi utama">
@@ -1113,7 +1113,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       </div>
 
       <style>{`
-        .site-header { background: rgba(255,255,255,.92); border-bottom: 1px solid rgba(229,231,235,.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .site-header { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,.92); border-bottom: 1px solid rgba(229,231,235,.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
         .btn-primary { display: inline-flex; align-items: center; gap: 6; min-height: 44px; padding: 0 22px; border-radius: 12px; background: ${T.blue}; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; border: none; cursor: pointer; box-shadow: 0 4px 16px rgba(30,58,95,.3); transition: all .35s cubic-bezier(.4,0,.2,1); }
         .btn-primary:hover { background: #152d4a; box-shadow: 0 8px 24px rgba(30,58,95,.4); transform: translateY(-2px); }
         .btn-primary:active { transform: scale(.97); }
@@ -1132,7 +1132,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard { position: relative; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid #e5e7eb; transition: all .3s cubic-bezier(.4,0,.2,1); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
         .pcard:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(15,23,42,.08); border-color: #d1d5db; }
         .pcard:active { transform: scale(.985); }
-        .pcard-add { position: static; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 40px; margin-top: 2px; padding: 0 12px; border: 1px solid #1e3a5f; border-radius: 8px; background: #1e3a5f; color: #fff; font-weight: 700; font-size: var(--fs-sm); cursor: pointer; transition: all .2s; }
+        .pcard-add { position: static; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 44px; margin-top: 0; padding: 0 12px; border: 1px solid #1e3a5f; border-radius: 8px; background: #1e3a5f; color: #fff; font-weight: 700; font-size: var(--fs-sm); cursor: pointer; transition: all .2s; }
         .pcard-add:hover { background: #152d4a; transform: translateY(-1px); }
         .pcard-add.has { background: #152d4a; }
         .pcard-add-badge { min-width: 18px; height: 18px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; }
@@ -1154,8 +1154,8 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-body { padding: 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
         .pcard-body strong { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .pcard-price { color: ${T.blue}; font-weight: 700; font-size: 16px; }
-        .pcard-market { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 2px; }
-        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 32px; color: ${T.muted}; font-size: var(--fs-2xs); font-weight: 650; line-height: 1; text-decoration: none; }
+        .pcard-market { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0 4px; margin-top: 0; padding-top: 0; }
+        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; width: 100%; min-height: 36px; box-sizing: border-box; padding: 0 4px; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; }
         .pcard-market-tag:hover { color: ${T.blue}; text-decoration: underline; }
         /* Mark brand memakai file gambar; radius mengikuti bentuk logonya. */
         .pcard-market-shopee img { border-radius: 999px; }
@@ -1195,7 +1195,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .pcard-body { padding: 10px; gap: 6px; }
           .pcard-body strong { font-size: var(--fs-sm); }
           .pcard-price { font-size: 15px; }
-          .pcard-market { gap: 2px 10px; }
+          .pcard-market { gap: 0 4px; }
           .pcard-market-tag { min-height: 36px; font-size: var(--fs-2xs); }
           .pcard-market-tag img { width: 16px !important; height: 16px !important; }
           .pcard-btn { height: 36px; min-height: 36px; padding: 0 4px; border-radius: 9px; font-size: 11px; }
@@ -1214,7 +1214,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .landing-footer-bottom { align-items: flex-start; flex-direction: column; gap: 6px; margin-top: 36px; }
         }
         @media (max-width: 360px) {
-          .pcard-market { gap: 2px 8px; }
+          .pcard-market { gap: 0 2px; }
         }
         .site-header-inner { max-width: 1200px; height: 56px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .site-brand { flex: 0 0 auto; color: #1a1a1a; font-size: 18px; font-weight: 800; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
@@ -1237,15 +1237,17 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .category-strip::-webkit-scrollbar { display: none; }
         .category-chip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; color: #71717a; font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
         .category-chip.active { border-color: #1e3a5f; background: #1e3a5f; color: #fff; }
-        .pcard-title { color: inherit; text-decoration: none; }
+        .pcard-title { display: block; min-height: 2.7em; color: inherit; font-size: 14px; text-decoration: none; }
         .pcard-title:hover { color: #1e3a5f; }
         .pcard-photo-placeholder { display: grid; width: 100%; height: 100%; align-content: center; justify-items: center; gap: 9px; background: #eef1f5; color: #667085; font-size: var(--fs-sm); font-weight: 600; }
         .pcard-photo-placeholder-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #fff; color: #64748b; }
-        .pcard-colors { display: flex; flex-wrap: wrap; gap: 4px; }
-        .pcard-market-chat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-2xs); font-weight: 650; white-space: nowrap; cursor: pointer; }
+        .pcard-colors { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 4px; min-height: 22px; overflow-x: auto; scrollbar-width: none; }
+        .pcard-colors::-webkit-scrollbar { display: none; }
+        .pcard-market-chat { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; }
         .pcard-market-chat:hover { color: #1e3a5f; text-decoration: underline; }
         .landing-floating-chat { display: contents; }
         @media (max-width: 700px) {
+          .site-header { position: static; }
           .site-header-inner { padding: 0 12px; gap: 8px; }
           .site-brand { font-size: 16px; }
           .site-nav { gap: 0; }
@@ -1260,7 +1262,8 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .catalog-heading p { margin-top: 2px; font-size: var(--fs-xs); }
           .catalog-sort { flex-basis: 136px; width: 136px; height: 38px; padding: 0 8px; font-size: var(--fs-xs); }
           .category-strip { margin-bottom: 14px; }
-          .pcard-market-chat { min-height: 36px; font-size: var(--fs-2xs); }
+          .pcard-title { font-size: var(--fs-sm); }
+          .pcard-market-chat { min-height: 40px; font-size: var(--fs-xs); }
           .landing-floating-chat { display: none !important; }
         }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
