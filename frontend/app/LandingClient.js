@@ -125,7 +125,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
               </a>
             )}
             <button type="button" className="pcard-market-chat" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`}>
-              <I.chat style={{ width: 14, height: 14 }} /> Chat
+              <I.chat style={{ width: 14, height: 14 }} /> Chat Admin
             </button>
           </div>
           )}
@@ -1154,9 +1154,13 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-body { padding: 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
         .pcard-body strong { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .pcard-price { color: ${T.blue}; font-weight: 700; font-size: 16px; }
-        .pcard-market { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0 4px; margin-top: 0; padding-top: 0; }
-        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; width: 100%; min-height: 36px; box-sizing: border-box; padding: 0 4px; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; }
-        .pcard-market-tag:hover { color: ${T.blue}; text-decoration: underline; }
+        .pcard-market { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin-top: 0; padding-top: 0; }
+        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 6px; border: 1px solid #e2e4e8; border-radius: 10px; background: #fff; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; transition: background .18s, border-color .18s, color .18s, transform .18s; }
+        .pcard-market-shopee { border-color: #f2d6cd; background: #fff7f4; color: #bd4127; }
+        .pcard-market-tiktok { border-color: #dedfe2; background: #f7f7f8; color: #202124; }
+        .pcard-market-shopee:hover { border-color: #eabdae; background: #fff1eb; color: #a9341c; text-decoration: none; }
+        .pcard-market-tiktok:hover { border-color: #cfd1d5; background: #f0f0f1; color: #111827; text-decoration: none; }
+        .pcard-market-tag:focus-visible, .pcard-market-chat:focus-visible { outline: 2px solid ${T.blue}; outline-offset: 2px; }
         /* Mark brand memakai file gambar; radius mengikuti bentuk logonya. */
         .pcard-market-shopee img { border-radius: 999px; }
         .pcard-market-tiktok img { border-radius: 5px; }
@@ -1195,8 +1199,8 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .pcard-body { padding: 10px; gap: 6px; }
           .pcard-body strong { font-size: var(--fs-sm); }
           .pcard-price { font-size: 15px; }
-          .pcard-market { gap: 0 4px; }
-          .pcard-market-tag { min-height: 36px; font-size: var(--fs-2xs); }
+          .pcard-market { gap: 8px; }
+          .pcard-market-tag { min-height: 44px; font-size: var(--fs-2xs); }
           .pcard-market-tag img { width: 16px !important; height: 16px !important; }
           .pcard-btn { height: 36px; min-height: 36px; padding: 0 4px; border-radius: 9px; font-size: 11px; }
           .feature-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 8px 12px 4px; }
@@ -1214,7 +1218,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .landing-footer-bottom { align-items: flex-start; flex-direction: column; gap: 6px; margin-top: 36px; }
         }
         @media (max-width: 360px) {
-          .pcard-market { gap: 0 2px; }
+          .pcard-market { gap: 6px 4px; }
+          .pcard-market-tag { gap: 3px; padding: 0 2px; }
+          .pcard-market-tag img { width: 14px !important; height: 14px !important; }
         }
         .site-header-inner { max-width: 1200px; height: 56px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .site-brand { flex: 0 0 auto; color: #1a1a1a; font-size: 18px; font-weight: 800; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
@@ -1243,8 +1249,8 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-photo-placeholder-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #fff; color: #64748b; }
         .pcard-colors { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 4px; min-height: 22px; overflow-x: auto; scrollbar-width: none; }
         .pcard-colors::-webkit-scrollbar { display: none; }
-        .pcard-market-chat { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; }
-        .pcard-market-chat:hover { color: #1e3a5f; text-decoration: underline; }
+        .pcard-market-chat { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 1px solid #cfe8da; border-radius: 10px; background: #f1faf5; color: #176b48; font: inherit; font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; cursor: pointer; transition: background .18s, border-color .18s, color .18s, transform .18s; }
+        .pcard-market-chat:hover { border-color: #add8bf; background: #e6f5ed; color: #12583c; }
         .landing-floating-chat { display: contents; }
         @media (max-width: 700px) {
           .site-header { position: static; }
@@ -1263,7 +1269,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .catalog-sort { flex-basis: 136px; width: 136px; height: 38px; padding: 0 8px; font-size: var(--fs-xs); }
           .category-strip { margin-bottom: 14px; }
           .pcard-title { font-size: var(--fs-sm); }
-          .pcard-market-chat { min-height: 40px; font-size: var(--fs-xs); }
+          .pcard-market-chat { min-height: 44px; font-size: var(--fs-xs); }
           .landing-floating-chat { display: none !important; }
         }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
