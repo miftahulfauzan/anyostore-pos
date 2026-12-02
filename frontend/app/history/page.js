@@ -324,6 +324,11 @@ export default function HistoryPage() {
                         rel="noopener noreferrer"
                         style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48 }}
                       >Cetak ulang struk</a>
+                      {selected.status === 'completed' && (
+                        <a className="button-link secondary" href={`/receipt/${selected.id}?invoice=paid`} target="_blank" rel="noopener noreferrer">
+                          Cetak ulang invoice
+                        </a>
+                      )}
                       <a
                         href={'/receipt/' + selected.id}
                         target="_blank"

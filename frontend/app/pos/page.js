@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowUpRight, ChevronDown, Edit3, FileText, LayoutDashboard, LogOut, MoreVertical, PauseCircle, Share2, ShoppingCart, StickyNote, Tag, Trash2, UserRound, X } from 'lucide-react';
 import { useAppSession, useUnsavedWork } from '../components/AppStateProvider';
@@ -8,11 +9,18 @@ import BranchSwitcher from '../components/BranchSwitcher';
 import { createRequestSequence } from '../components/app-state.cjs';
 import { localDateString } from '../lib/local-date';
 import { defaultPaymentMethod } from '../lib/payment-defaults';
+import { createPrintWindow, populatePrintWindow } from '../lib/print-utils';
 import { defaultCartQuantity } from './cart-defaults.cjs';
 import { shareInvoiceImage, storePhones, instagramFor, customerTierLabel, invoiceDate, storeLogoUrl } from '../lib/invoice-image';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const rupiah = (amount) => `Rp${Number(amount || 0).toLocaleString('id-ID')}`;
+const transactionItems = (cart) => cart.map((item) => ({
+  product_id: item.id,
+  variant_id: item.variant_id || undefined,
+  quantity: item.quantity,
+  price_override: item.price_override ?? undefined,
+}));
 
 export default function PosPage() {
   const router = useRouter();
@@ -36,6 +44,8 @@ export default function PosPage() {
   const [submitting, setSubmitting] = useState(false);
   const [manualDiscount, setManualDiscount] = useState('');
   const [preview, setPreview] = useState(null);
+  const [receiptPreview, setReceiptPreview] = useState(null);
+  const [preparingReceipt, setPreparingReceipt] = useState(false);
   const [printPrompt, setPrintPrompt] = useState(null);
   const [loadingStore, setLoadingStore] = useState(true);
   const [storesLoaded, setStoresLoaded] = useState(false);
@@ -209,7 +219,7 @@ export default function PosPage() {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const items = cart.map((item) => ({ product_id: item.id, variant_id: item.variant_id || undefined, quantity: item.quantity, price_override: item.price_override || undefined }));
+        const items = transactionItems(cart);
         const response = await fetch(`${apiUrl}/transactions/preview`, {
           method: 'POST',
           headers: headers(),
@@ -653,7 +663,7 @@ export default function PosPage() {
     if (isSplitPayment && !splitPaymentsValid) return setMessage('Jumlah nominal metode pembayaran harus sama dengan total tagihan.');
     setSubmitting(true); setMessage('');
     try {
-      const items = cart.map((item) => ({ product_id: item.id, variant_id: item.variant_id || undefined, quantity: item.quantity, price_override: item.price_override || undefined }));
+      const items = transactionItems(cart);
       if (!pendingTransactionId.current) pendingTransactionId.current = newClientTransactionId();
       // Warning stok kurang/kosong: kasir memilih Lanjutkan atau Kembali.
       const lowStock = cart.filter((item) => Number(item.stock_available ?? 0) < Number(item.quantity));
@@ -716,6 +726,45 @@ export default function PosPage() {
     router.replace('/');
   }
 
+  async function printReceiptPreview() {
+    if (preparingReceipt || submitting || loadingStore || !storeId || !cart.length || discountExceedsSubtotal) return;
+    const printWindow = createPrintWindow();
+    if (!printWindow) return;
+    setPreparingReceipt(true);
+    setMessage('');
+    try {
+      const response = await fetch(`${apiUrl}/transactions/preview`, {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({
+          branch_id: Number(storeId),
+          customer_id: customerId ? Number(customerId) : undefined,
+          transaction_date: transactionDate || undefined,
+          items: transactionItems(cart),
+          discount_type: discount > 0 ? 'nominal' : 'none',
+          discount_value: discount,
+          notes: notes.trim(),
+          receipt_preview: true,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message);
+      const receipt = body.data?.receipt;
+      if (!receipt?.lines?.length) throw new Error('Pratinjau struk tidak tersedia.');
+      if (printWindow.closed) return;
+      flushSync(() => setReceiptPreview(receipt));
+      if (!populatePrintWindow(printWindow, { selector: '#pos-receipt-preview', title: 'Pratinjau struk' })) {
+        throw new Error('Pratinjau struk gagal dibuka.');
+      }
+    } catch (error) {
+      printWindow.close();
+      setMessage(error.message || 'Pratinjau struk gagal disiapkan.');
+    } finally {
+      setReceiptPreview(null);
+      setPreparingReceipt(false);
+    }
+  }
+
   function renderPaymentControls(className) {
     return <div className={className}>
       <fieldset className="payment-methods">
@@ -726,11 +775,22 @@ export default function PosPage() {
       </fieldset>
       {isSplitPayment ? <div className="payment-breakdown" aria-label="Nominal per metode pembayaran"><div className="payment-breakdown-fields">{selectedPaymentMethods.map((method) => <label key={method} htmlFor={`payment-amount-${method}`}>{method === 'cash' ? 'Tunai' : method.toUpperCase()} (Rp)<input id={`payment-amount-${method}`} type="number" inputMode="numeric" min="1" step="1" value={paymentAmounts[method] || ''} onChange={(event) => setPaymentAmounts((current) => ({ ...current, [method]: event.target.value }))} placeholder="0" disabled={submitting} /></label>)}</div><p className={`payment-breakdown-status${splitPaymentsValid ? ' is-valid' : ''}`} role="status" aria-live="polite">{splitPaymentStatus}</p></div> : paymentMethod === 'cash' ? <label>Tunai diterima<input type="number" min="0" value={cash} onChange={(event) => setCash(event.target.value)} placeholder="0" /></label> : <p>Pembayaran {paymentMethod.toUpperCase()}: <strong>{rupiah(total)}</strong></p>}
       {paymentMethod === 'cash' && <p>Kembalian: <strong>{rupiah(change)}</strong></p>}
+      <button type="button" className="secondary" onClick={printReceiptPreview} disabled={preparingReceipt || loadingStore || submitting || !cart.length || discountExceedsSubtotal}>
+        {preparingReceipt ? 'Menyiapkan struk…' : 'Cetak pratinjau struk'}
+      </button>
     </div>;
   }
 
   return (
     <div className="pos-standalone">
+      {receiptPreview && <div hidden>
+        <article id="pos-receipt-preview" className={`receipt-paper receipt-thermal receipt-${String(receiptPreview.printer_size).includes('58') ? '58mm' : '80mm'}`}>
+          {receiptPreview.logo && <img className="receipt-logo" src={mediaUrl(receiptPreview.logo)} alt="" />}
+          <div className="receipt-lines">
+            {receiptPreview.lines.map((line, index) => <div key={index} className={line.bold ? 'receipt-line receipt-line--bold' : 'receipt-line'}>{line.text}</div>)}
+          </div>
+        </article>
+      </div>}
       <header className="pos-standalone-header"><div className="pos-standalone-brand-wrap"><a className="pos-standalone-brand" href="/dashboard"><span>A</span><div><strong>Anyostore POS</strong><small>Kasir toko</small></div></a>{user?.role !== 'gudang' && <button type="button" className="pos-draft-button" onClick={openDrafts} aria-label="Buka Draft" title="Buka Draft"><FileText aria-hidden="true" size={18} /><span>Draft</span></button>}</div><nav><BranchSwitcher /><a href="/dashboard"><LayoutDashboard aria-hidden="true" size={15} /> Dasbor</a><a href="/history">Riwayat <ArrowUpRight aria-hidden="true" size={15} /></a><a href="/" target="_blank" rel="noopener noreferrer">Landing Page</a><button type="button" onClick={logout}><LogOut aria-hidden="true" size={15} /> Keluar</button></nav></header>
       <div className="pos-workspace">
         {/* Info toko hanya ditampilkan sekali di header (pemilih toko).

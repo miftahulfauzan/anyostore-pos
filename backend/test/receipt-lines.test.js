@@ -19,6 +19,27 @@ test('semua fixture golden cocok dengan aturan server', () => {
   }
 });
 
+test('pratinjau POS menandai belum dibayar dan tidak mencetak invoice atau pembayaran', () => {
+  const lines = buildReceiptLines({
+    preview: true,
+    store: {},
+    invoice_no: 'INV-123',
+    items: [{ name: 'Celana Denim', quantity: 1, price: 100000, subtotal: 100000 }],
+    subtotal: 100000,
+    discount: 0,
+    grand_total: 100000,
+    payment_method: 'cash',
+    amount_paid: 100000,
+    payments: [{ payment_method: 'cash', amount: 100000 }],
+  }).map((line) => line.text).join('\n');
+
+  assert.match(lines, /PRATINJAU - BELUM DIBAYAR/);
+  assert.match(lines, /BUKAN BUKTI PEMBAYARAN/);
+  assert.doesNotMatch(lines, /INV-123|Dibayar|Kembalian|Tunai/);
+  assert.match(lines, /Celana Denim/);
+  assert.match(lines, /100\.000/);
+});
+
 test('setiap baris struk selebar kertas (tidak ada baris melipat di printer)', () => {
   for (const fixture of fixtures) {
     const { width, lines } = fixture.expected;

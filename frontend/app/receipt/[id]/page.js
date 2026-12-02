@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { Share2 } from 'lucide-react';
 import { openPrintView } from '../../lib/print-utils';
 import { shareInvoiceImage, storePhones, instagramFor, customerTierLabel, invoiceDate, storeLogoUrl } from '../../lib/invoice-image';
@@ -9,30 +9,40 @@ import { storeNameFontSize } from '../../lib/receipt-name';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
-export default function Receipt({ params }) {
+export default function Receipt() {
   const [data, setData] = useState(null);
   const [message, setMessage] = useState('');
   const [sharing, setSharing] = useState(false);
   const search = useSearchParams();
+  const { id } = useParams();
+  const paidInvoice = search.get('invoice') === 'paid';
 
   useEffect(() => {
-    Promise.resolve(params)
-      .then(({ id }) => fetch(`${api}/printer/invoice/${id}`, { headers: {} }))
+    if (!id) return;
+    const controller = new AbortController();
+    setData(null);
+    setMessage('');
+    fetch(`${api}/printer/invoice/${id}`, { cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body.message);
         setData(body.data);
       })
-      .catch((error) => setMessage(error.message));
-  }, [params]);
+      .catch((error) => { if (!controller.signal.aborted) setMessage(error.message); });
+    return () => controller.abort();
+  }, [id, paidInvoice]);
 
   useEffect(() => {
-    if (data && search.get('print') === '1') window.setTimeout(() => window.print(), 250);
-  }, [data, search]);
+    if (!data || paidInvoice || search.get('print') !== '1') return;
+    const timer = window.setTimeout(() => window.print(), 250);
+    return () => window.clearTimeout(timer);
+  }, [data, paidInvoice, search]);
+
+  const canSharePaidInvoice = data?.id != null && data.status === 'completed';
 
   // Bagikan invoice sebagai gambar 3:4 (siap dikirim ke WhatsApp pembeli).
   async function shareInvoice() {
-    if (!data || sharing) return;
+    if (!data || sharing || (paidInvoice && !canSharePaidInvoice)) return;
     setSharing(true);
     setMessage('');
     try {
@@ -63,7 +73,7 @@ export default function Receipt({ params }) {
         discount: data.discount,
         total: data.grand_total,
         notes: data.notes || '',
-      });
+      }, { paidWatermark: paidInvoice });
       if (result === 'downloaded') setMessage('Browser tidak mendukung berbagi file. Gambar invoice sudah diunduh.');
     } catch (error) {
       setMessage(error.message || 'Gagal membagikan invoice');
@@ -93,9 +103,12 @@ export default function Receipt({ params }) {
 
   return <main className="receipt">
     <div className="receipt-share-bar no-print">
-      <button type="button" onClick={shareInvoice} disabled={sharing}>
-        <Share2 aria-hidden="true" size={16} /> {sharing ? 'Menyiapkan…' : 'Bagikan Invoice'}
-      </button>
+      {(!paidInvoice || canSharePaidInvoice) && (
+        <button type="button" onClick={shareInvoice} disabled={sharing}>
+          <Share2 aria-hidden="true" size={16} /> {sharing ? 'Menyiapkan…' : paidInvoice ? 'Bagikan Invoice Lunas' : 'Bagikan Invoice'}
+        </button>
+      )}
+      {paidInvoice && !canSharePaidInvoice && <span role="status">Invoice lunas hanya tersedia untuk transaksi selesai.</span>}
       <button type="button" className="secondary" onClick={() => openPrintView({ selector: '.receipt-paper', title: `Struk ${data.invoice_no}` })}>Cetak Struk</button>
       <a className="button-link" href="/history">← Riwayat</a>
       {message && <span className="message" role="status">{message}</span>}

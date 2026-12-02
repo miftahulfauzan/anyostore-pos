@@ -8,7 +8,7 @@
 const { buildReceipt } = require('./receipt-lines');
 
 const RECEIPT_SELECT =
-  "SELECT t.id, t.branch_id, t.invoice_no, t.offline_invoice_no, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, t.subtotal, t.discount, t.shipping_cost, t.grand_total, t.payment_method, t.amount_paid, t.`change`, t.notes, u.name AS cashier, c.name AS customer_name, c.phone AS customer_phone, c.address AS customer_address, c.expedition AS customer_expedition, " +
+  "SELECT t.id, t.branch_id, t.status, t.invoice_no, t.offline_invoice_no, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, t.subtotal, t.discount, t.shipping_cost, t.grand_total, t.payment_method, t.amount_paid, t.`change`, t.notes, u.name AS cashier, c.name AS customer_name, c.phone AS customer_phone, c.address AS customer_address, c.expedition AS customer_expedition, " +
   'b.name AS store_name, b.address AS store_address, b.phone AS store_phone, b.email AS store_email, b.npwp AS store_tax_id ' +
   'FROM transactions t JOIN users u ON u.id = t.user_id JOIN branches b ON b.id = t.branch_id LEFT JOIN customers c ON c.id = t.customer_id ' +
   'WHERE t.id = ?';
@@ -59,12 +59,17 @@ async function loadReceiptPayload(executor, transactionId) {
   );
   // Semua setelan cabang dikirim (kecuali rahasia) supaya template struk dari
   // web (judul/label/toggle/gaya) ikut terbaca saat mencetak.
-  const [settings] = await executor.execute(
-    "SELECT `key`, `value` FROM store_settings WHERE branch_id = ? AND `key` NOT IN ('daily_email_api_key','rajaongkir_api_key','daily_email_last_sent_date')",
-    [transactions[0].branch_id]
-  );
+  const settings = await loadReceiptSettings(executor, transactions[0].branch_id);
   const store = buildReceiptStore(transactions[0], settings);
   return attachReceiptLines({ ...transactions[0], items, payments, store });
 }
 
-module.exports = { attachReceiptLines, buildReceiptStore, loadReceiptPayload };
+async function loadReceiptSettings(executor, branchId) {
+  const [settings] = await executor.execute(
+    "SELECT `key`, `value` FROM store_settings WHERE branch_id = ? AND `key` NOT IN ('daily_email_api_key','rajaongkir_api_key','daily_email_last_sent_date')",
+    [branchId]
+  );
+  return settings;
+}
+
+module.exports = { attachReceiptLines, buildReceiptStore, loadReceiptPayload, loadReceiptSettings };

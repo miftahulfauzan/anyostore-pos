@@ -35,7 +35,15 @@ test('aturan isi invoice sama dengan Android', () => {
   assert.match(invoice, /Miftahul Fauzan/);
   assert.match(invoice, /cek produk kami lainnya grosir\.anyostore\.id/);
   assert.doesNotMatch(invoice, /tidak dapat ditukar/);
-  assert.doesNotMatch(invoice, /LUNAS/);
+  assert.match(invoice, /if \(paidWatermark\)/);
+  assert.match(invoice, /PAID \/ LUNAS/);
+});
+
+test('POS dan riwayat membuka alur struk pratinjau dan invoice lunas yang terpisah', () => {
+  assert.match(pos, /receipt_preview: true/);
+  assert.match(pos, /Cetak pratinjau struk/);
+  assert.match(read('app/history/page.js'), /selected\.status === 'completed'[\s\S]*\?invoice=paid/);
+  assert.match(receipt, /data\.status === 'completed'/);
 });
 
 test('harga per pcs dan qty invoice berwarna hitam seperti nama barang', () => {

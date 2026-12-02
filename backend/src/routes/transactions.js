@@ -8,7 +8,7 @@ const { applyPriceTier } = require('../pricing');
 const { adjustStock } = require('../stock');
 const { normalizePayments, persistPayments } = require('../payments');
 const { transactionBranch } = require('../transaction-branch');
-const { loadReceiptPayload } = require('../receipt-data');
+const { attachReceiptLines, buildReceiptStore, loadReceiptPayload, loadReceiptSettings } = require('../receipt-data');
 
 const router = express.Router();
 router.use(authenticate);
@@ -97,10 +97,12 @@ router.post('/preview', authorize('owner', 'manager', 'admin', 'kasir'), async (
     const productById = new Map(products.map((product) => [product.id, product]));
 
     let customerTier = 'reguler';
+    let customerName;
     if (customerId) {
-      const [customers] = await db.execute('SELECT id, price_tier FROM customers WHERE id = ? AND branch_id = ? LIMIT 1', [customerId, branchId]);
+      const [customers] = await db.execute('SELECT id, name, price_tier FROM customers WHERE id = ? AND branch_id = ? LIMIT 1', [customerId, branchId]);
       if (!customers[0]) return res.status(400).json({ success: false, message: 'Pelanggan tidak ditemukan' });
       customerTier = customers[0].price_tier || 'reguler';
+      customerName = customers[0].name;
     }
 
     const lines = [];
@@ -154,6 +156,41 @@ router.post('/preview', authorize('owner', 'manager', 'admin', 'kasir'), async (
     if (discount > subtotal) return res.status(400).json({ success: false, message: 'Diskon transaksi melebihi subtotal' });
     const grandTotal = money(subtotal - discount);
 
+    let receipt;
+    if (req.body.receipt_preview === true) {
+      const today = localDateString();
+      const date = req.user.role === 'owner' ? req.body.transaction_date ?? today : today;
+      if (!isDateOnly(date) || date > today) throw httpError(400, 'Tanggal transaksi harus valid dan tidak boleh setelah hari ini');
+      const [branches] = await db.execute(
+        'SELECT name AS store_name, address AS store_address, phone AS store_phone, email AS store_email, npwp AS store_tax_id FROM branches WHERE id = ? AND is_active = TRUE',
+        [branchId]
+      );
+      if (!branches[0]) throw httpError(404, 'Toko tidak ditemukan atau sudah tidak aktif');
+      const [[cashiers], settings] = await Promise.all([
+        db.execute('SELECT name FROM users WHERE id = ?', [req.user.id]),
+        loadReceiptSettings(db, branchId),
+      ]);
+      const store = buildReceiptStore(branches[0], settings);
+      const layout = attachReceiptLines({
+        preview: true,
+        store,
+        transaction_date: date,
+        cashier: cashiers[0]?.name,
+        customer_name: customerName,
+        items: lines.map((line) => ({ name: productById.get(line.productId).name, quantity: line.quantity, price: line.price, subtotal: line.lineSubtotal })),
+        subtotal,
+        discount,
+        grand_total: grandTotal,
+        notes: typeof req.body.notes === 'string' ? req.body.notes : '',
+      });
+      receipt = {
+        lines: layout.lines,
+        printer_size: store.printer_size,
+        logo: String(store.receipt_show_logo ?? store.show_logo).toLowerCase() === 'false'
+          || String(store.receipt_show_logo ?? store.show_logo) === '0' ? null : store.invoice_logo || store.store_logo,
+      };
+    }
+
     res.json({
       success: true,
       data: {
@@ -164,6 +201,7 @@ router.post('/preview', authorize('owner', 'manager', 'admin', 'kasir'), async (
         discount,
         grand_total: grandTotal,
         promo: promo ? { id: promo.id, code: promo.code, name: promo.name, discount } : null,
+        ...(receipt ? { receipt } : {}),
       },
     });
   } catch (error) { next(error); }

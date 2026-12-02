@@ -310,9 +310,15 @@ function buildReceipt(receipt = {}) {
   }
   rule();
 
+  const preview = data.preview === true;
+  if (preview) {
+    centered('*** PRATINJAU - BELUM DIBAYAR ***', { bold: true });
+    rule();
+  }
+
   // ===== Informasi transaksi =====
   emit(text(store, 'receipt_title_info', 'INFORMASI TRANSAKSI'), { bold: true });
-  meta(text(store, 'receipt_label_invoice', 'Invoice'), ascii(String(data.invoice_no ?? '')));
+  if (!preview) meta(text(store, 'receipt_label_invoice', 'Invoice'), ascii(String(data.invoice_no ?? '')));
   const date = transactionDateLabel(data);
   if (date) meta(text(store, 'receipt_label_date', 'Tanggal'), date);
   const cashier = value(data, 'cashier');
@@ -348,25 +354,24 @@ function buildReceipt(receipt = {}) {
   const shipping = asNum(data.shipping_cost);
   if (shipping > 0) pair(text(store, 'receipt_label_shipping', 'Ongkir'), money(shipping));
   pair(text(store, 'receipt_label_total', 'Total'), money(data.grand_total));
-  rule();
-
-  let payments = Array.isArray(data.payments) ? data.payments : [];
-  if (!payments.length && data.payment_method != null) {
-    payments = [{ payment_method: data.payment_method, amount: asNum(data.grand_total) }];
-  }
-  if (isOn(store, 'receipt_show_payment')) {
-    for (const raw of payments) {
-      const payment = raw || {};
-      pair(paymentLabel(payment.payment_method), money(payment.amount));
+  if (!preview) {
+    rule();
+    let payments = Array.isArray(data.payments) ? data.payments : [];
+    if (!payments.length && data.payment_method != null) {
+      payments = [{ payment_method: data.payment_method, amount: asNum(data.grand_total) }];
     }
+    if (isOn(store, 'receipt_show_payment')) {
+      for (const raw of payments) {
+        const payment = raw || {};
+        pair(paymentLabel(payment.payment_method), money(payment.amount));
+      }
+    }
+    const paymentTotal = payments.reduce((total, raw) => total + asNum((raw || {}).amount), 0);
+    const amountPaid = asNum(data.amount_paid);
+    const paid = amountPaid > 0 ? amountPaid : (paymentTotal > 0 ? paymentTotal : asNum(data.grand_total));
+    if (isOn(store, 'receipt_show_paid')) pair(text(store, 'receipt_label_paid', 'Dibayar'), money(paid));
+    if (isOn(store, 'receipt_show_change')) pair(text(store, 'receipt_label_change', 'Kembalian'), money(data.change));
   }
-  const paymentTotal = payments.reduce((total, raw) => total + asNum((raw || {}).amount), 0);
-  const amountPaid = asNum(data.amount_paid);
-  const paid = amountPaid > 0
-    ? amountPaid
-    : (paymentTotal > 0 ? paymentTotal : asNum(data.grand_total));
-  if (isOn(store, 'receipt_show_paid')) pair(text(store, 'receipt_label_paid', 'Dibayar'), money(paid));
-  if (isOn(store, 'receipt_show_change')) pair(text(store, 'receipt_label_change', 'Kembalian'), money(data.change));
 
   // Catatan transaksi (termasuk promo bila ada). Maksimal 4 baris di nota;
   // teks lengkap tetap tersimpan di transactions.notes.
@@ -383,6 +388,7 @@ function buildReceipt(receipt = {}) {
   }
 
   rule();
+  if (preview) centered('*** BUKAN BUKTI PEMBAYARAN ***', { bold: true });
   centered(text(store, 'receipt_closing', 'Terima kasih, sampai jumpa lagi!'));
   optional(store.receipt_footer, centered);
   optional(store.receipt_note, centered);
