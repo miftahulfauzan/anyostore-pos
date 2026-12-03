@@ -60,6 +60,8 @@ const TEMPLATE_TEXTS = [
 ];
 
 const BOOL = [['true', 'Ya'], ['false', 'Tidak']];
+const CATALOG_SORTS = [['newest', 'Terbaru'], ['price_asc', 'Harga Termurah'], ['price_desc', 'Harga Termahal'], ['name', 'Nama A-Z']];
+const emptyBankAccount = () => ({ bank: '', number: '', holder: '' });
 
 // Daftar kurir disimpan sebagai JSON string; terima juga input "jne,jnt".
 function parseCouriers(value) {
@@ -81,7 +83,11 @@ export default function StoreSettingsPage() {
   const [tab, setTab] = useState('identitas');
   const [stores, setStores] = useState([]);
   const [branch, setBranch] = useState('');
+  const [settingsBranch, setSettingsBranch] = useState('');
   const [form, setForm] = useState({});
+  const [catalogSources, setCatalogSources] = useState(null);
+  const [catalogSourceError, setCatalogSourceError] = useState('');
+  const [grosirBanks, setGrosirBanks] = useState([]);
   const [waList, setWaList] = useState(['', '', '']);
   const [rates, setRates] = useState([]);
   const [rateForm, setRateForm] = useState({ area: '', cost: '', cost_per_kg: '' });
@@ -96,6 +102,7 @@ export default function StoreSettingsPage() {
   const [previewZoom, setPreviewZoom] = useState(false);
   const [error, setError] = useState('');
   const fileInput = useRef(null);
+  const settingsRequest = useRef(0);
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -109,19 +116,23 @@ export default function StoreSettingsPage() {
   }, []);
 
   const loadSettings = useCallback(async (branchId) => {
+    const request = ++settingsRequest.current;
     setLoading(true);
     setError('');
     try {
       const response = await fetch(api + '/settings' + (branchId ? `?branch_id=${branchId}` : ''), { headers: headers() });
       const body = await response.json();
+      if (request !== settingsRequest.current) return;
       if (!response.ok) throw new Error(body.message || 'Gagal memuat setelan toko');
       const data = body.data || {};
       const next = {};
       for (const [key, value] of Object.entries(data)) {
-        if (key === 'whatsapp_numbers' || key === 'rapidapi_key_set') continue;
+        if (key === 'whatsapp_numbers' || key === 'rapidapi_key_set' || key === 'grosir_bank_accounts') continue;
         next[key] = value == null ? '' : String(value);
       }
       setForm(next);
+      setGrosirBanks(Array.isArray(data.grosir_bank_accounts) ? data.grosir_bank_accounts : []);
+      setSettingsBranch(branchId);
       let numbers = [];
       if (Array.isArray(data.whatsapp_numbers)) numbers = data.whatsapp_numbers.map(String).filter(Boolean);
       else if (typeof data.whatsapp_numbers === 'string') {
@@ -137,11 +148,11 @@ export default function StoreSettingsPage() {
       setWaList([numbers[0] || '', numbers[1] || '', numbers[2] || '']);
       const rateResponse = await fetch(`${api}/settings/shipping-rates?branch_id=${branchId}`, { headers: headers() });
       const rateBody = await rateResponse.json();
-      setRates(rateResponse.ok ? (rateBody.data || []) : []);
+      if (request === settingsRequest.current) setRates(rateResponse.ok ? (rateBody.data || []) : []);
     } catch (loadError) {
-      setError(loadError.message);
+      if (request === settingsRequest.current) setError(loadError.message);
     } finally {
-      setLoading(false);
+      if (request === settingsRequest.current) setLoading(false);
     }
   }, []);
 
@@ -163,6 +174,22 @@ export default function StoreSettingsPage() {
     })();
     return () => { active = false; };
   }, [loadBranches, loadSettings]);
+
+  useEffect(() => {
+    if (!isOwner || tab !== 'landing') return;
+    const controller = new AbortController();
+    fetch(`${api}/settings/catalog-sources`, { signal: controller.signal })
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.message || 'Gagal memuat sumber katalog');
+        if (!controller.signal.aborted) {
+          setCatalogSourceError('');
+          setCatalogSources(body.data);
+        }
+      })
+      .catch((cause) => { if (!controller.signal.aborted) setCatalogSourceError(cause.message); });
+    return () => controller.abort();
+  }, [isOwner, tab]);
 
   async function changeBranch(value) {
     setBranch(value);
@@ -213,10 +240,37 @@ export default function StoreSettingsPage() {
     }, 'Nomor WhatsApp tersimpan.');
   }
 
+  async function saveCatalogSources(event) {
+    event.preventDefault();
+    setSaving(true);
+    setCatalogSourceError('');
+    setMessage('');
+    try {
+      const response = await fetch(`${api}/settings/catalog-sources`, {
+        method: 'PUT', headers: headers(),
+        body: JSON.stringify({ grosir: Number(catalogSources.grosir) || null, reseller: Number(catalogSources.reseller) || null }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Gagal menyimpan sumber katalog');
+      setCatalogSources(body.data);
+      setMessage('Sumber katalog tersimpan.');
+    } catch (cause) {
+      setCatalogSourceError(cause.message);
+    } finally { setSaving(false); }
+  }
+
   function saveLanding() {
     save({
       landing_page_size: form.landing_page_size || '24',
       min_order_qty: form.min_order_qty || '0',
+      ...(form.catalog_min_stock_default !== 'true' ? { catalog_min_available_stock: Number(catalogMinStock) } : {}),
+      catalog_low_stock_mode: form.catalog_low_stock_mode || 'hide',
+      catalog_default_sort: form.catalog_default_sort || 'newest',
+      grosir_bank_accounts: grosirBanks,
+      reseller_min_order_qty: Number(form.reseller_min_order_qty ?? 1),
+      reseller_reservation_hours: Number(form.reseller_reservation_hours ?? 72),
+      home_catalog_product_limit: Number(form.home_catalog_product_limit ?? 4),
+      home_catalog_prioritize_photos: form.home_catalog_prioritize_photos !== 'false',
       // Tautan marketplace: pembeli diarahkan ke pencarian di dalam toko Shopee
       // (kata kunci = nama produk) dan ke profil TikTok toko.
       marketplace_shopee_shop_id: String(form.marketplace_shopee_shop_id || '').replace(/[^0-9]/g, ''),
@@ -420,6 +474,11 @@ export default function StoreSettingsPage() {
   }
 
   const store = stores.find((item) => String(item.id) === String(branch)) || {};
+  const isResellerSource = catalogSources?.reseller != null && catalogSources.reseller !== ''
+    ? Number(catalogSources.reseller) === Number(branch)
+    : form.landing_slug === 'reseller';
+  const defaultMinStock = isResellerSource ? '1' : '4';
+  const catalogMinStock = form.catalog_min_stock_default === 'true' ? defaultMinStock : form.catalog_min_available_stock ?? defaultMinStock;
   const couriers = useMemo(() => parseCouriers(form.ongkir_couriers), [form.ongkir_couriers]);
 
   // Pratinjau struk disusun server (POST /api/printer/preview) supaya sama
@@ -461,7 +520,7 @@ export default function StoreSettingsPage() {
         <div className="landing-settings-actions">
           {isOwner && stores.length > 0 && (
             <label>Toko
-              <select value={branch} onChange={(event) => changeBranch(event.target.value)}>
+              <select value={branch} disabled={saving} onChange={(event) => changeBranch(event.target.value)}>
                 {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
@@ -492,6 +551,29 @@ export default function StoreSettingsPage() {
       {message && <p className="message" role="status">{message}</p>}
       {error && <p className="message error" role="alert">{error}</p>}
       {loading && <p className="muted">Memuat setelan toko…</p>}
+
+      {tab === 'landing' && isOwner && (catalogSources || catalogSourceError) && (
+        <form className="panel" onSubmit={saveCatalogSources}>
+          <h2>Sumber katalog publik</h2>
+          <p className="muted">Produk, stok, dan aturan belanja mengikuti toko sumber. Beranda memakai sumber Grosir.</p>
+          {catalogSourceError && <p className="message error" role="alert">{catalogSourceError}</p>}
+          {catalogSources && (
+            <>
+              <div className="two-fields">
+                {[['grosir', 'Grosir', 'Bawaan (Gudang Utama)'], ['reseller', 'Reseller', 'Bawaan (slug reseller)']].map(([channel, label, fallback]) => (
+                  <label key={channel}>Sumber katalog {label}
+                    <select value={catalogSources[channel] ?? ''} disabled={saving} onChange={(event) => setCatalogSources({ ...catalogSources, [channel]: event.target.value })}>
+                      <option value="">{fallback}</option>
+                      {stores.filter((item) => item.is_active !== 0 && item.is_active !== false).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <div className="form-actions"><button type="submit" disabled={saving}>Simpan sumber katalog</button></div>
+            </>
+          )}
+        </form>
+      )}
 
       {!loading && tab === 'identitas' && (
         <>
@@ -579,7 +661,7 @@ export default function StoreSettingsPage() {
         </>
       )}
 
-      {!loading && tab === 'landing' && (
+      {!loading && settingsBranch === branch && tab === 'landing' && (
         <form className="panel" onSubmit={(event) => { event.preventDefault(); saveLanding(); }}>
           <h2>Landing &amp; aturan toko</h2>
           <p className="muted" style={{ marginTop: 0 }}>Aturan yang dipakai katalog publik dan keranjang reseller untuk toko ini.</p>
@@ -591,13 +673,75 @@ export default function StoreSettingsPage() {
                 <option value="48">48 produk</option>
               </select>
             </label>
-            <label>Minimal order per model (pcs)
+            <label>Minimal order Grosir per model (pcs)
               <input type="number" min="0" value={form.min_order_qty ?? ''} onChange={(event) => set('min_order_qty', event.target.value)} placeholder="0" />
             </label>
           </div>
           <p className="muted" style={{ marginTop: 0, fontSize: 'var(--fs-sm)' }}>
-            Contoh: BASIK PGMTA 4 pcs, Anyo Blok B 1 pcs. Isi 0 bila toko ini tanpa minimum order.
+            Isi 0 agar pembeli Grosir bisa belanja satuan.
           </p>
+          <h2>Tampilan stok katalog</h2>
+          <div className="two-fields">
+            <label>Stok minimum tampil (pcs)
+              <input type="number" min="1" step="1" required value={catalogMinStock} onChange={(event) => setForm((current) => ({
+                ...current, catalog_min_available_stock: event.target.value, catalog_min_stock_default: 'false',
+              }))} />
+            </label>
+            <label>Produk di bawah batas stok
+              <select value={form.catalog_low_stock_mode || 'hide'} onChange={(event) => set('catalog_low_stock_mode', event.target.value)}>
+                <option value="hide">Sembunyikan</option>
+                <option value="separate">Tampilkan di kelompok Stok kurang</option>
+              </select>
+            </label>
+          </div>
+          <p className="muted" style={{ marginTop: 0, fontSize: 'var(--fs-sm)' }}>
+            Batas ini memakai stok yang masih bisa dijual setelah reservasi.
+          </p>
+          <label>Urutan awal produk
+            <select value={form.catalog_default_sort ?? 'newest'} onChange={(event) => set('catalog_default_sort', event.target.value)}>
+              {CATALOG_SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+
+          <h2>Belanja Reseller</h2>
+          <div className="two-fields">
+            <label>Minimal order Reseller per model (pcs)
+              <input type="number" min="1" max="999" step="1" required value={form.reseller_min_order_qty ?? '1'} onChange={(event) => set('reseller_min_order_qty', event.target.value)} />
+            </label>
+            <label>Masa reservasi stok Reseller (jam)
+              <input type="number" min="1" max="8760" step="1" required value={form.reseller_reservation_hours ?? '72'} onChange={(event) => set('reseller_reservation_hours', event.target.value)} />
+            </label>
+          </div>
+          <p className="muted">Durasi baru berlaku untuk pesanan Reseller berikutnya.</p>
+
+          <h2>Rekening WhatsApp Grosir</h2>
+          <p className="muted">Rekening ini masuk ke pesan pesanan WhatsApp. Daftar kosong menghilangkan instruksi transfer dari pesan.</p>
+          {grosirBanks.map((account, index) => (
+            <fieldset key={index}>
+              <legend>Rekening {index + 1}</legend>
+              <div className="two-fields">
+                {[['bank', 'Nama bank'], ['number', 'Nomor rekening'], ['holder', 'Nama pemilik']].map(([key, label]) => (
+                  <label key={key}>{label}
+                    <input required={key !== 'holder'} value={account[key]} onChange={(event) => setGrosirBanks((current) => current.map((row, i) => i === index ? { ...row, [key]: event.target.value } : row))} />
+                  </label>
+                ))}
+              </div>
+              <button type="button" className="secondary" onClick={() => setGrosirBanks((current) => current.filter((_, i) => i !== index))}>Hapus rekening</button>
+            </fieldset>
+          ))}
+          <div><button type="button" className="secondary" onClick={() => setGrosirBanks((current) => [...current, emptyBankAccount()])}>Tambah rekening</button></div>
+
+          <h2>Pilihan Denim di beranda</h2>
+          <div className="two-fields">
+            <label>Jumlah produk unggulan beranda
+              <input type="number" min="1" max="100" step="1" required value={form.home_catalog_product_limit ?? '4'} onChange={(event) => set('home_catalog_product_limit', event.target.value)} />
+            </label>
+            <label>Prioritaskan produk yang punya foto
+              <select value={form.home_catalog_prioritize_photos ?? 'true'} onChange={(event) => set('home_catalog_prioritize_photos', event.target.value)}>
+                {BOOL.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          </div>
           <h2 style={{ marginTop: '1.2rem' }}>Tautan marketplace</h2>
           <p className="muted" style={{ marginTop: 0, fontSize: 'var(--fs-sm)' }}>
             Tombol di kartu produk &amp; detail mengarah ke <strong>pencarian di dalam toko Shopee</strong> memakai nama produk, dan ke profil TikTok toko.
@@ -640,10 +784,6 @@ export default function StoreSettingsPage() {
             Tampilkan tombol marketplace di kartu produk
           </label>
 
-          <label>Slug landing cabang
-            <input value={store.landing_slug || ''} readOnly placeholder="(kosong = landing utama)" />
-            <span className="muted" style={{ fontSize: 'var(--fs-sm)' }}>Contoh: <code>reseller</code> membuka /reseller untuk toko ini.</span>
-          </label>
           <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-sm)' }}>
             Voucher &amp; diskon diatur di menu <a href="/promotions">Promo &amp; Diskon</a>; tarif ongkir manual di tab Ongkir.
           </p>

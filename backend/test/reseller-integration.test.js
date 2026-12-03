@@ -60,8 +60,3 @@ test('migrasi reseller membuat tabel dan kolom yang dibutuhkan', () => {
 
   assert.match(shipping, /ALTER TABLE transactions ADD COLUMN shipping_cost/);
 });
-
-test('checkout reseller tidak menerapkan minimum order (aturan hanya untuk landing utama)', () => {
-  const reseller = read('src/routes/reseller.js');
-  assert.doesNotMatch(reseller, /min_order_qty/, 'endpoint reseller tidak boleh memakai min_order_qty');
-});

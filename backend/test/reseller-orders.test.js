@@ -200,6 +200,24 @@ test('checkout guest: 1 pcs boleh, harga dari server, ongkir dari tarif cabang',
   assert.equal(itemInsert.params[7], 1, 'quantity 1 pcs diterima (reseller tanpa minimum)');
 });
 
+test('checkout reseller memeriksa minimum per model gabungan varian dan meneruskan durasi reservasi', async () => {
+  reset();
+  connection.execute = async (sql, params) => /FROM store_settings/i.test(sql)
+    ? [[{ key: 'reseller_min_order_qty', value: '3' }, { key: 'reseller_reservation_hours', value: '24' }]]
+    : baseExecute(sql, params);
+  const handler = handlerFor(resellerRouter, '/orders', 'post');
+  try {
+    await assert.rejects(() => handler({ body: buyerBody, cookies: {} }, fakeRes(), (error) => { throw error; }), { status: 400 });
+    assert.equal(calls.some(({ sql }) => /^INSERT INTO reseller_orders/i.test(sql.trim())), false);
+    const res = fakeRes();
+    const items = [{ product_id: 10, quantity: 1 }, { product_id: 10, variant_id: 21, quantity: 2 }];
+    await handler({ body: { ...buyerBody, items }, cookies: {} }, res, (error) => { throw error; });
+    assert.equal(res.statusCode, 201);
+    const reservation = calls.find(({ sql }) => /^INSERT INTO reseller_stock_reservations/i.test(sql.trim()));
+    assert.deepEqual(reservation.params.slice(-2), [3, 24]);
+  } finally { reset(); }
+});
+
 test('checkout idempoten: client_order_id yang sama tidak membuat pesanan ganda', async () => {
   reset();
   const dbModule = require('../src/db');

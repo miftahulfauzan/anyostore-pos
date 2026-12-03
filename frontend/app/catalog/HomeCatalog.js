@@ -18,18 +18,29 @@ export default function HomeCatalog() {
       return (await response.json()).data;
     };
 
-    request('products?limit=12&sort=newest').then((rows) => {
+    request('settings').catch(() => null).then(async (settings) => {
+      if (controller.signal.aborted) return;
+      if (Array.isArray(settings?.whatsapp_numbers)) {
+        setPhones([...new Set(settings.whatsapp_numbers.map((phone) => String(phone || '').replace(/\D/g, '').replace(/^0/, '62')).filter(Boolean))].slice(0, 3));
+      }
+      const limit = settings?.home_catalog_product_limit ?? 4;
+      const prioritizePhotos = settings?.home_catalog_prioritize_photos !== false;
+      const params = new URLSearchParams({
+        limit: String(prioritizePhotos ? Math.min(100, Math.max(12, limit * 3)) : limit),
+        sort: settings?.catalog_default_sort || 'newest',
+        ...(settings?.branch_id ? { branch_id: String(settings.branch_id) } : {}),
+      });
+      const rows = await request(`products?${params}`);
+      if (controller.signal.aborted) return;
       const items = Array.isArray(rows) ? rows.map((product) => ({
         ...product,
         photo: product.photo_paths?.split('||').find(Boolean) || product.photo_path,
       })) : [];
-      setProducts([...items.filter((product) => product.photo), ...items.filter((product) => !product.photo)].slice(0, 4));
+      const ordered = prioritizePhotos
+        ? [...items.filter((product) => product.photo), ...items.filter((product) => !product.photo)]
+        : items;
+      setProducts(ordered.slice(0, limit));
     }).catch(() => { if (!controller.signal.aborted) setProducts([]); });
-
-    request('settings').then((settings) => {
-      if (!Array.isArray(settings?.whatsapp_numbers)) return;
-      setPhones([...new Set(settings.whatsapp_numbers.map((phone) => String(phone || '').replace(/\D/g, '').replace(/^0/, '62')).filter(Boolean))].slice(0, 3));
-    }).catch(() => {});
 
     return () => controller.abort();
   }, []);

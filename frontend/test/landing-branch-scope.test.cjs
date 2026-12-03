@@ -10,11 +10,12 @@ const detail = read('app/produk/[id]/ProdukDetailClient.js');
 const landing = read('app/LandingClient.js');
 const reseller = read('app/reseller/page.js');
 const publicRoute = fs.readFileSync(path.join(root, '..', 'backend', 'src', 'routes', 'public.js'), 'utf8');
+const catalogSources = fs.readFileSync(path.join(root, '..', 'backend', 'src', 'catalog-sources.js'), 'utf8');
 
 test('landing reseller memakai slug cabang, bukan cabang default', () => {
   assert.match(reseller, /branchSlug="reseller"/);
   assert.match(landing, /public\/branches\?slug=/);
-  assert.match(landing, /public\/settings\$\{branchQuery \? `\?\$\{branchQuery\}` : ''\}/);
+  assert.match(landing, /public\/settings\$\{settingsBranchQuery\}/);
 });
 
 test('detail produk mengambil setelan memakai cabang produk itu', () => {
@@ -39,6 +40,7 @@ test('daftar nomor WA tidak mengubah state setelan', () => {
 test('backend tetap menyediakan fallback cabang saat branch_id kosong', () => {
   // Fallback ini yang dulu dipakai tanpa sengaja; sekarang hanya berlaku untuk
   // pemanggil yang memang tidak menyebut cabang (mis. landing utama).
-  assert.match(publicRoute, /LOWER\(TRIM\(name\)\) = 'gudang utama'/);
+  assert.match(publicRoute, /branchId \|\| \(await resolveGrosirBranch\(db\)\)\?\.id/);
+  assert.match(catalogSources, /LOWER\(TRIM\(name\)\) = 'gudang utama'/);
   assert.match(publicRoute, /whatsapp_numbers: waList/);
 });

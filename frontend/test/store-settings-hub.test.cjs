@@ -20,7 +20,8 @@ test('aturan per toko: minimal order, produk per halaman, ongkir', () => {
   assert.match(page, /min_order_qty/);
   assert.match(page, /landing_page_size/);
   assert.match(page, /ongkir_provider/);
-  assert.match(page, /Contoh: BASIK PGMTA 4 pcs, Anyo Blok B 1 pcs/);
+  assert.match(page, /Minimal order Grosir per model/);
+  assert.match(page, /Minimal order Reseller per model/);
 });
 
 test('setelan disimpan per cabang lewat PUT /settings', () => {

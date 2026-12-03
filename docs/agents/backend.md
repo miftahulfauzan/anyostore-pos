@@ -50,7 +50,7 @@
 | `commissions.js` | `/api/commissions` | Komisi staf (per_pcs_customer_tier dll), rules, report, generate |
 | `promotions.js` | `/api/promotions` | Promo/diskon + validate |
 | `tax.js` | `/api/tax` | Laporan pajak: PPN, Faktur Pajak, PPh23 |
-| `reseller.js` | `/api/reseller` | **Pembeli reseller** (publik, cookie `buyer_session`, bukan `pos_access`): register/login/logout/me, alamat tersimpan (multi), `POST /orders` (guest & member; harga dihitung server dari produk/varian, tanpa minimum order), `GET /orders` (riwayat akun), `GET /orders/:token` (status publik via token 32 hex), `GET /orders/lookup?order_no=&phone=`, `GET /payment-info` (rekening + QRIS statis dari setelan) |
+| `reseller.js` | `/api/reseller` | **Pembeli reseller** (publik, cookie `buyer_session`, bukan `pos_access`): register/login/logout/me, alamat tersimpan (multi), `POST /orders` (guest & member; harga dari produk, minimum per model dari toko sumber dan bawaan 1 pcs), `GET /orders` (riwayat akun), `GET /orders/:token` (status publik via token 32 hex), `GET /orders/lookup?order_no=&phone=`, `GET /payment-info` (rekening + QRIS statis dari setelan) |
 | `reseller-admin.js` | `/api/reseller-admin` | Staf (owner/manager/admin): daftar & detail pesanan, `confirm`/`reject`/`mark-paid`/`ship`/`done`, `convert` (buat transaksi POS + potong stok lewat `adjustStock`, hanya setelah `payment_status=paid`), akun pembeli (suspend, reset password sementara), `summary` untuk badge sidebar |
 
 ### Struk: satu aturan untuk web & Android (2026-11-13)
@@ -119,6 +119,7 @@
 
 ### Multi-cabang
 - Setiap cabang punya katalog sendiri (`products.branch_id`), produk di-clone saat buat cabang
+- `catalog_sources` menyimpan pilihan sumber Grosir dan Reseller. Reservasi pesanan baru menyimpan `expires_at` berdasarkan setelan toko tempat pesanan masuk. Reservasi lama memakai `created_at` + 72 jam.
 - SKU clone: `B{branchId}-{sku}` (unik global)
 - Clone foto: `copyMediaFile` salin file ke path baru (bukan share path)
 - Hapus cabang: soft-delete dulu (`is_active=FALSE`), lalu hard-delete (cascade semua tabel branch_id, `SET FOREIGN_KEY_CHECKS=0`)

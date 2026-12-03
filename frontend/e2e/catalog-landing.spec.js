@@ -75,3 +75,118 @@ test('Grosir mempertahankan pencarian dan akses keranjang dari header', async ({
   await page.getByRole('dialog').getByRole('button', { name: 'Tambah ke Keranjang' }).click();
   await expect(page.getByRole('dialog').getByRole('spinbutton', { name: 'Jumlah Tunik Grosir' })).toHaveValue('4');
 });
+
+test('aturan toko dipakai oleh sumber katalog, keranjang dan beranda', async ({ page, baseURL }) => {
+  const settings = { catalog_min_available_stock: 1, catalog_low_stock_mode: 'hide', min_order_qty: 4, whatsapp_numbers: ['081234567890'] };
+  let sources = { grosir: null, reseller: null };
+  const stock = [0, 1, 3, 4];
+  const headers = {
+    'access-control-allow-origin': new URL(baseURL).origin,
+    'access-control-allow-credentials': 'true',
+    'access-control-allow-methods': 'GET, PUT, OPTIONS',
+    'access-control-allow-headers': 'content-type',
+  };
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const { pathname, searchParams } = new URL(req.url());
+    const reply = (data) => route.fulfill({ headers, json: { data } });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (pathname === '/api/auth/me') return reply({ id: 1, role: 'owner', branch_id: 2 });
+    if (pathname === '/api/settings/branches') return reply([{ id: 2, name: 'Toko B' }, { id: 3, name: 'Gudang Utama' }]);
+    if (pathname === '/api/settings/catalog-sources') {
+      if (req.method() === 'PUT') sources = req.postDataJSON();
+      return reply(sources);
+    }
+    if (pathname === '/api/public/branches') return reply([{ id: sources.reseller ?? 3 }]);
+    if (pathname === '/api/settings/shipping-rates') return reply([]);
+    if (pathname === '/api/printer/preview') return reply({ width: 64, margin: 4, lines: [] });
+    if (pathname === '/api/settings' && req.method() === 'PUT') {
+      const body = req.postDataJSON();
+      expect(body.branch_id).toBe(2);
+      Object.assign(settings, body);
+    }
+    if (pathname === '/api/settings') return reply({ ...settings, landing_slug: 'reseller' });
+    if (pathname === '/api/public/settings') return reply({ ...settings, branch_id: Number(searchParams.get('branch_id')) || sources.grosir });
+    if (pathname === '/api/public/products') {
+      const min = Number(searchParams.get('min_available_stock') ?? 0);
+      const below = Number(searchParams.get('below_available_stock') ?? Infinity);
+      const data = products.map((product, index) => ({ ...product, available_stock: stock[index] }))
+        .filter((product) => product.available_stock >= min && product.available_stock < below);
+      const limit = Number(searchParams.get('limit') || 24);
+      return route.fulfill({ headers, json: { data: data.slice(0, limit), total: data.length, totalPages: Math.ceil(data.length / limit) } });
+    }
+    const detail = products.findIndex((product) => pathname === `/api/public/products/${product.id}`);
+    if (detail >= 0) return reply({ ...products[detail], available_stock: stock[detail], variants: [] });
+    return route.fallback();
+  });
+
+  await page.goto('/store-settings');
+  await expect(page.getByRole('combobox', { name: 'Toko', exact: true })).toHaveValue('2');
+  await page.getByLabel('Bagian pengaturan').selectOption('landing');
+  const minStock = page.getByLabel('Stok minimum tampil (pcs)');
+  await expect(minStock).toHaveValue('1');
+  await page.getByLabel('Sumber katalog Grosir').selectOption('2');
+  await page.getByLabel('Sumber katalog Reseller').selectOption('2');
+  const [savedSources] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === '/api/settings/catalog-sources' && response.request().method() === 'PUT'),
+    page.getByRole('button', { name: 'Simpan sumber katalog' }).click(),
+  ]);
+  expect(savedSources.ok()).toBe(true);
+  await minStock.fill('3');
+  await page.getByLabel('Produk di bawah batas stok').selectOption('separate');
+  await page.getByLabel('Urutan awal produk').selectOption('price_asc');
+  await page.getByLabel('Minimal order Reseller per model (pcs)').fill('3');
+  await page.getByLabel('Masa reservasi stok Reseller (jam)').fill('24');
+  await page.getByLabel('Jumlah produk unggulan beranda').fill('1');
+  await page.getByLabel('Prioritaskan produk yang punya foto').selectOption('false');
+  await page.getByRole('button', { name: 'Tambah rekening' }).click();
+  await page.getByLabel('Nama bank').fill('Bank Uji');
+  await page.getByLabel('Nomor rekening').fill('0099');
+  await page.getByLabel('Nama pemilik').fill('Anyostore');
+  const [saved] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'PUT'),
+    page.getByRole('button', { name: 'Simpan untuk Toko B' }).click(),
+  ]);
+  expect(saved.ok()).toBe(true);
+  await expect(page.getByRole('button', { name: 'Simpan untuk Toko B' })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Toko', exact: true })).toHaveValue('2');
+  await page.getByLabel('Bagian pengaturan').selectOption('landing');
+  await expect(minStock).toHaveValue('3');
+  await expect(page.getByLabel('Masa reservasi stok Reseller (jam)')).toHaveValue('24');
+
+  await page.setViewportSize({ width: 390, height: 720 });
+  const [resellerRequest] = await Promise.all([
+    page.waitForRequest((req) => new URL(req.url()).pathname === '/api/public/products'),
+    page.goto('/reseller'),
+  ]);
+  expect(new URL(resellerRequest.url()).searchParams.get('branch_id')).toBe('2');
+  expect(new URL(resellerRequest.url()).searchParams.get('sort')).toBe('price_asc');
+  await expect(page.getByText('Minimal 3 pcs per model', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Urutkan produk')).toHaveValue('price_asc');
+  await expect(page.getByRole('link', { name: 'Lihat detail Celana Grosir' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Lihat detail Tunik Grosir' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stok kurang' }).click();
+  await expect(page.getByText('Stok habis', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sisa 1 pcs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /ke keranjang$/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Lihat detail Celana Grosir' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stok tersedia' }).click();
+  await expect(page.getByRole('link', { name: 'Lihat detail Celana Grosir' })).toBeVisible();
+
+  await page.goto('/grosir');
+  await page.getByRole('button', { name: 'Tambah Rok Grosir ke keranjang' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Tambah ke Keranjang' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Pesan via WhatsApp' }).click();
+  const whatsappLink = page.getByRole('dialog').locator('a[href*="wa.me"]');
+  await expect(whatsappLink).toHaveAttribute('href', /Bank%20Uji%3A%200099/);
+
+  const [homeRequest] = await Promise.all([
+    page.waitForRequest((req) => new URL(req.url()).pathname === '/api/public/products'),
+    page.goto('/'),
+  ]);
+  const homeParams = new URL(homeRequest.url()).searchParams;
+  expect(homeParams.get('branch_id')).toBe('2');
+  expect(homeParams.get('limit')).toBe('1');
+  await expect(page.getByRole('link', { name: /^Lihat detail/ })).toHaveCount(1);
+});

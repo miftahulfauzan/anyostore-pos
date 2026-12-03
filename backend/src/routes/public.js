@@ -1,5 +1,8 @@
 const express = require('express');
 const db = require('../db');
+const { parseCatalogMinStock, readCatalogStockSettings } = require('../catalog-stock-settings');
+const { CATALOG_SORT_SQL, readCatalogRules } = require('../catalog-rules');
+const { findCatalogOverride, resolveDefaultGrosirBranch, resolveGrosirBranch, resolveDefaultResellerBranch } = require('../catalog-sources');
 const { serializeWhatsAppCatalogCsv } = require('../whatsapp-catalog-feed');
 
 const router = express.Router();
@@ -8,6 +11,10 @@ const router = express.Router();
 router.get('/branches', async (req, res, next) => {
   try {
     const slug = String(req.query.slug || '').trim();
+    if (slug === 'reseller') {
+      const branch = await findCatalogOverride(db, 'reseller') || await resolveDefaultResellerBranch(db) || await resolveDefaultGrosirBranch(db);
+      return res.json({ success: true, data: branch ? [branch] : [] });
+    }
     if (slug) {
       // Landing cabang memakai slug eksplisit (mis. ?slug=reseller).
       const [matched] = await db.execute(
@@ -25,19 +32,7 @@ router.get('/branches', async (req, res, next) => {
 router.get('/settings', async (req, res, next) => {
   try {
     const branchId = Number(req.query.branch_id) || null;
-    let effectiveBranchId = branchId;
-    if (!effectiveBranchId) {
-      const [gudang] = await db.execute("SELECT id FROM branches WHERE LOWER(TRIM(name)) = 'gudang utama' AND is_active=TRUE ORDER BY id LIMIT 1");
-      if (gudang[0]) effectiveBranchId = gudang[0].id;
-      else {
-        const [gudangLike] = await db.execute("SELECT id FROM branches WHERE name LIKE '%gudang%utama%' AND is_active=TRUE ORDER BY id LIMIT 1");
-        effectiveBranchId = gudangLike[0]?.id || null;
-        if (!effectiveBranchId) {
-          const [first] = await db.execute('SELECT id FROM branches WHERE is_active=TRUE ORDER BY id LIMIT 1');
-          if (first[0]) effectiveBranchId = first[0].id;
-        }
-      }
-    }
+    const effectiveBranchId = branchId || (await resolveGrosirBranch(db))?.id;
     if (!effectiveBranchId) return res.json({ success: true, data: { branch_id: null, store_name: 'Anyostore', whatsapp: '', whatsapp_numbers: [] } });
 
     const [branchRows] = await db.execute('SELECT id, name, address, phone FROM branches WHERE id=? LIMIT 1', [effectiveBranchId]);
@@ -76,6 +71,8 @@ router.get('/settings', async (req, res, next) => {
         receipt_header: settings.receipt_header || '',
         landing_page_size: [12, 24, 48].includes(Number(settings.landing_page_size)) ? Number(settings.landing_page_size) : 24,
         min_order_qty: Number(settings.min_order_qty ?? 4) >= 0 ? Number(settings.min_order_qty ?? 4) : 4,
+        ...readCatalogStockSettings(settings),
+        ...readCatalogRules(settings),
         // Tautan marketplace (opsional). Kosong = tombol tidak ditampilkan.
         marketplace_shopee_shop_id: String(settings.marketplace_shopee_shop_id || ''),
         // URL pencarian Shopee pasti dari pemilik toko (berisi {keyword}).
@@ -104,13 +101,15 @@ router.get('/categories', async (_req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// GET /api/public/products – from Metro (or branch_id) – only active, no stock check (ready stock badge)
+// GET /api/public/products – active products from the default branch or branch_id
 router.get('/products', async (req, res, next) => {
   try {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 24));
     const page = Math.max(1, Number(req.query.page) || 1);
     const offset = (page - 1) * limit;
     const branchId = Number(req.query.branch_id) || null;
+    const minAvailableStock = parseCatalogMinStock(req.query.min_available_stock);
+    const belowAvailableStock = parseCatalogMinStock(req.query.below_available_stock);
     const categoryId = Number(req.query.category_id) || null;
     const categoryIds = [...new Set(
       String(req.query.category_ids || '')
@@ -119,31 +118,15 @@ router.get('/products', async (req, res, next) => {
         .filter((id) => Number.isSafeInteger(id) && id > 0)
     )].slice(0, 100);
     const search = (req.query.search || '').trim();
-    const sortMap = {
-      newest: 'p.created_at DESC',
-      price_asc: 'p.price ASC',
-      price_desc: 'p.price DESC',
-      name: 'p.name ASC',
-    };
-    const order = sortMap[req.query.sort] || sortMap.newest;
-
-    // resolve default branch = Gudang Utama (bukan Metro)
-    let effectiveBranchId = branchId;
-    if (!effectiveBranchId) {
-      const [gudang] = await db.execute("SELECT id FROM branches WHERE LOWER(TRIM(name)) = 'gudang utama' AND is_active=TRUE ORDER BY id LIMIT 1");
-      effectiveBranchId = gudang[0]?.id || null;
-      if (!effectiveBranchId) {
-        const [gudangLike] = await db.execute("SELECT id FROM branches WHERE name LIKE '%gudang%utama%' AND is_active=TRUE ORDER BY id LIMIT 1");
-        effectiveBranchId = gudangLike[0]?.id || null;
-        if (!effectiveBranchId) {
-          const [first] = await db.execute('SELECT id FROM branches WHERE is_active=TRUE ORDER BY id LIMIT 1');
-          effectiveBranchId = first[0]?.id || null;
-        }
-      }
-    }
+    const order = CATALOG_SORT_SQL.get(req.query.sort) || CATALOG_SORT_SQL.get('newest');
+    const effectiveBranchId = branchId || (await resolveGrosirBranch(db))?.id;
 
     if (!effectiveBranchId) return res.json({ success: true, data: [], total: 0, page, totalPages: 0, branch_id: null });
 
+    const availableStockSql = `(SELECT COALESCE(SUM(GREATEST(ws.quantity-COALESCE(ws.reserved_quantity,0),0)),0)
+                 FROM warehouse_stocks ws JOIN warehouses w ON w.id=ws.warehouse_id
+                WHERE ws.product_id=p.id AND w.branch_id=p.branch_id AND w.is_active=TRUE AND COALESCE(w.type,'utama')<>'reject'
+                  AND ws.variant_id IS NULL)`;
     let where = 'WHERE p.branch_id=? AND p.is_active=TRUE';
     const params = [effectiveBranchId];
     const categoryFilter = categoryIds.length ? categoryIds : categoryId ? [categoryId] : [];
@@ -157,6 +140,14 @@ router.get('/products', async (req, res, next) => {
       const like = `%${esc}%`;
       where += ' AND (p.name LIKE ? ESCAPE ? OR p.sku LIKE ? ESCAPE ?)';
       params.push(like, '\\', like, '\\');
+    }
+    if (minAvailableStock !== null) {
+      where += ` AND ${availableStockSql} >= ?`;
+      params.push(minAvailableStock);
+    }
+    if (belowAvailableStock !== null) {
+      where += ` AND ${availableStockSql} < ?`;
+      params.push(belowAvailableStock);
     }
 
     const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM products p ${where}`, params);
@@ -183,10 +174,7 @@ router.get('/products', async (req, res, next) => {
                     WHERE pv_first.product_id=pv.product_id AND pv_first.is_active=TRUE
                       AND pv_first.color=pv.color AND pv_first.id<pv.id)) AS variant_color_images,
               (SELECT COALESCE(SUM(ws.quantity),0) FROM warehouse_stocks ws JOIN warehouses w ON w.id=ws.warehouse_id WHERE ws.product_id=p.id AND w.branch_id=p.branch_id AND ws.variant_id IS NULL) AS total_stock,
-              (SELECT COALESCE(SUM(GREATEST(ws.quantity-COALESCE(ws.reserved_quantity,0),0)),0)
-                 FROM warehouse_stocks ws JOIN warehouses w ON w.id=ws.warehouse_id
-                WHERE ws.product_id=p.id AND w.branch_id=p.branch_id AND w.is_active=TRUE AND COALESCE(w.type,'utama')<>'reject'
-                  AND ws.variant_id IS NULL) AS available_stock
+              ${availableStockSql} AS available_stock
        FROM products p JOIN categories c ON c.id=p.category_id
         ${where}
         ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`,
@@ -203,17 +191,7 @@ router.get('/products', async (req, res, next) => {
 // GET /api/public/whatsapp-catalog.csv – full live product feed for Meta.
 router.get('/whatsapp-catalog.csv', async (_req, res, next) => {
   try {
-    let effectiveBranchId = null;
-    const [gudang] = await db.execute("SELECT id FROM branches WHERE LOWER(TRIM(name)) = 'gudang utama' AND is_active=TRUE ORDER BY id LIMIT 1");
-    effectiveBranchId = gudang[0]?.id || null;
-    if (!effectiveBranchId) {
-      const [gudangLike] = await db.execute("SELECT id FROM branches WHERE name LIKE '%gudang%utama%' AND is_active=TRUE ORDER BY id LIMIT 1");
-      effectiveBranchId = gudangLike[0]?.id || null;
-      if (!effectiveBranchId) {
-        const [first] = await db.execute('SELECT id FROM branches WHERE is_active=TRUE ORDER BY id LIMIT 1');
-        effectiveBranchId = first[0]?.id || null;
-      }
-    }
+    const effectiveBranchId = (await resolveDefaultGrosirBranch(db))?.id;
 
     if (!effectiveBranchId) return res.status(503).type('text/plain').send('WhatsApp catalog feed is unavailable: default branch not found.');
 

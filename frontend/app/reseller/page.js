@@ -1,17 +1,16 @@
 import LandingClient from '../LandingClient';
 
-// Landing kedua: desain sama dengan halaman utama, tetapi katalog & pengaturan
-// diambil dari cabang "Blok B" (anyostore.my.id/reseller).
+// Sumber bawaan katalog reseller mengikuti slug reseller.
 export const metadata = {
   title: { absolute: 'Anyostore Reseller - Pakaian Denim Wanita' },
-  description: 'Katalog reseller Anyostore (Blok B): pakaian denim wanita siap jual, pengiriman ke seluruh Indonesia, dan konsultasi via WhatsApp.',
+  description: 'Katalog reseller Anyostore untuk pakaian denim wanita. Pengiriman ke seluruh Indonesia dan konsultasi via WhatsApp.',
   // Sejak katalog dipisah per subdomain, canonical menunjuk ke subdomain
   // reseller (satu-satunya URL katalog reseller).
   alternates: { canonical: 'https://reseller.anyostore.id' },
   openGraph: {
     type: 'website',
     title: 'Anyostore Reseller - Pakaian Denim Wanita',
-    description: 'Katalog reseller Anyostore (Blok B). Bisa belanja satuan, pengiriman ke seluruh Indonesia.',
+    description: 'Katalog reseller pakaian denim wanita Anyostore. Pengiriman ke seluruh Indonesia.',
     url: 'https://reseller.anyostore.id',
     siteName: 'Anyostore',
     images: [{ url: 'https://reseller.anyostore.id/og-image.png', width: 1200, height: 630, alt: 'Anyostore Reseller' }],

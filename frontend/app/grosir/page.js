@@ -6,13 +6,13 @@ import LandingClient from '../LandingClient';
 export const metadata = {
   title: { absolute: 'Anyostore Grosir - Pakaian Denim Wanita' },
   description:
-    'Grosir pakaian denim wanita langsung dari supplier. Katalog lengkap, minimal 4 pcs per model, pengiriman ke seluruh Indonesia, dan konsultasi harga via WhatsApp.',
+    'Grosir pakaian denim wanita langsung dari supplier. Pengiriman ke seluruh Indonesia dan konsultasi harga via WhatsApp.',
   alternates: { canonical: 'https://grosir.anyostore.id' },
   openGraph: {
     type: 'website',
     title: 'Anyostore Grosir - Pakaian Denim Wanita',
     description:
-      'Grosir pakaian denim wanita langsung dari supplier. Minimal 4 pcs per model, pengiriman ke seluruh Indonesia.',
+      'Grosir pakaian denim wanita langsung dari supplier, dengan pengiriman ke seluruh Indonesia.',
     url: 'https://grosir.anyostore.id',
     siteName: 'Anyostore',
     images: [

@@ -5,6 +5,8 @@ const db = require('../db');
 const { localDateString } = require('../local-date');
 const { money } = require('../money');
 const { reserveStock } = require('../stock-reservation');
+const { DEFAULT_BANK_ACCOUNTS, readResellerMinOrder, readReservationHours, resellerMinimumShortfall } = require('../catalog-rules');
+const { findCatalogOverride, resolveDefaultResellerBranch } = require('../catalog-sources');
 const { assertValidUpload, createMediaUpload, persistUploadedFile, removeMedia } = require('../media-storage');
 const {
   currentAccount,
@@ -50,21 +52,20 @@ const orderLimiter = rateLimit({
   handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak pesanan dalam waktu singkat, coba lagi nanti' }),
 });
 
-const DEFAULT_BANK_ACCOUNTS = [
-  { bank: 'BCA', number: '0042813603', holder: 'Miftahul Fauzan' },
-  { bank: 'MANDIRI', number: '1640000929465', holder: 'Miftahul Fauzan' },
-];
-
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
-async function resolveBranch(explicitId) {
+async function resolveBranch(explicitId, { storefront = false } = {}) {
+  const configured = await findCatalogOverride(db, 'reseller');
+  if (configured) return configured;
+  const bySlug = storefront ? await resolveDefaultResellerBranch(db) : null;
+  if (bySlug) return bySlug;
   const id = Number(explicitId) || null;
   if (id) {
     const [rows] = await db.execute('SELECT id, name FROM branches WHERE id = ? AND is_active = TRUE LIMIT 1', [id]);
     if (rows[0]) return rows[0];
   }
-  const [bySlug] = await db.execute("SELECT id, name FROM branches WHERE landing_slug = 'reseller' AND is_active = TRUE LIMIT 1");
-  if (bySlug[0]) return bySlug[0];
+  const fallback = storefront ? null : await resolveDefaultResellerBranch(db);
+  if (fallback) return fallback;
   const [gudang] = await db.execute("SELECT id, name FROM branches WHERE LOWER(TRIM(name)) = 'gudang utama' AND is_active = TRUE ORDER BY id LIMIT 1");
   return gudang[0] || null;
 }
@@ -398,8 +399,11 @@ router.post('/orders', orderLimiter, async (req, res, next) => {
       }
     }
 
-    const branch = account ? await resolveBranch(account.branch_id) : await resolveBranch(req.body?.branch_id);
+    const branch = await resolveBranch(req.body?.branch_id ?? account?.branch_id, { storefront: true });
     if (!branch) throw httpError(503, 'Katalog reseller belum tersedia');
+    if (req.body?.branch_id && Number(req.body.branch_id) !== branch.id) {
+      throw httpError(409, 'Sumber katalog sudah berubah. Muat ulang katalog dan perbarui keranjang.');
+    }
 
     await connection.beginTransaction();
     const productIds = [...new Set(items.map((item) => Number(item.product_id)))];
@@ -440,6 +444,14 @@ router.post('/orders', orderLimiter, async (req, res, next) => {
     }
     subtotal = money(lines.reduce((total, line) => total + line.lineSubtotal, 0));
 
+    const [rules] = await connection.execute(
+      "SELECT `key`, `value` FROM store_settings WHERE branch_id=? AND `key` IN ('reseller_min_order_qty', 'reseller_reservation_hours')", [branch.id],
+    );
+    const settings = Object.fromEntries(rules.map(({ key, value }) => [key, value]));
+    const minimum = readResellerMinOrder(settings.reseller_min_order_qty);
+    const shortage = resellerMinimumShortfall(lines, minimum);
+    if (shortage) throw httpError(400, `${shortage.name}: minimum pembelian ${minimum} pcs per model.`);
+
     const { discount, code: promoCode } = await voucherDiscount(connection, branch.id, req.body?.voucher_code, subtotal, pcs);
 
     // Ongkir: kalau area cocok dengan tarif manual cabang, pakai tarif server.
@@ -464,7 +476,7 @@ router.post('/orders', orderLimiter, async (req, res, next) => {
     const orderNo = await nextOrderNo(connection, branch.id, businessDate);
     const publicToken = crypto.randomBytes(16).toString('hex');
 
-    let customerId = account?.customer_id || null;
+    let customerId = Number(account?.branch_id) === branch.id ? account?.customer_id : null;
     if (!customerId) {
       const [existingCustomer] = await connection.execute(
         'SELECT id FROM customers WHERE branch_id = ? AND phone = ? LIMIT 1',
@@ -521,6 +533,7 @@ router.post('/orders', orderLimiter, async (req, res, next) => {
     await reserveStock(connection, {
       orderId: order.insertId,
       branchId: branch.id,
+      ttlHours: readReservationHours(settings.reseller_reservation_hours),
       items: lines.map((line) => ({ product_id: line.productId, quantity: line.quantity })),
     });
 

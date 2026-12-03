@@ -199,11 +199,15 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
           {colors.length > 3 && <span className="pcard-color-label">+{colors.length - 3}</span>}
           {colors.length === 0 && hasVariants && <span className="pcard-color-label">Ada varian</span>}
         </div>
-        <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={hasVariants ? `Pilih varian ${product.name}` : `Tambah ${product.name} ke keranjang`} title={hasVariants ? 'Pilih varian' : 'Tambah ke keranjang'}>
-          <I.cart style={{ width: 15, height: 15 }} />
-          <span>{hasVariants ? 'Pilih varian' : 'Tambah'}</span>
-          {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
-        </button>
+        {onAdd ? (
+          <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={hasVariants ? `Pilih varian ${product.name}` : `Tambah ${product.name} ke keranjang`} title={hasVariants ? 'Pilih varian' : 'Tambah ke keranjang'}>
+            <I.cart style={{ width: 15, height: 15 }} />
+            <span>{hasVariants ? 'Pilih varian' : 'Tambah'}</span>
+            {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
+          </button>
+        ) : (
+          <span className={catalogStyles.note}>{Number(product.available_stock) > 0 ? `Sisa ${product.available_stock} pcs` : 'Stok habis'}</span>
+        )}
           <div className="pcard-market">
             {marketplace?.shopee && (
               <a
@@ -243,9 +247,12 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   // rekening, dan tombol "Kirim Pesanan ke Sistem".
   const isResellerOrder = orderMode === 'reseller';
   // Landing cabang: cari id cabang berdasarkan potongan nama (mis. "Blok B").
-  const [branchId, setBranchId] = useState(null);
+  const [selectedBranchId, setBranchId] = useState(null);
+  const [settings, setSettings] = useState(undefined);
   const [branchReady, setBranchReady] = useState(!branchMatch && !branchSlug);
+  const branchId = selectedBranchId ?? settings?.branch_id ?? null;
   const branchQuery = branchId ? `branch_id=${branchId}` : '';
+  const settingsBranchQuery = selectedBranchId ? `?branch_id=${selectedBranchId}` : '';
   useEffect(() => {
     if (!branchMatch && !branchSlug) return;
     const url = branchSlug
@@ -270,7 +277,6 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   }, [branchMatch, branchSlug]);
 
   const [products, setProducts] = useState([]);
-  const [settings, setSettings] = useState(null);
   const [categories, setCategories] = useState([]);
   const [cat, setCat] = useState('');
   const categoryGroups = useMemo(() => {
@@ -287,11 +293,21 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     return Array.from(groups.values());
   }, [categories]);
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort] = useState('');
+  const selectedSort = sort || settings?.catalog_default_sort || 'newest';
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [showLowStock, setShowLowStock] = useState(false);
+  const hasLowStockGroup = settings?.catalog_low_stock_mode === 'separate';
+
+  function changeStockGroup(show) {
+    if (show === showLowStock) return;
+    setShowLowStock(show);
+    setPage(1);
+    setLoading(true);
+  }
   const [waPicker, setWaPicker] = useState(false);
   const [waMsg, setWaMsg] = useState('');
   const [cart, setCart] = useState([]);
@@ -337,10 +353,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   useEffect(() => { try { localStorage.setItem('landing_cart', JSON.stringify(cart)); } catch { /* storage may be unavailable in private browsing */ } }, [cart]);
   function countInCart(productId) { return cart.filter((i) => Number(i.productId) === Number(productId)).reduce((s, i) => s + Number(i.qty || 0), 0); }
   const cartPcs = cart.reduce((s, i) => s + Number(i.qty || 0), 0);
-  // Minimal pembelian per model mengikuti pengaturan cabang (0/1 = tanpa minimum).
-  // Landing reseller TIDAK memakai aturan minimum (berlaku hanya untuk landing utama).
+  // Setiap kanal punya minimum pembelian sendiri di cabang sumbernya.
   const minOrderQty = (() => {
-    if (isResellerOrder) return 1;
+    if (isResellerOrder) return Number(settings?.reseller_min_order_qty) || 1;
     const configured = Number(settings?.min_order_qty);
     if (!Number.isFinite(configured) || configured < 0) return DEFAULT_MIN_ORDER_QTY;
     return configured === 0 ? 1 : configured;
@@ -605,7 +620,14 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       (shippingArea || selectedShipping) ? `Ongkir${shippingLabel ? ` (${shippingLabel})` : ''}: ${fmtRp(shippingCost)}` : null,
       `Total: ${fmtRp(grandTotal)}`,
     ].filter(Boolean).join('\n');
-    return `Halo Anyostore, saya mau order${wholesaleCopy ? ' grosir' : ''}:\n\n${lines.join('\n')}\n\n${buyerBlock ? `${buyerBlock}\n\n` : ''}${costBlock}\n${cartPcs} pcs${hasMinimumOrder ? ` · min. pembelian ${minOrderQty} pcs per model` : ''}\n\nSilahkan Transfer ke Rekening Berikut:\n\n[ ] BCA          : 0042813603\n[ ] MANDIRI  : 1640000929465\n\na.n. Miftahul Fauzan\n\nJika sudah transfer Mohon Konfirmasinya ya ka`;
+    const accounts = (isResellerOrder ? paymentInfo?.bank_accounts : settings?.grosir_bank_accounts) ?? [];
+    const holders = [...new Set(accounts.map(({ holder }) => holder))];
+    const sameHolder = holders.length === 1 ? holders[0] : '';
+    const accountLines = accounts.map(({ bank, number, holder }) => `[ ] ${bank}: ${number}${holder && !sameHolder ? ` (a.n. ${holder})` : ''}`);
+    const paymentBlock = accounts.length
+      ? `\n\nSilahkan Transfer ke Rekening Berikut:\n\n${accountLines.join('\n')}${sameHolder ? `\n\na.n. ${sameHolder}` : ''}\n\nJika sudah transfer Mohon Konfirmasinya ya ka`
+      : '';
+    return `Halo Anyostore, saya mau order${wholesaleCopy ? ' grosir' : ''}:\n\n${lines.join('\n')}\n\n${buyerBlock ? `${buyerBlock}\n\n` : ''}${costBlock}\n${cartPcs} pcs${hasMinimumOrder ? ` · min. pembelian ${minOrderQty} pcs per model` : ''}${paymentBlock}`;
   }
   async function sendOrder() {
     if (!cart.length || hasMinimumWarning || orderChecking) return;
@@ -667,7 +689,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   }
 
   async function sendOrderToSystem() {
-    if (!isResellerOrder || !cart.length || systemBusy) return;
+    if (!isResellerOrder || !cart.length || hasMinimumWarning || systemBusy) return;
     setSystemBusy(true);
     setSystemNotice('');
     try {
@@ -709,12 +731,18 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
   useEffect(() => {
     if (!branchReady) return;
-    const settingsUrl = `${api}/public/settings${branchQuery ? `?${branchQuery}` : ''}`;
+    let active = true;
+    const settingsUrl = `${api}/public/settings${settingsBranchQuery}`;
     Promise.all([
       fetch(settingsUrl).then((r) => r.json()).then((b) => b.data).catch(() => null),
       fetch(`${api}/public/categories`).then((r) => r.json()).then((b) => b.data || []).catch(() => []),
-    ]).then(([s, c]) => { setSettings(s); setCategories(c); });
-  }, [branchReady, branchQuery]);
+    ]).then(([s, c]) => {
+      if (!active) return;
+      setSettings(s ?? null);
+      setCategories(c);
+    });
+    return () => { active = false; };
+  }, [branchReady, settingsBranchQuery]);
   useEffect(() => {
     if (!branchReady || !branchId) return;
     fetch(`${api}/public/shipping-rates?branch_id=${branchId}`)
@@ -750,30 +778,41 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   }, [buyerAccount]);
 
   useEffect(() => {
-    if (!branchReady) return;
+    if (!branchReady || settings === undefined) return;
+    const controller = new AbortController();
     setLoading(true);
     const pageSize = [12, 24, 48].includes(Number(settings?.landing_page_size)) ? Number(settings.landing_page_size) : 24;
+    const minStock = settings?.catalog_min_available_stock ?? (isResellerOrder ? 1 : 4);
+    const stockFilter = showLowStock && hasLowStockGroup ? 'below_available_stock' : 'min_available_stock';
     const selectedCategory = categoryGroups.find((category) => category.key === cat);
     const categoryIds = selectedCategory?.ids || [];
     const qs = new URLSearchParams({
       limit: String(pageSize),
       page: String(page),
+      [stockFilter]: String(minStock),
       ...(categoryIds.length ? { category_ids: categoryIds.join(',') } : {}),
       ...(categoryIds.length === 1 ? { category_id: categoryIds[0] } : {}),
       ...(q ? { search: q } : {}),
-      ...(sort ? { sort } : {}),
+      sort: selectedSort,
       ...(branchId ? { branch_id: String(branchId) } : {}),
     }).toString();
-    fetch(`${api}/public/products?${qs}`)
+    fetch(`${api}/public/products?${qs}`, { signal: controller.signal })
       .then((response) => response.json())
       .then((body) => {
+        if (controller.signal.aborted) return;
         setProducts(body.data || []);
         setTotalPages(body.totalPages || 1);
         setTotal(body.total || 0);
       })
-      .catch(() => setProducts([]))
-      .finally(() => setLoading(false));
-  }, [cat, categoryGroups, q, sort, page, settings?.landing_page_size, branchReady, branchId]);
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setProducts([]);
+        setTotalPages(1);
+        setTotal(0);
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [cat, categoryGroups, q, selectedSort, page, settings, branchReady, branchId, isResellerOrder, showLowStock, hasLowStockGroup]);
   const pages = useMemo(() => { const tp = totalPages; let s = Math.max(1, page - 2); let e = Math.min(tp, s + 4); s = Math.max(1, e - 4); const o = []; for (let i = s; i <= e; i++) o.push(i); return o; }, [page, totalPages]);
   return (
     <div className={catalogStyles.page}>
@@ -801,6 +840,12 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
             )}
           </div>
 
+          {hasLowStockGroup && (
+            <div className="category-strip" role="group" aria-label="Kelompok stok">
+              <button type="button" className={`category-chip${showLowStock ? '' : ' active'}`} aria-pressed={!showLowStock} onClick={() => changeStockGroup(false)}>Stok tersedia</button>
+              <button type="button" className={`category-chip${showLowStock ? ' active' : ''}`} aria-pressed={showLowStock} onClick={() => changeStockGroup(true)}>Stok kurang</button>
+            </div>
+          )}
           <div className="product-controls">
             {categoryGroups.length > 0 && (
               <div className="category-strip" role="group" aria-label="Filter kategori">
@@ -823,15 +868,15 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                 <I.search className="catalog-search-icon" aria-hidden="true" />
                 <input type="search" className="public-catalog-search" aria-label="Cari produk" placeholder="Cari produk" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
               </div>
-              <select className="catalog-sort" aria-label="Urutkan produk" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
+              <select className="catalog-sort" aria-label="Urutkan produk" value={selectedSort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
                 {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </div>
           </div>
-          <span className="sr-only" role="status">{loading ? 'Memuat produk' : `${total} produk tersedia`}</span>
+          <span className="sr-only" role="status">{loading ? 'Memuat produk' : `${total} produk ${showLowStock ? 'dengan stok kurang' : 'tersedia'}`}</span>
           <div className={catalogStyles.grid}>
             {loading && Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard-skeleton" aria-hidden="true" />)}
-            {!loading && products.map((p) => <ProductCard key={p.id} product={p} onWa={waPhones.length ? pickWa : undefined} onAdd={openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
+            {!loading && products.map((p) => <ProductCard key={p.id} product={p} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
           </div>
           {!loading && !products.length && <p style={{ textAlign: 'center', color: T.muted, marginTop: 32, fontSize: 15 }}>Tidak ada produk ditemukan.</p>}
           {!loading && totalPages > 1 && (
@@ -1071,7 +1116,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                 <>
                   <button type="button" onClick={() => setCartStep('address')} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', minWidth: 96 }}>Kembali</button>
                   <button type="button" onClick={sendOrder} disabled={!cart.length || orderChecking} className="pcard-btn secondary reseller-review-whatsapp" style={{ flex: '0 0 auto', width: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 }}><I.chat style={{ width: 15, height: 15 }} /> WhatsApp</button>
-                  <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || systemBusy} className="pcard-btn primary" style={{ flex: 1, width: 'auto', minHeight: 44 }}>
+                  <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || hasMinimumWarning || systemBusy} className="pcard-btn primary" style={{ flex: 1, width: 'auto', minHeight: 44 }}>
                     {systemBusy ? 'Mengirim…' : 'Kirim Pesanan ke Sistem'}
                   </button>
                 </>

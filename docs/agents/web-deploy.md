@@ -58,6 +58,7 @@ Semua pemakaian `SafeImage` wajib mengimpor komponen tersebut secara eksplisit. 
 - Beranda, Grosir, dan Reseller langsung menampilkan koleksi di bawah header, tanpa banner. Header dan footer memakai `catalog/CatalogChrome.js`.
 - Beranda menampilkan hingga empat produk terbaru dari katalog Grosir, dengan prioritas pada produk yang punya foto.
 - Grosir dan Reseller memakai `LandingClient.js`. Pencarian, kategori, pengurutan, serta keranjang berada di area atas. Minimum order Grosir ditampilkan di bawah judul dan Reseller menyediakan tautan Lacak Pesanan.
+- Setelan Toko → Landing & aturan memisahkan pilihan sumber katalog per situs (khusus owner) dari aturan per toko. Beranda memakai sumber Grosir. Bawaan sumber adalah Gudang Utama dan toko dengan slug `reseller`. Rekening pesan WhatsApp Grosir, minimum Reseller, durasi reservasi, urutan awal, jumlah produk beranda, serta prioritas foto dapat diatur di toko sumber.
 - DM Sans, latar putih hangat, aksen denim. Foto produk 1:1, empat kolom di desktop dan dua kolom sampai 680px.
 
 ### Detail produk

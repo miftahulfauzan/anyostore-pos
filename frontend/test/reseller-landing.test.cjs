@@ -10,7 +10,7 @@ const reseller = read('app/reseller/page.js');
 const landing = read('app/LandingClient.js');
 const sitemap = read('app/sitemap.js');
 
-test('halaman /reseller memakai landing yang sama dengan cabang Blok B', () => {
+test('halaman /reseller memakai sumber katalog reseller', () => {
   assert.match(reseller, /import LandingClient from '\.\.\/LandingClient';/);
   assert.match(reseller, /<LandingClient branchSlug="reseller" wholesaleCopy=\{false\} orderMode="reseller" \/>/);
   assert.match(landing, /wholesaleCopy \? 'Katalog Grosir' : 'Katalog Reseller'/);
@@ -20,7 +20,7 @@ test('halaman /reseller memakai landing yang sama dengan cabang Blok B', () => {
 });
 
 test('landing cabang mengirim branch_id ke API publik', () => {
-  assert.match(landing, /export default function LandingPage\(\{ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp' \} = \{\}\)/);
+  assert.match(landing, /export default function LandingPage\(\{ branchMatch = '', branchSlug = ''/);
   assert.match(landing, /public\/branches/);
   assert.match(landing, /public\/branches\?slug=\$\{encodeURIComponent\(branchSlug\)\}/);
   assert.match(landing, /: `\$\{api\}\/public\/branches`/);
@@ -28,7 +28,8 @@ test('landing cabang mengirim branch_id ke API publik', () => {
   assert.match(landing, /const match = list\.find\(byName\) \|\| list\.find/);
   assert.match(landing, /if \(branchSlug\) \{\s*setBranchId\(list\[0\]\?\.id \?\? null\);/s);
   // settings, produk, dan detail produk membawa branch_id.
-  assert.match(landing, /public\/settings\$\{branchQuery \? `\?\$\{branchQuery\}` : ''\}/);
+  assert.match(landing, /settingsBranchQuery = selectedBranchId \? `\?branch_id=\$\{selectedBranchId\}` : ''/);
+  assert.match(landing, /public\/settings\$\{settingsBranchQuery\}/);
   assert.match(landing, /branchId \? \{ branch_id: String\(branchId\) \} : \{\}/);
   assert.match(landing, /public\/products\/\$\{product\.id\}\$\{branchQuery \? `\?\$\{branchQuery\}` : ''\}/);
   assert.match(landing, /public\/products\/\$\{productId\}\$\{branchQuery \? `\?\$\{branchQuery\}` : ''\}/);

@@ -1,11 +1,16 @@
 const express = require('express');
 const db = require('../db');
 const { authenticate, authorize } = require('../auth');
+const { parseCatalogMinStock, isCatalogLowStockMode, readCatalogStockSettings } = require('../catalog-stock-settings');
+const { catalogRuleValidators, readCatalogRules } = require('../catalog-rules');
 const { assertValidUpload, createMediaUpload, decodeDataUpload, discardUploadedFile, persistUploadedFile, removeMedia, copyMediaFile } = require('../media-storage');
 
 const router = express.Router();
 router.use(authenticate);
 const allowed = new Set(['allow_negative_stock','receipt_show_logo','receipt_show_address','receipt_show_wa','receipt_show_npwp','receipt_show_cashier','receipt_show_customer','receipt_show_payment','receipt_show_paid','receipt_show_change','receipt_title_info','receipt_title_products','receipt_label_invoice','receipt_label_date','receipt_label_cashier','receipt_label_customer','receipt_label_subtotal','receipt_label_discount','receipt_label_total','receipt_label_paid','receipt_label_change','receipt_closing','receipt_separator','receipt_font','receipt_margin','store_name','store_address','store_phone','store_email','store_tax_id','receipt_header','receipt_footer','receipt_note','printer_size','auto_print','theme','tax_rate','prices_include_tax','show_logo','show_qr','show_cashier','show_barcode','low_stock_alert','low_stock_email','order_prefix','invoice_prefix','whatsapp_number','whatsapp_number_2','whatsapp_number_3','whatsapp_numbers','landing_page_size','min_order_qty','marketplace_shopee_shop_id','marketplace_shopee_search_url','marketplace_tiktok_shop_url','marketplace_show_on_cards','ongkir_provider','rajaongkir_api_key','rajaongkir_origin_id','rajaongkir_origin_label','ongkir_couriers','daily_email_enabled','daily_email_to','daily_email_from','daily_email_time','daily_email_api_url','daily_email_api_key','payment_bank_accounts','payment_qris_image','payment_note']);
+allowed.add('catalog_min_available_stock');
+allowed.add('catalog_low_stock_mode');
+for (const key of catalogRuleValidators.keys()) allowed.add(key);
 const allowedThemes = new Set(['green', 'blue', 'purple', 'teal', 'rose', 'amber']);
 const dailyEmailKeys = new Set(['daily_email_enabled','daily_email_to','daily_email_from','daily_email_time','daily_email_api_url','daily_email_api_key']);
 const DEFAULT_EMAIL_API_URL = 'https://api.resend.com/emails';
@@ -152,6 +157,7 @@ router.delete('/branches/:id', authorize('owner'), async (req, res, next) => {
           await connection.execute(`DELETE FROM \`${t}\` WHERE branch_id=?`, [id]);
         }
 
+        await connection.execute('UPDATE catalog_sources SET branch_id=NULL WHERE branch_id=?', [id]);
         // Tabel branches memakai primary key `id`, bukan `branch_id`.
         await connection.execute('DELETE FROM branches WHERE id=?', [id]);
 
@@ -544,11 +550,39 @@ router.post('/compare/apply', authorize('owner'), async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.get('/catalog-sources', authorize('owner'), async (_req, res, next) => {
+  try {
+    const [rows] = await db.execute('SELECT cs.channel, b.id AS branch_id FROM catalog_sources cs JOIN branches b ON b.id=cs.branch_id AND b.is_active=TRUE');
+    const sources = { grosir: null, reseller: null };
+    for (const { channel, branch_id } of rows) sources[channel] = branch_id;
+    res.json({ success: true, data: sources });
+  } catch (error) { next(error); }
+});
+
+router.put('/catalog-sources', authorize('owner'), async (req, res, next) => {
+  try {
+    const { grosir, reseller } = req.body;
+    const ids = [grosir, reseller];
+    if (ids.some((id) => id !== null && (!Number.isSafeInteger(id) || id <= 0))) {
+      return res.status(400).json({ success: false, message: 'Pilih toko aktif atau gunakan sumber bawaan.' });
+    }
+    const [rows] = await db.execute('SELECT id FROM branches WHERE is_active=TRUE AND id IN (?,?)', ids);
+    if (ids.some((id) => id !== null && !rows.some((row) => row.id === id))) {
+      return res.status(400).json({ success: false, message: 'Sumber katalog harus toko aktif.' });
+    }
+    await db.execute(
+      `INSERT INTO catalog_sources (channel, branch_id) VALUES ('grosir', ?), ('reseller', ?)
+       ON DUPLICATE KEY UPDATE branch_id=VALUES(branch_id)`, ids,
+    );
+    res.json({ success: true, data: { grosir, reseller } });
+  } catch (error) { next(error); }
+});
+
 router.get('/', async (req, res, next) => {
   try {
     const id = branchId(req);
     const [branchResult, settingsResult] = await Promise.all([
-      db.execute('SELECT id,name,address,phone,email,npwp FROM branches WHERE id=? AND is_active=TRUE', [id]),
+      db.execute('SELECT id,name,address,phone,email,npwp,landing_slug FROM branches WHERE id=? AND is_active=TRUE', [id]),
       db.execute('SELECT `key`,`value` FROM store_settings WHERE branch_id=?', [id]),
     ]);
     const branch = branchResult[0][0];
@@ -565,7 +599,16 @@ router.get('/', async (req, res, next) => {
           && row.key !== 'rajaongkir_api_key')
         .map((row) => [row.key, row.value])
     );
-    res.json({ success: true, data: { store_name: branch.name, store_address: branch.address || '', store_phone: branch.phone || '', store_email: branch.email || '', store_tax_id: branch.npwp || '', daily_email_api_key_set: Boolean(emailKey?.value), rajaongkir_api_key_set: Boolean(rajaongkirKey?.value), ...settings } });
+    res.json({ success: true, data: {
+      store_name: branch.name, store_address: branch.address || '', store_phone: branch.phone || '',
+      store_email: branch.email || '', store_tax_id: branch.npwp || '',
+      daily_email_api_key_set: Boolean(emailKey?.value), rajaongkir_api_key_set: Boolean(rajaongkirKey?.value),
+      ...settings,
+      landing_slug: branch.landing_slug,
+      catalog_min_stock_default: parseCatalogMinStock(settings.catalog_min_available_stock) === null,
+      ...readCatalogStockSettings(settings, branch.landing_slug === 'reseller' ? 1 : 4),
+      ...readCatalogRules(settings),
+    } });
   } catch (error) { next(error); }
 });
 
@@ -616,10 +659,15 @@ router.put('/', authorize('owner','manager','admin'), async (req, res, next) => 
     }
     for (const [key, value] of entries.filter(([key]) => !profileKeys.has(key))) {
       if (key === 'landing_page_size' && ![12, 24, 48].includes(Number(value))) throw Object.assign(new Error('Produk per halaman landing harus 12, 24, atau 48'), { status: 400 });
+      if (key === 'catalog_min_available_stock' && parseCatalogMinStock(value) === null) throw Object.assign(new Error('Batas stok katalog harus bilangan bulat minimal 1 pcs'), { status: 400 });
+      if (key === 'catalog_low_stock_mode' && !isCatalogLowStockMode(value)) throw Object.assign(new Error('Pilihan tampilan stok kurang tidak valid'), { status: 400 });
+      const validateRule = catalogRuleValidators.get(key);
+      if (validateRule && !validateRule(value)) throw Object.assign(new Error(`Nilai setelan katalog tidak valid (${key})`), { status: 400 });
       // API key lama tetap dipakai ketika owner menyimpan pengaturan lain.
       // GET /settings tidak pernah mengembalikan nilai rahasia ini.
       if ((key === 'daily_email_api_key' || key === 'rajaongkir_api_key') && !String(value || '').trim()) continue;
-      await connection.execute('INSERT INTO store_settings (branch_id,`key`,`value`) VALUES (?,?,?) ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)', [id, key, String(value)]);
+      const stored = key === 'grosir_bank_accounts' ? JSON.stringify(readCatalogRules({ grosir_bank_accounts: value }).grosir_bank_accounts) : String(value);
+      await connection.execute('INSERT INTO store_settings (branch_id,`key`,`value`) VALUES (?,?,?) ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)', [id, key, stored]);
     }
     await connection.commit();
     res.json({ success: true });

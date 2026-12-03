@@ -68,13 +68,12 @@ export default function ProdukDetail() {
   const selectedVariant = product?.variants?.find((variant) => variant.id === selectedVariantId) || null;
   const modelAvailableStock = Number(product?.available_stock || 0);
   const selectedAvailableStock = selectedVariant ? Number(selectedVariant.available_stock || 0) : modelAvailableStock;
-  // Minimum order mengikuti setelan cabang; landing reseller tidak memakai
-  // minimum sama sekali (sama dengan aturan di LandingClient).
+  // Minimum pembelian memakai aturan kanal di cabang produk ini.
   const isResellerHost = mounted && typeof window !== 'undefined' && window.location.hostname.startsWith('reseller.');
   const configuredMin = Number(settings?.min_order_qty);
   const minOrderQty = isResellerHost
-    ? 1
-    : (Number.isFinite(configuredMin) && configuredMin > 0 ? configuredMin : 4);
+    ? Number(settings?.reseller_min_order_qty) || 1
+    : (Number.isFinite(configuredMin) && configuredMin >= 0 ? Math.max(1, configuredMin) : 4);
   const hasMinimumOrder = minOrderQty > 1;
 
   function loadCart() {

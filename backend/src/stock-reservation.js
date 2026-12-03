@@ -10,7 +10,7 @@
 // Alokasi dicatat per gudang di `reseller_stock_reservations` supaya pelepasan
 // bisa tepat walau satu produk tersebar di beberapa gudang.
 
-const RESERVATION_TTL_HOURS = 72;
+const { DEFAULT_RESERVATION_HOURS: RESERVATION_TTL_HOURS } = require('./catalog-rules');
 
 // Gudang yang dihitung untuk ketersediaan: aktif dan bukan gudang reject,
 // dengan gudang utama didahulukan — sama seperti urutan convert memilih gudang.
@@ -32,7 +32,7 @@ async function availableInBranch(connection, branchId, productId) {
 // Menahan stok untuk sederet item pesanan. Melempar Error ber-kode
 // STOCK_UNAVAILABLE bila ketersediaan tidak cukup; pemanggil wajib berada di
 // dalam transaksi yang sama agar alokasi parsial tidak pernah tersimpan.
-async function reserveStock(connection, { orderId, branchId, items }) {
+async function reserveStock(connection, { orderId, branchId, items, ttlHours = RESERVATION_TTL_HOURS }) {
   const needed = new Map();
   for (const item of items) {
     const productId = Number(item.product_id);
@@ -67,9 +67,9 @@ async function reserveStock(connection, { orderId, branchId, items }) {
         [take, stock.stock_id]
       );
       await connection.execute(
-        `INSERT INTO reseller_stock_reservations (order_id, branch_id, warehouse_id, product_id, quantity)
-         VALUES (?, ?, ?, ?, ?)`,
-        [orderId, branchId, stock.warehouse_id, productId, take]
+        `INSERT INTO reseller_stock_reservations (order_id, branch_id, warehouse_id, product_id, quantity, expires_at)
+         VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))`,
+        [orderId, branchId, stock.warehouse_id, productId, take, ttlHours]
       );
       remaining -= take;
     }
@@ -106,7 +106,8 @@ async function releaseOrderReservations(connection, orderId) {
 async function releaseStaleReservations(connection, { ttlHours = RESERVATION_TTL_HOURS } = {}) {
   const [rows] = await connection.execute(
     `SELECT DISTINCT order_id FROM reseller_stock_reservations
-      WHERE released_at IS NULL AND created_at < (NOW() - INTERVAL ? HOUR)`,
+      WHERE released_at IS NULL
+        AND COALESCE(expires_at, DATE_ADD(created_at, INTERVAL ? HOUR)) < NOW()`,
     [ttlHours]
   );
   let released = 0;

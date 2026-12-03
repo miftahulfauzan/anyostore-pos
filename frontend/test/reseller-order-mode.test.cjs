@@ -24,11 +24,6 @@ test('landing reseller mengaktifkan pesanan ke sistem', () => {
   assert.match(landing, /client_order_id: clientOrderId\.current/);
 });
 
-test('aturan minimum order hanya berlaku di landing utama', () => {
-  const landing = read('app/LandingClient.js');
-  assert.match(landing, /if \(isResellerOrder\) return 1;/);
-});
-
 test('info pembayaran (QRIS + rekening) hanya dirender di mode reseller', () => {
   const landing = read('app/LandingClient.js');
   assert.match(landing, /isResellerOrder && paymentInfo/);

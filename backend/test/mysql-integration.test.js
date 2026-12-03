@@ -187,7 +187,7 @@ test('tabel reservasi reseller dan kolom bukti transfer tersedia', { skip }, asy
 });
 
 test('reservasi stok nyata: ketersediaan berkurang dan reserved tidak pernah negatif', { skip }, async () => {
-  const { reserveStock, releaseOrderReservations, availableInBranch } = require('../src/stock-reservation');
+  const { reserveStock, releaseOrderReservations, releaseStaleReservations, availableInBranch } = require('../src/stock-reservation');
 
   await connection.beginTransaction();
   try {
@@ -221,6 +221,7 @@ test('reservasi stok nyata: ketersediaan berkurang dan reserved tidak pernah neg
     await reserveStock(connection, {
       orderId: order.insertId,
       branchId,
+      ttlHours: 24,
       items: [{ product_id: product.insertId, quantity: 3 }],
     });
     assert.equal(await availableInBranch(connection, branchId, product.insertId), 2, 'stok tersedia berkurang setelah reservasi');
@@ -243,7 +244,11 @@ test('reservasi stok nyata: ketersediaan berkurang dan reserved tidak pernah neg
       (error) => error.code === 'STOCK_UNAVAILABLE',
     );
 
-    await releaseOrderReservations(connection, order.insertId);
+    const [expiry] = await connection.execute('SELECT TIMESTAMPDIFF(HOUR, created_at, expires_at) AS hours FROM reseller_stock_reservations WHERE order_id=?', [order.insertId]);
+    assert.equal(Number(expiry[0].hours), 24);
+    assert.equal(await releaseStaleReservations(connection), 0);
+    await connection.execute('UPDATE reseller_stock_reservations SET expires_at=NOW() - INTERVAL 1 MINUTE WHERE order_id=?', [order.insertId]);
+    assert.equal(await releaseStaleReservations(connection), 1);
     assert.equal(await availableInBranch(connection, branchId, product.insertId), 5, 'stok kembali setelah dilepas');
 
     // Melepas dua kali tidak membuat reserved negatif.
@@ -253,8 +258,131 @@ test('reservasi stok nyata: ketersediaan berkurang dan reserved tidak pernah neg
       [warehouse.insertId, product.insertId]
     );
     assert.equal(Number(afterRelease[0].reserved_quantity), 0);
+
+    await reserveStock(connection, { orderId: order.insertId, branchId, items: [{ product_id: product.insertId, quantity: 1 }] });
+    await connection.execute('UPDATE reseller_stock_reservations SET expires_at=NULL, created_at=NOW() - INTERVAL 71 HOUR WHERE order_id=? AND released_at IS NULL', [order.insertId]);
+    assert.equal(await releaseStaleReservations(connection), 0);
+    await connection.execute('UPDATE reseller_stock_reservations SET created_at=NOW() - INTERVAL 73 HOUR WHERE order_id=? AND released_at IS NULL', [order.insertId]);
+    assert.equal(await releaseStaleReservations(connection), 1);
   } finally {
     await connection.rollback();
+  }
+});
+
+test('katalog memfilter stok tersedia sebelum menghitung dan membagi halaman', { skip }, async (t) => {
+  const db = require('../src/db');
+  const router = require('../src/routes/public');
+  const handler = router.stack.find((layer) => layer.route?.path === '/products').route.stack[0].handle;
+  t.mock.method(db, 'execute', connection.execute.bind(connection));
+
+  await connection.beginTransaction();
+  try {
+    const [branch] = await connection.execute("INSERT INTO branches (name) VALUES ('Test Katalog')");
+    const [category] = await connection.execute("INSERT INTO categories (name, slug) VALUES ('Test Katalog', 'test-katalog')");
+    const [warehouse] = await connection.execute(
+      "INSERT INTO warehouses (branch_id, name, type) VALUES (?, 'Gudang Katalog', 'utama')",
+      [branch.insertId],
+    );
+    for (const [name, quantity, reserved] of [
+      ['A Habis', 0, 0], ['B Sisa Satu', 4, 3], ['C Sisa Tiga', 3, 0], ['D Siap Grosir', 4, 0],
+    ]) {
+      const [product] = await connection.execute(
+        'INSERT INTO products (branch_id, category_id, name, sku, price, stock) VALUES (?, ?, ?, ?, 50000, ?)',
+        [branch.insertId, category.insertId, name, `KATALOG-${name[0]}`, quantity],
+      );
+      await connection.execute(
+        'INSERT INTO warehouse_stocks (warehouse_id, product_id, quantity, reserved_quantity) VALUES (?, ?, ?, ?)',
+        [warehouse.insertId, product.insertId, quantity, reserved],
+      );
+    }
+
+    async function list(filters) {
+      let result;
+      const query = { branch_id: String(branch.insertId), category_id: String(category.insertId), sort: 'name', ...filters };
+      await handler({ query }, { json: (body) => { result = body; } }, (error) => { throw error; });
+      return [result.data.map(({ name }) => name), result.total, result.totalPages];
+    }
+
+    assert.deepEqual(await list({ min_available_stock: '4', limit: '1' }), [['D Siap Grosir'], 1, 1]);
+    assert.deepEqual(await list({ min_available_stock: '1', limit: '2' }), [['B Sisa Satu', 'C Sisa Tiga'], 3, 2]);
+    assert.deepEqual(await list({ min_available_stock: '1', limit: '2', page: '2' }), [['D Siap Grosir'], 3, 2]);
+    assert.deepEqual(await list({ min_available_stock: '4', search: 'Sisa' }), [[], 0, 0]);
+    assert.deepEqual(await list({ below_available_stock: '4', limit: '2', page: '2' }), [['C Sisa Tiga'], 3, 2]);
+    assert.deepEqual(await list({ below_available_stock: '1' }), [['A Habis'], 1, 1]);
+    assert.deepEqual(await list({}), [['A Habis', 'B Sisa Satu', 'C Sisa Tiga', 'D Siap Grosir'], 4, 1]);
+  } finally {
+    await connection.rollback();
+  }
+});
+
+test('setelan stok katalog tervalidasi dan tersimpan hanya untuk cabang yang dipilih', { skip }, async (t) => {
+  const db = require('../src/db');
+  const settingsRouter = require('../src/routes/settings');
+  const publicRouter = require('../src/routes/public');
+  const staffRoute = settingsRouter.stack.filter((layer) => layer.route?.path === '/');
+  const readStaff = staffRoute.find((layer) => layer.route.methods.get).route.stack.at(-1).handle;
+  const writeStaff = staffRoute.find((layer) => layer.route.methods.put).route.stack.at(-1).handle;
+  const readPublic = publicRouter.stack.find((layer) => layer.route?.path === '/settings').route.stack[0].handle;
+  t.mock.method(db, 'execute', connection.execute.bind(connection));
+  t.mock.method(db, 'getConnection', async () => ({
+    execute: connection.execute.bind(connection),
+    beginTransaction: connection.beginTransaction.bind(connection),
+    commit: connection.commit.bind(connection),
+    rollback: connection.rollback.bind(connection),
+    release() {},
+  }));
+
+  const [grosir] = await connection.execute("INSERT INTO branches (name) VALUES ('Test Aturan Grosir')");
+  const [reseller] = await connection.execute("INSERT INTO branches (name, landing_slug) VALUES ('Test Aturan Reseller', 'reseller')");
+  const owner = { role: 'owner', branch_id: grosir.insertId };
+  async function call(handler, branchId, settings = {}, user = owner) {
+    let result;
+    const req = { user, query: { branch_id: branchId }, body: settings };
+    const res = { json(body) { result = body; }, status(code) { throw new Error(`HTTP ${code}`); } };
+    await handler(req, res, (error) => { throw error; });
+    return result.data;
+  }
+  try {
+    assert.equal((await call(readStaff, grosir.insertId)).catalog_min_available_stock, 4);
+    assert.equal((await call(readStaff, reseller.insertId)).catalog_min_available_stock, 1);
+    const configured = { catalog_min_available_stock: '3', catalog_low_stock_mode: 'separate' };
+    await call(writeStaff, reseller.insertId, configured);
+    const data = await call(readPublic, reseller.insertId);
+    assert.equal(data.catalog_min_available_stock, 3);
+    assert.equal(data.catalog_low_stock_mode, 'separate');
+    assert.equal((await call(readPublic, grosir.insertId)).catalog_low_stock_mode, 'hide');
+    await assert.rejects(() => call(writeStaff, reseller.insertId, { ...configured, catalog_low_stock_mode: 'invalid' }), { status: 400 });
+    await assert.rejects(() => call(writeStaff, reseller.insertId, { ...configured, catalog_min_available_stock: 2.5 }), { status: 400 });
+    await assert.rejects(() => call(writeStaff, reseller.insertId, configured, { ...owner, role: 'manager' }), { status: 403 });
+    assert.equal((await call(readPublic, reseller.insertId)).catalog_min_available_stock, 3);
+
+    const rules = { grosir_bank_accounts: [{ bank: 'Bank Uji', number: '0099', holder: 'Toko' }], reseller_min_order_qty: 3, reseller_reservation_hours: 24, catalog_default_sort: 'price_asc', home_catalog_product_limit: 7, home_catalog_prioritize_photos: false };
+    const defaults = await call(readStaff, grosir.insertId);
+    assert.equal(defaults.reseller_min_order_qty, 1);
+    assert.equal(defaults.reseller_reservation_hours, 72);
+    assert.equal(defaults.catalog_default_sort, 'newest');
+    assert.equal(defaults.home_catalog_product_limit, 4);
+    assert.equal(defaults.home_catalog_prioritize_photos, true);
+    await call(writeStaff, reseller.insertId, rules);
+    const publicRules = await call(readPublic, reseller.insertId);
+    for (const [key, value] of Object.entries(rules)) assert.deepEqual(publicRules[key], value);
+    await assert.rejects(() => call(writeStaff, reseller.insertId, { ...rules, reseller_reservation_hours: 0 }), { status: 400 });
+
+    const findRoute = (router, path, method) => router.stack.find((layer) => layer.route?.path === path && layer.route.methods[method]).route.stack.at(-1).handle;
+    const saveSources = findRoute(settingsRouter, '/catalog-sources', 'put');
+    const sources = { grosir: reseller.insertId, reseller: grosir.insertId };
+    await call(saveSources, null, sources);
+    assert.deepEqual(await call(findRoute(settingsRouter, '/catalog-sources', 'get')), sources);
+    assert.equal((await call(readPublic)).branch_id, reseller.insertId);
+    let catalog;
+    await findRoute(publicRouter, '/branches', 'get')({ query: { slug: 'reseller' } }, { json: (body) => { catalog = body.data; } }, (error) => { throw error; });
+    assert.equal(catalog[0].id, grosir.insertId);
+    assert.equal((await require('../src/routes/reseller').resolveBranch(reseller.insertId)).id, grosir.insertId);
+    await call(saveSources, null, { grosir: null, reseller: null });
+    assert.deepEqual(await call(findRoute(settingsRouter, '/catalog-sources', 'get')), { grosir: null, reseller: null });
+  } finally {
+    await connection.execute('DELETE FROM store_settings WHERE branch_id IN (?,?)', [grosir.insertId, reseller.insertId]);
+    await connection.execute('DELETE FROM branches WHERE id IN (?,?)', [grosir.insertId, reseller.insertId]);
   }
 });
 
