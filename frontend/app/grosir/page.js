@@ -1,31 +1,34 @@
 import LandingClient from '../LandingClient';
+import { GROSIR_ORIGIN } from '../catalog/CatalogChrome';
+
+const brandName = 'BASIK';
+const title = `${brandName} Grosir - Pakaian Denim Wanita`;
+const description = 'Grosir pakaian denim wanita langsung dari supplier. Pengiriman ke seluruh Indonesia dan konsultasi harga via WhatsApp.';
+const shareImage = {
+  url: `${GROSIR_ORIGIN}/grosir/opengraph-image`,
+  width: 1200,
+  height: 630,
+  alt: title,
+};
 
 // Katalog grosir: dulu halaman ini ada di root domain lama, sekarang
 // dipindah ke subdomain grosir.anyostore.id lewat rewrite di middleware.js.
 // Root / sendiri sekarang menjadi homepage gateway.
 export const metadata = {
-  title: { absolute: 'Anyostore Grosir - Pakaian Denim Wanita' },
-  description:
-    'Grosir pakaian denim wanita langsung dari supplier. Pengiriman ke seluruh Indonesia dan konsultasi harga via WhatsApp.',
+  title: { absolute: title },
+  description,
   alternates: { canonical: 'https://grosir.anyostore.id' },
   openGraph: {
     type: 'website',
-    title: 'Anyostore Grosir - Pakaian Denim Wanita',
-    description:
-      'Grosir pakaian denim wanita langsung dari supplier, dengan pengiriman ke seluruh Indonesia.',
-    url: 'https://grosir.anyostore.id',
-    siteName: 'Anyostore',
-    images: [
-      {
-        url: 'https://grosir.anyostore.id/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Anyostore Grosir - Pakaian Denim Wanita',
-      },
-    ],
+    title,
+    description,
+    url: GROSIR_ORIGIN,
+    siteName: brandName,
+    images: [shareImage],
   },
+  twitter: { card: 'summary_large_image', title, description, images: [shareImage] },
 };
 
 export default function GrosirLandingPage() {
-  return <LandingClient wholesaleCopy />;
+  return <LandingClient wholesaleCopy brandName={brandName} />;
 }

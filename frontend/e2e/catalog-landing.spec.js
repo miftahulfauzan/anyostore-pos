@@ -1,5 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
+test.use({ serviceWorkers: 'block' });
+
 const products = [
   { id: 101, name: 'Tunik Grosir', category_name: 'Tunik', price: 95000, available_stock: 8, photo_path: '/icon-192.png' },
   { id: 102, name: 'Kemeja Grosir', category_name: 'Kemeja', price: 110000, available_stock: 8, photo_path: '/icon-192.png' },
@@ -32,7 +34,15 @@ test.beforeEach(async ({ page, baseURL }) => {
     if (detail) return reply({ data: { ...detail, variants: [] } });
     return reply({ data: [] });
   });
-  await page.route('**/api/reseller/**', (route) => route.fulfill({ headers, json: { data: null } }));
+  await page.route('**/uploads/qris-uji.png', (route) => route.fulfill({ path: 'public/icon-192.png' }));
+  await page.route('**/api/reseller/**', (route) => {
+    const data = route.request().url().includes('/payment-info') ? {
+      qris_image: '/uploads/qris-uji.png',
+      bank_accounts: [{ bank: 'BCA', number: '0042813603', holder: 'Nama Pemilik Rekening Uji' }],
+      note: 'Kirim bukti transfer ke WhatsApp',
+    } : null;
+    return route.fulfill({ headers, json: { data } });
+  });
 });
 
 for (const [path, title, name] of [
@@ -74,6 +84,77 @@ test('Grosir mempertahankan pencarian dan akses keranjang dari header', async ({
   await page.getByRole('button', { name: 'Tambah Tunik Grosir ke keranjang' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Tambah ke Keranjang' }).click();
   await expect(page.getByRole('dialog').getByRole('spinbutton', { name: 'Jumlah Tunik Grosir' })).toHaveValue('4');
+});
+
+test('BASIK menjadi merek katalog Grosir', async ({ page, request }) => {
+  await page.goto('/grosir');
+  await expect(page).toHaveTitle(/BASIK/);
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'BASIK');
+  const shareImage = await page.locator('meta[property="og:image"]').getAttribute('content');
+  const response = await request.get(new URL(shareImage).pathname);
+  expect(response.ok()).toBe(true);
+  expect(response.headers()['content-type']).toBe('image/png');
+  for (const region of ['banner', 'contentinfo']) {
+    await expect(page.getByRole(region).getByRole('link', { name: /BASIK/ })).toHaveText('BASIK');
+  }
+  await page.goto('/reseller');
+  await expect(page.getByRole('banner').getByRole('link', { name: /Anyostore/ })).toHaveText('ANYOSTORE');
+});
+
+for (const [path, width, action] of [
+  ['/grosir', 390, 'Pesan via WhatsApp'],
+  ['/reseller', 320, 'Lanjut ke alamat'],
+]) {
+  test(`${path} menata keranjang dan aksi utama pada lebar ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 680 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path);
+    const dialog = page.getByRole('dialog');
+    await page.getByRole('button', { name: /Tambah Tunik .* ke keranjang/ }).click();
+    await dialog.getByRole('button', { name: 'Tambah ke Keranjang' }).click();
+    await dialog.getByRole('button', { name: 'Tutup' }).click();
+    await page.getByRole('button', { name: /Tambah Kemeja .* ke keranjang/ }).click();
+    await dialog.getByRole('button', { name: 'Tambah ke Keranjang' }).click();
+    const quantity = dialog.getByRole('spinbutton');
+    await expect(quantity).toHaveCount(2);
+    const [first, second] = await Promise.all([quantity.first().boundingBox(), quantity.last().boundingBox()]);
+    expect(second.y - first.y).toBeLessThan(94);
+    const subtotal = await dialog.getByText('Subtotal', { exact: true }).boundingBox();
+    const primary = dialog.getByRole('button', { name: action });
+    await expect(primary).toBeInViewport({ ratio: 1 });
+    const primaryBox = await primary.boundingBox();
+    expect(primaryBox.y - subtotal.y).toBeLessThan(path === '/grosir' ? 180 : 76);
+    expect(primaryBox.x + primaryBox.width).toBeLessThan(width);
+    await dialog.getByRole('button', { name: 'Tambah jumlah' }).first().click();
+    await expect(quantity.first()).toHaveValue(path === '/grosir' ? '5' : '2');
+  });
+}
+
+test('QRIS dan tombol Salin muat di dalam panel pembayaran reseller pada HP', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/reseller');
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Tambah Tunik Reseller ke keranjang' }).click();
+  await dialog.getByRole('button', { name: 'Tambah ke Keranjang' }).click();
+  await dialog.getByRole('button', { name: 'Lanjut ke alamat' }).click();
+  await dialog.getByRole('textbox', { name: 'Nama penerima' }).fill('Pelanggan Uji');
+  await dialog.getByRole('textbox', { name: 'No HP' }).fill('081234567890');
+  await dialog.getByRole('textbox', { name: 'Alamat', exact: true }).fill('Jl. Contoh 1');
+  await dialog.getByRole('button', { name: 'Lanjut ke review' }).click();
+  const qr = dialog.getByRole('img', { name: 'QRIS' });
+  const copy = dialog.getByRole('button', { name: 'Salin' });
+  await expect(qr).toBeVisible();
+  await copy.scrollIntoViewIfNeeded();
+  await expect(copy).toBeInViewport({ ratio: 1 });
+  const panel = dialog.getByText('Pembayaran', { exact: true }).locator('..');
+  const panelBox = await panel.boundingBox();
+  for (const element of [qr, copy, dialog.getByText(/a\.n\. Nama Pemilik/), dialog.getByText('0042813603')]) {
+    const box = await element.boundingBox();
+    expect(box.x).toBeGreaterThan(panelBox.x);
+    expect(box.x + box.width).toBeLessThan(panelBox.x + panelBox.width);
+  }
+  await expect(dialog.getByRole('button', { name: 'Kirim Pesanan ke Sistem' })).toBeInViewport({ ratio: 1 });
 });
 
 test('aturan toko dipakai oleh sumber katalog, keranjang dan beranda', async ({ page, baseURL }) => {
@@ -179,6 +260,7 @@ test('aturan toko dipakai oleh sumber katalog, keranjang dan beranda', async ({ 
   await page.getByRole('dialog').getByRole('button', { name: 'Tambah ke Keranjang' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Pesan via WhatsApp' }).click();
   const whatsappLink = page.getByRole('dialog').locator('a[href*="wa.me"]');
+  await expect(whatsappLink).toHaveAttribute('href', /Halo%20BASIK/);
   await expect(whatsappLink).toHaveAttribute('href', /Bank%20Uji%3A%200099/);
 
   const [homeRequest] = await Promise.all([

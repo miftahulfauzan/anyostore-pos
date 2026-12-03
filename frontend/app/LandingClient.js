@@ -241,7 +241,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   );
 }
 
-export default function LandingPage({ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp' } = {}) {
+export default function LandingPage({ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp', brandName = 'Anyostore' } = {}) {
   // Landing utama tetap memakai alur WhatsApp saja. Landing reseller
   // (orderMode="reseller") menambahkan akun pembeli, info pembayaran QRIS/
   // rekening, dan tombol "Kirim Pesanan ke Sistem".
@@ -627,7 +627,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     const paymentBlock = accounts.length
       ? `\n\nSilahkan Transfer ke Rekening Berikut:\n\n${accountLines.join('\n')}${sameHolder ? `\n\na.n. ${sameHolder}` : ''}\n\nJika sudah transfer Mohon Konfirmasinya ya ka`
       : '';
-    return `Halo Anyostore, saya mau order${wholesaleCopy ? ' grosir' : ''}:\n\n${lines.join('\n')}\n\n${buyerBlock ? `${buyerBlock}\n\n` : ''}${costBlock}\n${cartPcs} pcs${hasMinimumOrder ? ` · min. pembelian ${minOrderQty} pcs per model` : ''}${paymentBlock}`;
+    return `Halo ${brandName}, saya mau order${wholesaleCopy ? ' grosir' : ''}:\n\n${lines.join('\n')}\n\n${buyerBlock ? `${buyerBlock}\n\n` : ''}${costBlock}\n${cartPcs} pcs${hasMinimumOrder ? ` · min. pembelian ${minOrderQty} pcs per model` : ''}${paymentBlock}`;
   }
   async function sendOrder() {
     if (!cart.length || hasMinimumWarning || orderChecking) return;
@@ -817,7 +817,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   return (
     <div className={catalogStyles.page}>
       {stockNotice && <div role="status" aria-live="polite" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 160, width: 'min(520px, calc(100% - 32px))', padding: '12px 16px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', fontSize: 14, fontWeight: 700, boxShadow: '0 8px 24px rgba(15,23,42,.16)' }}>{stockNotice}</div>}
-      <CatalogHeader>
+      <CatalogHeader brandName={brandName}>
         {isResellerOrder && <a className={catalogStyles.desktopTool} href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>}
         <button type="button" onClick={() => { setCartStep('cart'); setCartOpen(true); }} className={catalogStyles.cartButton} aria-label="Buka keranjang">
           <I.cart aria-hidden="true" />
@@ -889,7 +889,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         </section>
       </main>
 
-      <CatalogFooter>
+      <CatalogFooter brandName={brandName}>
         {isResellerOrder && <a href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk reseller'}</a>}
         <a href={`${APP_ORIGIN}/login`}>Masuk staf</a>
         {waPhones.map((ph, index) => (
@@ -917,45 +917,48 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       {/* Keranjang: grosir langsung WhatsApp; reseller 3 langkah (produk -> alamat -> review) */}
       {cartOpen && (
-        <div onClick={() => setCartOpen(false)} role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 120, padding: 12, backdropFilter: 'blur(4px)' }}>
-          <div onClick={(e) => e.stopPropagation()} className={`wa-modal-in${isResellerOrder ? ' reseller-cart-dialog' : ''}`} style={{ background: T.card, borderRadius: 10, maxWidth: 480, width: '100%', maxHeight: 'min(860px, 94vh)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
-            <div className="reseller-cart-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 8px' }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>Keranjang <span style={{ color: T.muted, fontWeight: 500, fontSize: 'var(--fs-md)' }}>{cartPcs} pcs</span></h3>
-              <button type="button" onClick={() => setCartOpen(false)} aria-label="Tutup" className="reseller-cart-close" style={{ width: 34, height: 34, padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
+        <div onClick={() => setCartOpen(false)} className={catalogStyles.cartOverlay}>
+          <div onClick={(e) => e.stopPropagation()} className={`wa-modal-in ${catalogStyles.cartDialog}`} role="dialog" aria-modal="true" aria-labelledby="catalog-cart-title">
+            <div className={catalogStyles.cartHeading}>
+              <h2 id="catalog-cart-title">Keranjang <span>{cartPcs} pcs</span></h2>
+              <button type="button" onClick={() => setCartOpen(false)} aria-label="Tutup" className={catalogStyles.cartClose}><I.close aria-hidden="true" /></button>
             </div>
 
-            {isResellerOrder && <div className="reseller-stepper">
-              {[["cart", 'Keranjang'], ["address", 'Alamat'], ["review", 'Review']].map(([key, label], index) => (
-                <button key={key} type="button" onClick={() => setCartStep(key)} disabled={key !== 'cart' && !cart.length} className={`reseller-step${cartStep === key ? ' active' : ''}`} aria-current={cartStep === key ? 'step' : undefined}>
-                  <span className="reseller-step-number">{index + 1}</span>
-                  <span className="reseller-step-label" data-pwa-prefix={`${index + 1}. `}>{label}</span>
+            {isResellerOrder && <nav aria-label="Langkah pemesanan" className={catalogStyles.cartSteps}>
+              {[['cart', 'Keranjang'], ['address', 'Alamat'], ['review', 'Review']].map(([key, label], index) => (
+                <button key={key} type="button" className={catalogStyles.cartStep} aria-current={cartStep === key ? 'step' : undefined} onClick={() => setCartStep(key)} disabled={key !== 'cart' && !cart.length}>
+                  <span aria-hidden="true">{index + 1}</span>{label}
                 </button>
               ))}
-            </div>}
+            </nav>}
 
-            <div className={isResellerOrder ? 'reseller-cart-body' : undefined} style={{ flex: '1 1 auto', minHeight: 200, overflowY: 'auto', padding: '0 18px 6px', display: 'grid', gap: 8, alignContent: 'start' }}>
+            <div key={cartStep} className={catalogStyles.cartBody}>
               {cartStep === 'cart' && (
                 <>
-                  {cart.map((it) => (
-                    <div key={it.key} style={{ display: 'grid', gridTemplateColumns: '42px minmax(0,1fr) auto', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: `1px solid ${T.border}` }}>
-                      {it.photo
-                        ? <img src={catalogPhotoSrc(it.photo)} alt={it.name} style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6 }} />
-                        : <div style={{ width: 42, height: 42, borderRadius: 6, background: '#edf1f4' }} />}
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ fontSize: 12.5, display: 'block', color: T.black, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</strong>
-                        {it.variantLabel && <span style={{ fontSize: 10.5, color: T.muted }}>{it.variantLabel}</span>}
-                        <div style={{ fontSize: 11.5, color: T.blue, fontWeight: 700 }}>{fmtRp(it.price)}/pcs</div>
-                      </div>
-                      <div style={{ display: 'grid', gap: 3, justifyItems: 'end' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <button type="button" className="qty-btn small" onClick={() => setItemQty(it.key, it.qty - 1)} aria-label="Kurangi jumlah"><I.minus style={{ width: 12, height: 12, color: T.blue }} /></button>
-                          <input type="number" min="1" value={it.qty} onChange={(e) => setItemQty(it.key, Math.max(1, Number(e.target.value) || 1))} aria-label={`Jumlah ${it.name}`} className="qty-input" />
-                          <button type="button" className="qty-btn small" onClick={() => setItemQty(it.key, it.qty + 1)} aria-label="Tambah jumlah"><I.plus style={{ width: 12, height: 12, color: T.blue }} /></button>
-                        </div>
-                        <button type="button" onClick={() => removeItem(it.key)} style={{ border: 0, background: 'none', color: '#dc2626', fontSize: 10.5, cursor: 'pointer', padding: 0 }}>Hapus</button>
-                      </div>
-                    </div>
-                  ))}
+                  {cart.length > 0 && (
+                    <ul className={catalogStyles.cartItems}>
+                      {cart.map((it) => (
+                        <li key={it.key} className={catalogStyles.cartItem}>
+                          {it.photo
+                            ? <img src={catalogPhotoSrc(it.photo)} alt="" className={catalogStyles.cartThumb} />
+                            : <span aria-hidden="true" className={catalogStyles.cartThumb} />}
+                          <div className={catalogStyles.cartItemInfo}>
+                            <strong>{it.name}</strong>
+                            {it.variantLabel && <span>{it.variantLabel}</span>}
+                            <b>{fmtRp(it.price)}/pcs</b>
+                          </div>
+                          <div className={catalogStyles.cartItemActions}>
+                            <div className={catalogStyles.cartQuantity}>
+                              <button type="button" className={catalogStyles.cartQtyButton} onClick={() => setItemQty(it.key, it.qty - 1)} aria-label="Kurangi jumlah"><I.minus aria-hidden="true" /></button>
+                              <input type="number" min="1" value={it.qty} onChange={(e) => setItemQty(it.key, Math.max(1, Number(e.target.value) || 1))} aria-label={`Jumlah ${it.name}${it.variantLabel ? ` ${it.variantLabel}` : ''}`} className="qty-input" />
+                              <button type="button" className={catalogStyles.cartQtyButton} onClick={() => setItemQty(it.key, it.qty + 1)} aria-label="Tambah jumlah"><I.plus aria-hidden="true" /></button>
+                            </div>
+                            <button type="button" onClick={() => removeItem(it.key)} className={catalogStyles.cartRemove}>Hapus</button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {!cart.length && <p style={{ textAlign: 'center', color: T.muted, padding: '24px 0', fontSize: 14 }}>Keranjang masih kosong.</p>}
                   {cartWarnings.length > 0 && (
                     <div style={{ display: 'grid', gap: 3 }}>
@@ -966,9 +969,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: T.muted }}><span>Subtotal</span><strong style={{ color: T.black }}>{fmtRp(cartTotal)}</strong></div>
                   {!isResellerOrder && (
                     <>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <input value={voucherCode} onChange={(e) => { setVoucherCode(e.target.value.toUpperCase()); setVoucherMessage(''); }} placeholder="Kode voucher (opsional)" aria-label="Kode voucher" style={{ flex: 1, minWidth: 0, minHeight: 38, padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13, textTransform: 'uppercase' }} />
-                        <button type="button" onClick={applyVoucher} disabled={!voucherCode.trim() || voucherChecking || !cart.length} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', padding: '0 14px' }}>{voucherChecking ? 'Cek…' : 'Pakai'}</button>
+                      <div className={catalogStyles.voucherRow}>
+                        <input value={voucherCode} onChange={(e) => { setVoucherCode(e.target.value.toUpperCase()); setVoucherMessage(''); }} placeholder="Kode voucher (opsional)" aria-label="Kode voucher" className={catalogStyles.checkoutField} />
+                        <button type="button" onClick={applyVoucher} disabled={!voucherCode.trim() || voucherChecking || !cart.length} className={catalogStyles.checkoutAction}>{voucherChecking ? 'Cek…' : 'Pakai'}</button>
                       </div>
                       {voucherMessage && <p style={{ margin: 0, fontSize: 11.5, color: voucher ? '#15803d' : '#b45309' }}>{voucherMessage}</p>}
                       {voucher && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: '#15803d', fontWeight: 700 }}><span>Voucher {voucher.code}</span><span style={{ whiteSpace: 'nowrap' }}>-{fmtRp(voucherDiscount)}</span></div>}
@@ -982,12 +985,12 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
               {isResellerOrder && cartStep === 'address' && (
                 <div style={{ display: 'grid', gap: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: T.black }}>Alamat pengiriman</span>
-                  <input value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} placeholder="Nama penerima" aria-label="Nama penerima" style={{ minHeight: 40, padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13 }} />
-                  <input value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} placeholder="No HP / WhatsApp" inputMode="tel" aria-label="No HP" style={{ minHeight: 40, padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13 }} />
-                  <textarea value={buyer.address} onChange={(e) => setBuyer({ ...buyer, address: e.target.value })} placeholder="Alamat lengkap (jalan, RT/RW, kelurahan, kode pos)" rows={2} aria-label="Alamat" style={{ padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13, minHeight: 44, resize: 'vertical' }} />
+                  <input value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} placeholder="Nama penerima" aria-label="Nama penerima" className={catalogStyles.checkoutField} />
+                  <input value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} placeholder="No HP / WhatsApp" inputMode="tel" aria-label="No HP" className={catalogStyles.checkoutField} />
+                  <textarea value={buyer.address} onChange={(e) => setBuyer({ ...buyer, address: e.target.value })} placeholder="Alamat lengkap (jalan, RT/RW, kelurahan, kode pos)" rows={2} aria-label="Alamat" className={catalogStyles.checkoutField} />
                   {usesCourierApi ? (
                     <div style={{ display: 'grid', gap: 6 }}>
-                      <input value={destinationQuery} onChange={(e) => { setDestinationQuery(e.target.value); setDestination(null); }} placeholder="Cari kecamatan tujuan (mis. Metro Pusat)" aria-label="Kecamatan tujuan" style={{ minHeight: 40, padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13 }} />
+                      <input value={destinationQuery} onChange={(e) => { setDestinationQuery(e.target.value); setDestination(null); }} placeholder="Cari kecamatan tujuan (mis. Metro Pusat)" aria-label="Kecamatan tujuan" className={catalogStyles.checkoutField} />
                       {destination && <p style={{ margin: 0, fontSize: 11.5, color: '#15803d', fontWeight: 700 }}>Tujuan: {destination.label}</p>}
                       {!destination && destinations.length > 0 && (
                         <div style={{ display: 'grid', gap: 4, maxHeight: 132, overflowY: 'auto', border: `1px solid ${T.border}`, borderRadius: 8, padding: 6 }}>
@@ -1014,20 +1017,20 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                       )}
                     </div>
                   ) : shippingRates.length > 0 && (
-                    <select value={shippingArea} onChange={(e) => setShippingArea(e.target.value)} aria-label="Kota / kecamatan" style={{ minHeight: 40, padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13, background: '#fff' }}>
+                    <select value={shippingArea} onChange={(e) => setShippingArea(e.target.value)} aria-label="Kota / kecamatan" className={catalogStyles.checkoutField}>
                       <option value="">Pilih kota/kecamatan (cek ongkir)</option>
                       {shippingRates.map((rate) => <option key={rate.area} value={rate.area}>{rate.area}{Number(rate.cost) > 0 ? ` · ${fmtRp(rate.cost)}` : Number(rate.cost_per_kg) > 0 ? ` · ${fmtRp(rate.cost_per_kg)}/kg` : ''}</option>)}
                     </select>
                   )}
-                  <input value={buyer.note} onChange={(e) => setBuyer({ ...buyer, note: e.target.value })} placeholder="Catatan untuk admin (opsional)" aria-label="Catatan" style={{ minHeight: 40, padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13 }} />
+                  <input value={buyer.note} onChange={(e) => setBuyer({ ...buyer, note: e.target.value })} placeholder="Catatan untuk admin (opsional)" aria-label="Catatan" className={catalogStyles.checkoutField} />
                 </div>
               )}
 
               {isResellerOrder && cartStep === 'review' && (
                 <div style={{ display: 'grid', gap: 10 }}>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input value={voucherCode} onChange={(e) => { setVoucherCode(e.target.value.toUpperCase()); setVoucherMessage(''); }} placeholder="Kode voucher" aria-label="Kode voucher" style={{ flex: 1, minWidth: 0, minHeight: 38, padding: '8px 12px', borderRadius: 8, border: `1px solid ${T.border}`, font: 'inherit', fontSize: 13, textTransform: 'uppercase' }} />
-                    <button type="button" onClick={applyVoucher} disabled={!voucherCode.trim() || voucherChecking || !cart.length} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', padding: '0 14px' }}>{voucherChecking ? 'Cek…' : 'Pakai'}</button>
+                  <div className={catalogStyles.voucherRow}>
+                    <input value={voucherCode} onChange={(e) => { setVoucherCode(e.target.value.toUpperCase()); setVoucherMessage(''); }} placeholder="Kode voucher" aria-label="Kode voucher" className={catalogStyles.checkoutField} />
+                    <button type="button" onClick={applyVoucher} disabled={!voucherCode.trim() || voucherChecking || !cart.length} className={catalogStyles.checkoutAction}>{voucherChecking ? 'Cek…' : 'Pakai'}</button>
                   </div>
                   {voucherMessage && <p style={{ margin: 0, fontSize: 11.5, color: voucher ? '#15803d' : '#b45309' }}>{voucherMessage}</p>}
 
@@ -1038,7 +1041,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 15, color: T.black, paddingTop: 4, borderTop: `1px solid ${T.border}` }}><span>Total</span><span>{fmtRp(grandTotal)}</span></div>
                   </div>
 
-                  <div style={{ display: 'grid', gap: 2, fontSize: 12, color: T.muted, padding: '8px 10px', border: `1px solid ${T.border}`, borderRadius: 8 }}>
+                  <div style={{ display: 'grid', gap: 2, fontSize: 12, color: T.muted, padding: '8px 10px', border: `1px solid ${T.border}`, borderRadius: 8, overflowWrap: 'anywhere' }}>
                     <strong style={{ color: T.black, fontSize: 12 }}>{buyer.name || '-'} · {buyer.phone || '-'}</strong>
                     <span>{buyer.address || 'Alamat belum diisi'}</span>
                     {(usesCourierApi ? destination?.label : shippingArea) && <span>Tujuan: {usesCourierApi ? destination?.label : shippingArea}</span>}
@@ -1053,37 +1056,28 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                   </button>
 
                   {isResellerOrder && paymentInfo && (
-                    <div className="reseller-payment-methods" style={{ display: 'grid', gap: 8, padding: '10px 12px', border: `1px solid ${T.border}`, borderRadius: 8 }}>
-                      <strong style={{ fontSize: 12.5, color: T.black }}>Pembayaran</strong>
-                      <div className={`reseller-payment-options${paymentInfo.qris_image && paymentInfo.bank_accounts?.length ? ' with-bank' : ''}`}>
+                    <div className={catalogStyles.paymentPanel}>
+                      <strong>Pembayaran</strong>
+                      <div className={catalogStyles.paymentOptions}>
                         {paymentInfo.qris_image && (
-                          <img
-                            className="reseller-payment-qr"
-                            src={`${api.replace('/api', '')}${paymentInfo.qris_image}`}
-                            alt="QRIS"
-                            style={{ width: '100%', maxWidth: 220, borderRadius: 8, border: `1px solid ${T.border}` }}
-                          />
+                          <img className={catalogStyles.paymentQr} src={catalogPhotoSrc(paymentInfo.qris_image)} alt="QRIS" />
                         )}
-                        <div className="reseller-payment-accounts" style={{ display: 'grid', gap: 8 }}>
-                          {(paymentInfo.bank_accounts || []).map((account) => (
-                            <div key={`${account.bank}-${account.number}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
-                              <span>
-                                <strong>{account.bank}</strong> {account.number}
-                                {account.holder ? <><br /><small style={{ color: T.muted }}>a.n. {account.holder}</small></> : null}
-                              </span>
-                              <button
-                                type="button"
-                                className="pcard-btn secondary"
-                                style={{ flex: '0 0 auto', minHeight: 32, padding: '4px 10px', fontSize: 11.5 }}
-                                onClick={() => navigator.clipboard?.writeText(account.number)}
-                              >
-                                Salin
-                              </button>
-                            </div>
-                          ))}
-                        </div>
+                        {!!paymentInfo.bank_accounts?.length && (
+                          <div className={catalogStyles.paymentAccounts}>
+                            {paymentInfo.bank_accounts.map((account) => (
+                              <div key={`${account.bank}-${account.number}`} className={catalogStyles.paymentAccount}>
+                                <div>
+                                  <strong>{account.bank}</strong>
+                                  <span>{account.number}</span>
+                                  {account.holder && <small>a.n. {account.holder}</small>}
+                                </div>
+                                <button type="button" className={catalogStyles.checkoutAction} onClick={() => navigator.clipboard?.writeText(account.number)}>Salin</button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      {paymentInfo.note && <p style={{ margin: 0, fontSize: 11.5, color: T.muted }}>{paymentInfo.note}</p>}
+                      {paymentInfo.note && <p className={catalogStyles.note}>{paymentInfo.note}</p>}
                     </div>
                   )}
                   {isResellerOrder && systemNotice && (
@@ -1093,30 +1087,28 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
               )}
             </div>
 
-            <div className="reseller-cart-footer" style={{ flex: '0 0 auto', borderTop: `1px solid ${T.border}`, padding: '12px 18px 16px', display: 'flex', gap: 10 }}>
-              {cartStep === 'cart' && !isResellerOrder && (
+            <div className={catalogStyles.cartFooter}>
+              {cartStep === 'cart' && (
                 <>
-                  <button type="button" onClick={clearCart} disabled={!cart.length} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', minWidth: 108 }}>Kosongkan</button>
-                  <button type="button" onClick={sendOrder} disabled={!cart.length || hasMinimumWarning || orderChecking} className="pcard-btn primary" style={{ flex: 1, width: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44 }}><I.chat style={{ width: 15, height: 15 }} /> {orderChecking ? 'Memeriksa stok…' : 'Pesan via WhatsApp'}</button>
-                </>
-              )}
-              {cartStep === 'cart' && isResellerOrder && (
-                <>
-                  <button type="button" onClick={clearCart} disabled={!cart.length} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', minWidth: 108 }}>Kosongkan</button>
-                  <button type="button" onClick={() => setCartStep('address')} disabled={!cart.length || hasMinimumWarning} className="pcard-btn primary" style={{ flex: 1, width: 'auto', minHeight: 44 }}>Lanjut ke alamat</button>
+                  <button type="button" onClick={clearCart} disabled={!cart.length} className={catalogStyles.checkoutAction}>Kosongkan</button>
+                  {isResellerOrder ? (
+                    <button type="button" onClick={() => setCartStep('address')} disabled={!cart.length || hasMinimumWarning} className={`${catalogStyles.checkoutAction} ${catalogStyles.checkoutPrimary}`}>Lanjut ke alamat</button>
+                  ) : (
+                    <button type="button" onClick={sendOrder} disabled={!cart.length || hasMinimumWarning || orderChecking} className={`${catalogStyles.checkoutAction} ${catalogStyles.checkoutPrimary}`}><I.chat aria-hidden="true" /> {orderChecking ? 'Memeriksa stok…' : 'Pesan via WhatsApp'}</button>
+                  )}
                 </>
               )}
               {cartStep === 'address' && isResellerOrder && (
                 <>
-                  <button type="button" onClick={() => setCartStep('cart')} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', minWidth: 96 }}>Kembali</button>
-                  <button type="button" onClick={() => setCartStep('review')} disabled={!buyerReady || (usesCourierApi && shippingOptions.length > 0 && !selectedShipping)} className="pcard-btn primary" style={{ flex: 1, width: 'auto', minHeight: 44 }}>Lanjut ke review</button>
+                  <button type="button" onClick={() => setCartStep('cart')} className={catalogStyles.checkoutAction}>Kembali</button>
+                  <button type="button" onClick={() => setCartStep('review')} disabled={!buyerReady || (usesCourierApi && shippingOptions.length > 0 && !selectedShipping)} className={`${catalogStyles.checkoutAction} ${catalogStyles.checkoutPrimary}`}>Lanjut ke review</button>
                 </>
               )}
               {cartStep === 'review' && isResellerOrder && (
                 <>
-                  <button type="button" onClick={() => setCartStep('address')} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', minWidth: 96 }}>Kembali</button>
-                  <button type="button" onClick={sendOrder} disabled={!cart.length || orderChecking} className="pcard-btn secondary reseller-review-whatsapp" style={{ flex: '0 0 auto', width: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 }}><I.chat style={{ width: 15, height: 15 }} /> WhatsApp</button>
-                  <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || hasMinimumWarning || systemBusy} className="pcard-btn primary" style={{ flex: 1, width: 'auto', minHeight: 44 }}>
+                  <button type="button" onClick={() => setCartStep('address')} className={catalogStyles.checkoutAction}>Kembali</button>
+                  <button type="button" onClick={sendOrder} disabled={!cart.length || orderChecking} className={`${catalogStyles.checkoutAction} reseller-review-whatsapp`}><I.chat aria-hidden="true" /> WhatsApp</button>
+                  <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || hasMinimumWarning || systemBusy} className={`${catalogStyles.checkoutAction} ${catalogStyles.checkoutPrimary}`}>
                     {systemBusy ? 'Mengirim…' : 'Kirim Pesanan ke Sistem'}
                   </button>
                 </>
@@ -1217,7 +1209,6 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .qty-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid rgba(30,58,95,.3); background: #fff; color: ${T.blue}; display: grid; place-items: center; cursor: pointer; transition: all .2s; }
         .qty-btn:hover:not(:disabled) { background: rgba(30,58,95,.07); border-color: ${T.blue}; }
         .qty-btn:disabled { opacity: .45; cursor: not-allowed; }
-        .qty-btn.small { width: 28px; height: 28px; }
         .qty-btn svg { display: block; }
         .qty-input { width: 52px; height: 28px; text-align: center; border: 1px solid #94a3b8; border-radius: 8px; font-weight: 700; font-size: 13px; color: #1a1a1a; background: #fff; -moz-appearance: textfield; }
         .qty-input::-webkit-outer-spin-button, .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -1295,37 +1286,13 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .variant-picker-label { display: -webkit-box; min-width: 0; overflow: hidden; font-size: var(--fs-sm); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
         .variant-picker-no-variant { display: grid; min-height: 180px; place-items: center; border-radius: 8px; background: #f3f4f6; color: ${T.muted}; font-size: var(--fs-sm); }
         .variant-picker-no-variant img { display: block; width: min(180px, 100%); aspect-ratio: 1; border-radius: 8px; object-fit: cover; }
-        .reseller-payment-options { display: grid; min-width: 0; gap: 8px; }
-        .reseller-payment-qr { display: block; }
-        .reseller-payment-accounts { min-width: 0; }
-        .reseller-stepper { display: flex; gap: 6px; padding: 0 18px 10px; }
-        .reseller-step { display: flex; min-width: 0; min-height: 30px; flex: 1; align-items: center; justify-content: center; gap: 4px; padding: 4px 6px; border: 1px solid ${T.border}; border-radius: 99px; background: ${T.card}; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 800; cursor: pointer; }
-        .reseller-step.active { border-color: ${T.blue}; background: rgba(30,58,95,.08); color: ${T.blue}; }
-        .reseller-step:disabled { cursor: not-allowed; opacity: .55; }
-        .reseller-step-number { display: none; }
-        .reseller-step-label::before { content: attr(data-pwa-prefix); }
         .reseller-review-help { display:none; min-height:40px; align-items:center; gap:8px; padding:6px 2px; border:0; border-top:1px solid ${T.border}; background:transparent; color:${T.muted}; font:inherit; font-size:var(--fs-xs); text-align:left; cursor:pointer; }
         .reseller-review-help span:nth-child(2) { flex:1; }
         .reseller-review-help svg, .reseller-review-help span:last-child { color:#16a34a; }
         .reseller-review-help:disabled { cursor:wait; opacity:.6; }
         @media (display-mode: browser) {
-          .reseller-cart-dialog { box-sizing: border-box; height: min(860px, 94vh); height: min(860px, 94dvh); max-height: min(860px, 94vh); max-height: min(860px, 94dvh); }
-          .reseller-cart-body { min-height: 0 !important; }
-          .reseller-cart-footer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)) !important; }
-          .reseller-cart-close { width: 44px !important; height: 44px !important; }
-          .reseller-review-help-web { display:flex; }
-          .reseller-review-whatsapp { display:none !important; }
-          .reseller-stepper { gap: 0; padding-bottom: 14px; }
-          .reseller-step { position: relative; display: flex; min-height: 52px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 0 4px; border: 0; border-radius: 0; background: transparent; color: ${T.muted}; font-size: var(--fs-xs); }
-          .reseller-step.active { background: transparent; color: ${T.black}; }
-          .reseller-step-number { position: relative; z-index: 1; display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid ${T.border}; border-radius: 50%; background: ${T.card}; color: ${T.muted}; }
-          .reseller-step.active .reseller-step-number { border-color: ${T.blue}; background: ${T.blue}; color: #fff; }
-          .reseller-step-label::before { content: none; }
-          .reseller-step:not(:last-child)::after { position: absolute; top: 12px; left: calc(50% + 14px); right: calc(-50% + 14px); height: 1px; background: ${T.border}; content: ''; }
-        }
-        @media (display-mode: browser) and (min-width: 480px) {
-          .reseller-payment-options.with-bank { grid-template-columns: 110px minmax(0, 1fr); align-items: start; }
-          .reseller-payment-qr { max-width: 110px !important; }
+          .reseller-review-help-web { display: flex; }
+          .reseller-review-whatsapp { display: none !important; }
         }
         .pcard-market-chat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-2xs); font-weight: 650; white-space: nowrap; cursor: pointer; }
         .pcard-market-chat:hover { color: #1e3a5f; text-decoration: underline; }
