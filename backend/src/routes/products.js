@@ -18,6 +18,7 @@ const {
   categoryIdsFromBody, categoryIdsFromQuery, validateProductCategories, insertAdditionalCategories, replaceAdditionalCategories, removeAdditionalCategory,
   copyAdditionalCategories, productCategoryFilter, additionalCategoriesSql, formatProductCategories,
 } = require('../product-categories');
+const { syncProductsAfterChange } = require('../product-sync');
 
 const router = express.Router();
 router.use(authenticate);
@@ -592,6 +593,7 @@ router.post('/:id/photo', authorize('owner', 'manager', 'admin', 'gudang'), uplo
       'INSERT INTO product_photos (product_id, filename, path, media_type, is_primary, sort_order) VALUES (?, ?, ?, \'image\', TRUE, 0)',
       [products[0].id, req.file.filename, publicPath]
     );
+    await syncProductsAfterChange({ sourceProductId: products[0].id, sourceBranchId: branchId, scope: 'media' });
     res.status(201).json({ success: true, data: { id: result.insertId, path: publicPath } });
   } catch (error) { next(error); }
 });
@@ -617,6 +619,7 @@ router.post('/:id/media', authorize('owner', 'manager', 'admin', 'gudang'), uplo
       if (mediaType === 'image') imageOrder += 1;
       await db.execute('INSERT INTO product_photos (product_id, filename, path, media_type, is_primary, sort_order) VALUES (?, ?, ?, ?, ?, ?)', [products[0].id, file.filename, publicPath, mediaType, isPrimary, mediaType === 'image' ? imageOrder : 0]);
     }
+    await syncProductsAfterChange({ sourceProductId: products[0].id, sourceBranchId: branchId, scope: 'media' });
     res.status(201).json({ success: true });
   } catch (error) {
     for (const file of req.files || []) await discardUploadedFile(file);
@@ -640,6 +643,7 @@ router.post('/:id/media-data', authorize('owner', 'manager', 'admin', 'gudang'),
     const sortOrder = mediaType === 'image' ? Number(counts[0].images || 0) + 1 : 0;
     if (isPrimary) await db.execute('UPDATE product_photos SET is_primary = FALSE WHERE product_id = ? AND variant_id IS NULL AND media_type = \'image\'', [products[0].id]);
     const [result] = await db.execute('INSERT INTO product_photos (product_id, filename, path, media_type, is_primary, sort_order) VALUES (?, ?, ?, ?, ?, ?)', [products[0].id, file.filename, publicPath, mediaType, isPrimary, sortOrder]);
+    await syncProductsAfterChange({ sourceProductId: products[0].id, sourceBranchId: branchId, scope: 'media' });
     res.status(201).json({ success: true, data: { id: result.insertId, path: publicPath, media_type: mediaType } });
   } catch (error) { next(error); }
 });
@@ -692,6 +696,7 @@ router.post(
       await connection.commit();
       transactionStarted = false;
       await removeVideoTempDirectory(req);
+      await syncProductsAfterChange({ sourceProductId: productId, sourceBranchId: branchId, scope: 'media' });
       res.status(201).json({ success: true, data: { id: result.insertId, path: publicPath, media_type: 'video', size_bytes: transcode.size } });
     } catch (error) {
       if (transactionStarted) await connection.rollback().catch(() => {});
@@ -731,6 +736,7 @@ router.patch('/:id/media/:mediaId/image-data', authorize('owner', 'manager', 'ad
     // Hapus file lama hanya jika tidak dipakai media lain (clone cabang memakai path yang sama).
     const [ref] = await db.execute('SELECT COUNT(*) AS cnt FROM product_photos WHERE path = ?', [media.path]);
     if (Number(ref[0].cnt) === 0) await removeMedia(media.path);
+    await syncProductsAfterChange({ sourceProductId: Number(req.params.id), sourceBranchId: branchId, scope: 'media' });
     res.json({ success: true, data: { id: media.id, path: publicPath } });
   } catch (error) { next(error); }
 });
@@ -756,6 +762,7 @@ router.delete('/:id/media/:mediaId', authorize('owner', 'manager', 'admin', 'gud
         SELECT id FROM (SELECT id FROM product_photos WHERE product_id = ? AND variant_id IS NULL AND media_type = 'image' ORDER BY sort_order, id LIMIT 1) AS next_photo
       )`, [req.params.id]);
     }
+    await syncProductsAfterChange({ sourceProductId: Number(req.params.id), sourceBranchId: branchId, scope: 'media', allowEmptyMedia: true });
     res.json({ success: true });
   } catch (error) { next(error); }
 });
@@ -776,6 +783,7 @@ router.patch('/:id/media/reorder', authorize('owner', 'manager', 'admin', 'gudan
     for (let index = 0; index < order.length; index += 1) {
       await db.execute('UPDATE product_photos SET sort_order = ?, is_primary = ? WHERE id = ?', [index, index === 0, order[index]]);
     }
+    await syncProductsAfterChange({ sourceProductId: Number(req.params.id), sourceBranchId: branchId, scope: 'media' });
     res.json({ success: true });
   } catch (error) { next(error); }
 });
@@ -797,6 +805,7 @@ router.post('/:id/variants/:variantId/photo', authorize('owner', 'manager', 'adm
       const [ref] = await db.execute('SELECT COUNT(*) AS cnt FROM product_photos WHERE path = ?', [item.path]);
       if (Number(ref[0]?.cnt || 0) === 0) await removeMedia(item.path);
     }
+    await syncProductsAfterChange({ sourceProductId: Number(req.params.id), sourceBranchId: branchId, scope: 'variant_photo' });
     res.status(201).json({ success: true, data: { path: publicPath } });
   } catch (error) { next(error); }
 });
@@ -815,6 +824,7 @@ router.patch('/:id/media/:mediaId/transform', authorize('owner', 'manager', 'adm
     );
     if (!rows[0]) return res.status(404).json({ success: false, message: 'Media tidak ditemukan' });
     await db.execute('UPDATE product_photos SET `transform` = ? WHERE id = ?', [transform, req.params.mediaId]);
+    await syncProductsAfterChange({ sourceProductId: Number(req.params.id), sourceBranchId: branchId, scope: 'media' });
     res.json({ success: true });
   } catch (error) { next(error); }
 });
@@ -835,6 +845,7 @@ router.post('/:id/variants/:variantId/photo-data', authorize('owner', 'manager',
       const [ref] = await db.execute('SELECT COUNT(*) AS cnt FROM product_photos WHERE path = ?', [item.path]);
       if (Number(ref[0]?.cnt || 0) === 0) await removeMedia(item.path);
     }
+    await syncProductsAfterChange({ sourceProductId: Number(req.params.id), sourceBranchId: branchId, scope: 'variant_photo' });
     res.status(201).json({ success: true, data: { path: publicPath } });
   } catch (error) { next(error); }
 });
@@ -866,6 +877,7 @@ router.post('/', authorize('owner', 'manager', 'admin', 'gudang'), async (req, r
     for (const variant of variants) variantIds.push(await insertProductVariant(connection, result.insertId, variant));
     await syncVariantColorsAcrossStores(result.insertId, branchId, connection);
     await connection.commit();
+    await syncProductsAfterChange({ sourceProductId: result.insertId, sourceBranchId: branchId, scope: 'create' });
     res.status(201).json({ success: true, data: { id: result.insertId, variant_ids: variantIds } });
   } catch (error) {
     if (connection) await connection.rollback();
@@ -1001,6 +1013,7 @@ router.put('/:id', authorize('owner', 'manager', 'admin', 'gudang'), async (req,
       : `Produk ${name.trim()} diperbarui`;
     await connection.execute('INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)', [req.user.id, priceChanged ? 'product_price_update' : 'product_update', desc, req.ip, req.get('user-agent') || null]);
     await connection.commit();
+    await syncProductsAfterChange({ sourceProductId: Number(req.params.id), sourceBranchId: branchId, scope: 'update' });
     res.json({ success: true, data: { id: Number(req.params.id), variant_ids: variantIds } });
   } catch (error) {
     if (connection) await connection.rollback();

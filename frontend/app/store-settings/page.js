@@ -24,13 +24,14 @@ const TABS = [
   { key: 'ongkir', label: 'Ongkir' },
   { key: 'pajak', label: 'Pajak & harga' },
   { key: 'notifikasi', label: 'Notifikasi' },
+  { key: 'sinkronisasi', label: 'Sinkronisasi produk' },
   { key: 'administrasi', label: 'Administrasi' },
 ];
 
 const SETTINGS_GROUPS = [
   { label: 'Toko', keys: ['identitas', 'landing'] },
   { label: 'Operasional', keys: ['penjualan', 'struk', 'template'] },
-  { label: 'Layanan & administrasi', keys: ['ongkir', 'pajak', 'notifikasi', 'administrasi'] },
+  { label: 'Layanan & administrasi', keys: ['ongkir', 'pajak', 'notifikasi', 'sinkronisasi', 'administrasi'] },
 ];
 
 const TEMPLATE_TOGGLES = [
@@ -95,6 +96,21 @@ export default function StoreSettingsPage() {
   const [originResults, setOriginResults] = useState([]);
   const [originLoading, setOriginLoading] = useState(false);
   const [newBranch, setNewBranch] = useState({ name: '', address: '', phone: '', email: '', source_branch_id: '', price_multiplier: '1', clone_photos: true });
+  const [syncRules, setSyncRules] = useState([]);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [syncRunningId, setSyncRunningId] = useState('');
+  const [syncSavingId, setSyncSavingId] = useState('');
+  const [syncSummary, setSyncSummary] = useState('');
+  const [newSyncRule, setNewSyncRule] = useState({
+    source_branch_id: '',
+    target_branch_id: '',
+    is_enabled: true,
+    sync_media: true,
+    sync_variants: true,
+    sync_info: true,
+    sync_price: false,
+    sync_create: true,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState('');
@@ -191,6 +207,25 @@ export default function StoreSettingsPage() {
     return () => controller.abort();
   }, [isOwner, tab]);
 
+  const loadSyncRules = useCallback(async () => {
+    setSyncLoading(true);
+    try {
+      const response = await fetch(`${api}/settings/product-sync`, { headers: headers() });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Gagal memuat aturan sinkronisasi');
+      setSyncRules(Array.isArray(body.data) ? body.data : []);
+    } catch (loadError) {
+      setError(loadError.message);
+    } finally {
+      setSyncLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOwner || tab !== 'sinkronisasi') return;
+    loadSyncRules();
+  }, [isOwner, tab, loadSyncRules]);
+
   async function changeBranch(value) {
     setBranch(value);
     setMessage('');
@@ -257,6 +292,137 @@ export default function StoreSettingsPage() {
     } catch (cause) {
       setCatalogSourceError(cause.message);
     } finally { setSaving(false); }
+  }
+
+  function updateSyncRuleField(ruleId, field, value) {
+    setSyncRules((current) => current.map((item) => (item.id === ruleId ? { ...item, [field]: value } : item)));
+  }
+
+  async function saveSyncRule(rule) {
+    setSyncSavingId(String(rule.id));
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch(`${api}/settings/product-sync`, {
+        method: 'PUT',
+        headers: headers(),
+        body: JSON.stringify({
+          source_branch_id: Number(rule.source_branch_id),
+          target_branch_id: Number(rule.target_branch_id),
+          is_enabled: Boolean(rule.is_enabled),
+          sync_media: Boolean(rule.sync_media),
+          sync_variants: Boolean(rule.sync_variants),
+          sync_info: Boolean(rule.sync_info),
+          sync_price: Boolean(rule.sync_price),
+          sync_create: Boolean(rule.sync_create),
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Gagal menyimpan aturan sinkronisasi');
+      setSyncRules((current) => current.map((item) => (item.id === rule.id ? body.data : item)));
+      setMessage(`Aturan sinkronisasi ${rule.source_branch_name} → ${rule.target_branch_name} tersimpan.`);
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setSyncSavingId('');
+    }
+  }
+
+  async function runSyncRule(rule) {
+    setSyncRunningId(String(rule.id));
+    setError('');
+    setMessage('');
+    setSyncSummary('');
+    try {
+      const response = await fetch(`${api}/settings/product-sync/run`, {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({
+          rule_id: rule.id,
+          sync_media: Boolean(rule.sync_media),
+          sync_variants: Boolean(rule.sync_variants),
+          sync_info: Boolean(rule.sync_info),
+          sync_price: Boolean(rule.sync_price),
+          sync_create: Boolean(rule.sync_create),
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Gagal menyamakan produk');
+      const d = body.data || {};
+      const parts = [
+        `${d.updated || 0} produk diperbarui`,
+        `${d.created || 0} produk baru dibuat`,
+        `${d.files_copied || 0} file foto/video disalin`,
+        `${d.variants_synced || 0} varian disamakan`,
+      ];
+      if (d.skipped_no_target) parts.push(`${d.skipped_no_target} dilewati (belum ada di target)`);
+      if (Array.isArray(d.errors) && d.errors.length) parts.push(`${d.errors.length} batch gagal`);
+      setSyncSummary(`Hasil sinkronisasi ${rule.source_branch_name} → ${rule.target_branch_name}: ${parts.join(', ')}.`);
+      await loadSyncRules();
+    } catch (runError) {
+      setError(runError.message);
+    } finally {
+      setSyncRunningId('');
+    }
+  }
+
+  async function deleteSyncRule(rule) {
+    if (!confirm(`Hapus aturan sinkronisasi ${rule.source_branch_name} → ${rule.target_branch_name}?`)) return;
+    setSyncSavingId(String(rule.id));
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch(`${api}/settings/product-sync/${rule.id}`, { method: 'DELETE', headers: headers() });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Gagal menghapus aturan');
+      setSyncRules((current) => current.filter((item) => item.id !== rule.id));
+      setMessage('Aturan sinkronisasi dihapus.');
+    } catch (delError) {
+      setError(delError.message);
+    } finally {
+      setSyncSavingId('');
+    }
+  }
+
+  async function createSyncRule(event) {
+    event.preventDefault();
+    setSyncSavingId('new');
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch(`${api}/settings/product-sync`, {
+        method: 'PUT',
+        headers: headers(),
+        body: JSON.stringify({
+          source_branch_id: Number(newSyncRule.source_branch_id),
+          target_branch_id: Number(newSyncRule.target_branch_id),
+          is_enabled: Boolean(newSyncRule.is_enabled),
+          sync_media: Boolean(newSyncRule.sync_media),
+          sync_variants: Boolean(newSyncRule.sync_variants),
+          sync_info: Boolean(newSyncRule.sync_info),
+          sync_price: Boolean(newSyncRule.sync_price),
+          sync_create: Boolean(newSyncRule.sync_create),
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Gagal menambah aturan sinkronisasi');
+      await loadSyncRules();
+      setNewSyncRule({
+        source_branch_id: '',
+        target_branch_id: '',
+        is_enabled: true,
+        sync_media: true,
+        sync_variants: true,
+        sync_info: true,
+        sync_price: false,
+        sync_create: true,
+      });
+      setMessage('Aturan sinkronisasi ditambahkan.');
+    } catch (createError) {
+      setError(createError.message);
+    } finally {
+      setSyncSavingId('');
+    }
   }
 
   function saveLanding() {
@@ -1078,6 +1244,133 @@ export default function StoreSettingsPage() {
           </label>
           <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan notifikasi'}</button></div>
         </form>
+      )}
+
+      {!loading && tab === 'sinkronisasi' && isOwner && (
+        <>
+          <section className="panel">
+            <h2>Sinkronisasi produk antar cabang</h2>
+            <p className="muted" style={{ marginBottom: 0 }}>
+              Samakan foto produk, foto varian, video, varian, atau info produk dari cabang sumber (mis. Gudang Utama) ke cabang tujuan (mis. Blok B).
+              Klik <strong>Samakan Sekarang</strong> untuk menyamakan data yang sudah ada, dan aktifkan <strong>Sinkronisasi Otomatis</strong> agar setiap perubahan di cabang sumber langsung ikut berubah di cabang tujuan.
+              <strong> Stok tiap cabang tetap terpisah</strong> dan tidak pernah ikut disinkronkan.
+            </p>
+            {syncSummary && <p className="message" role="status" style={{ marginTop: '.75rem', marginBottom: 0 }}>{syncSummary}</p>}
+          </section>
+
+          {syncLoading && <p className="muted">Memuat aturan sinkronisasi…</p>}
+
+          {!syncLoading && syncRules.map((rule) => {
+            const busy = syncSavingId === String(rule.id) || syncRunningId === String(rule.id);
+            return (
+              <section key={rule.id} className="panel">
+                <div className="section-heading">
+                  <div>
+                    <h2 style={{ marginBottom: 4 }}>{rule.source_branch_name} → {rule.target_branch_name}</h2>
+                    <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-sm)' }}>
+                      Terakhir disamakan: {rule.last_synced_at ? new Date(rule.last_synced_at).toLocaleString('id-ID') : 'Belum pernah'}
+                    </p>
+                  </div>
+                  <span className={`status ${rule.is_enabled ? 'paid' : 'pending'}`}>
+                    {rule.is_enabled ? 'Otomatis Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.6rem', margin: '.75rem 0 1rem' }}>
+                  <label className="receipt-toggle">
+                    <input type="checkbox" checked={Boolean(rule.is_enabled)} disabled={busy} onChange={(e) => updateSyncRuleField(rule.id, 'is_enabled', e.target.checked)} />
+                    Aktifkan sinkronisasi otomatis
+                  </label>
+                  <label className="receipt-toggle">
+                    <input type="checkbox" checked={Boolean(rule.sync_media)} disabled={busy} onChange={(e) => updateSyncRuleField(rule.id, 'sync_media', e.target.checked)} />
+                    Foto produk, foto varian &amp; video
+                  </label>
+                  <label className="receipt-toggle">
+                    <input type="checkbox" checked={Boolean(rule.sync_variants)} disabled={busy} onChange={(e) => updateSyncRuleField(rule.id, 'sync_variants', e.target.checked)} />
+                    Varian (warna &amp; ukuran)
+                  </label>
+                  <label className="receipt-toggle">
+                    <input type="checkbox" checked={Boolean(rule.sync_info)} disabled={busy} onChange={(e) => updateSyncRuleField(rule.id, 'sync_info', e.target.checked)} />
+                    Info produk (nama, deskripsi, kategori, berat)
+                  </label>
+                  <label className="receipt-toggle">
+                    <input type="checkbox" checked={Boolean(rule.sync_price)} disabled={busy} onChange={(e) => updateSyncRuleField(rule.id, 'sync_price', e.target.checked)} />
+                    Harga jual, modal &amp; harga grosir
+                  </label>
+                  <label className="receipt-toggle">
+                    <input type="checkbox" checked={Boolean(rule.sync_create)} disabled={busy} onChange={(e) => updateSyncRuleField(rule.id, 'sync_create', e.target.checked)} />
+                    Buat produk baru jika belum ada
+                  </label>
+                </div>
+
+                <div className="form-actions">
+                  <button type="button" disabled={busy} onClick={() => saveSyncRule(rule)}>
+                    {syncSavingId === String(rule.id) ? 'Menyimpan…' : 'Simpan aturan'}
+                  </button>
+                  <button type="button" className="secondary" disabled={busy} onClick={() => runSyncRule(rule)}>
+                    {syncRunningId === String(rule.id) ? 'Menyamakan…' : 'Samakan Sekarang'}
+                  </button>
+                  <button type="button" className="danger" disabled={busy} onClick={() => deleteSyncRule(rule)}>
+                    Hapus
+                  </button>
+                </div>
+              </section>
+            );
+          })}
+
+          <form className="panel" onSubmit={createSyncRule}>
+            <h2>Tambah aturan sinkronisasi</h2>
+            <div className="two-fields">
+              <label>Cabang sumber
+                <select required value={newSyncRule.source_branch_id} onChange={(e) => setNewSyncRule({ ...newSyncRule, source_branch_id: e.target.value })}>
+                  <option value="">Pilih cabang sumber</option>
+                  {stores.filter((item) => item.is_active !== 0 && item.is_active !== false).map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Cabang tujuan
+                <select required value={newSyncRule.target_branch_id} onChange={(e) => setNewSyncRule({ ...newSyncRule, target_branch_id: e.target.value })}>
+                  <option value="">Pilih cabang tujuan</option>
+                  {stores.filter((item) => item.is_active !== 0 && item.is_active !== false).map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.6rem', margin: '.75rem 0 1rem' }}>
+              <label className="receipt-toggle">
+                <input type="checkbox" checked={newSyncRule.is_enabled} onChange={(e) => setNewSyncRule({ ...newSyncRule, is_enabled: e.target.checked })} />
+                Aktifkan sinkronisasi otomatis
+              </label>
+              <label className="receipt-toggle">
+                <input type="checkbox" checked={newSyncRule.sync_media} onChange={(e) => setNewSyncRule({ ...newSyncRule, sync_media: e.target.checked })} />
+                Foto produk, foto varian &amp; video
+              </label>
+              <label className="receipt-toggle">
+                <input type="checkbox" checked={newSyncRule.sync_variants} onChange={(e) => setNewSyncRule({ ...newSyncRule, sync_variants: e.target.checked })} />
+                Varian (warna &amp; ukuran)
+              </label>
+              <label className="receipt-toggle">
+                <input type="checkbox" checked={newSyncRule.sync_info} onChange={(e) => setNewSyncRule({ ...newSyncRule, sync_info: e.target.checked })} />
+                Info produk (nama, deskripsi, kategori, berat)
+              </label>
+              <label className="receipt-toggle">
+                <input type="checkbox" checked={newSyncRule.sync_price} onChange={(e) => setNewSyncRule({ ...newSyncRule, sync_price: e.target.checked })} />
+                Harga jual, modal &amp; harga grosir
+              </label>
+              <label className="receipt-toggle">
+                <input type="checkbox" checked={newSyncRule.sync_create} onChange={(e) => setNewSyncRule({ ...newSyncRule, sync_create: e.target.checked })} />
+                Buat produk baru jika belum ada
+              </label>
+            </div>
+            <div className="form-actions">
+              <button type="submit" disabled={syncSavingId === 'new'}>
+                {syncSavingId === 'new' ? 'Menyimpan…' : 'Tambah aturan'}
+              </button>
+            </div>
+          </form>
+        </>
       )}
 
       {!loading && tab === 'administrasi' && isOwner && (

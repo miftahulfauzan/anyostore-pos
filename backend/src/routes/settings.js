@@ -5,6 +5,7 @@ const { authenticate, authorize } = require('../auth');
 const { parseCatalogMinStock, isCatalogLowStockMode, readCatalogStockSettings } = require('../catalog-stock-settings');
 const { catalogRuleValidators, readCatalogRules } = require('../catalog-rules');
 const { assertValidUpload, createMediaUpload, decodeDataUpload, discardUploadedFile, persistUploadedFile, removeMedia, copyMediaFile } = require('../media-storage');
+const { runBulkProductSync } = require('../product-sync');
 
 const router = express.Router();
 router.use(authenticate);
@@ -577,6 +578,135 @@ router.put('/catalog-sources', authorize('owner'), async (req, res, next) => {
        ON DUPLICATE KEY UPDATE branch_id=VALUES(branch_id)`, ids,
     );
     res.json({ success: true, data: { grosir, reseller } });
+  } catch (error) { next(error); }
+});
+
+router.get('/product-sync', authorize('owner'), async (_req, res, next) => {
+  try {
+    const [rows] = await db.execute(
+      `SELECT r.id, r.source_branch_id, r.target_branch_id,
+              s.name AS source_branch_name, t.name AS target_branch_name,
+              r.is_enabled, r.sync_media, r.sync_variants, r.sync_info, r.sync_price, r.sync_create,
+              r.last_synced_at, r.updated_at
+       FROM product_sync_rules r
+       JOIN branches s ON s.id = r.source_branch_id
+       JOIN branches t ON t.id = r.target_branch_id
+       ORDER BY r.id`,
+    );
+    res.json({ success: true, data: rows });
+  } catch (error) { next(error); }
+});
+
+router.put('/product-sync', authorize('owner'), async (req, res, next) => {
+  try {
+    const sourceBranchId = Number(req.body.source_branch_id);
+    const targetBranchId = Number(req.body.target_branch_id);
+    if (!Number.isInteger(sourceBranchId) || sourceBranchId < 1 || !Number.isInteger(targetBranchId) || targetBranchId < 1) {
+      return res.status(400).json({ success: false, message: 'Cabang sumber dan target wajib dipilih.' });
+    }
+    if (sourceBranchId === targetBranchId) {
+      return res.status(400).json({ success: false, message: 'Cabang sumber dan target tidak boleh sama.' });
+    }
+    const [branches] = await db.execute(
+      'SELECT id FROM branches WHERE is_active = TRUE AND id IN (?, ?)',
+      [sourceBranchId, targetBranchId],
+    );
+    if (branches.length < 2) {
+      return res.status(400).json({ success: false, message: 'Cabang sumber dan target harus aktif.' });
+    }
+
+    const isEnabled = req.body.is_enabled !== false;
+    const syncMedia = req.body.sync_media !== false;
+    const syncVariants = req.body.sync_variants !== false;
+    const syncInfo = req.body.sync_info !== false;
+    const syncPrice = req.body.sync_price === true;
+    const syncCreate = req.body.sync_create !== false;
+
+    await db.execute(
+      `INSERT INTO product_sync_rules
+         (source_branch_id, target_branch_id, is_enabled, sync_media, sync_variants, sync_info, sync_price, sync_create)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         is_enabled = VALUES(is_enabled),
+         sync_media = VALUES(sync_media),
+         sync_variants = VALUES(sync_variants),
+         sync_info = VALUES(sync_info),
+         sync_price = VALUES(sync_price),
+         sync_create = VALUES(sync_create)`,
+      [sourceBranchId, targetBranchId, isEnabled, syncMedia, syncVariants, syncInfo, syncPrice, syncCreate],
+    );
+
+    const [rows] = await db.execute(
+      `SELECT r.id, r.source_branch_id, r.target_branch_id,
+              s.name AS source_branch_name, t.name AS target_branch_name,
+              r.is_enabled, r.sync_media, r.sync_variants, r.sync_info, r.sync_price, r.sync_create,
+              r.last_synced_at, r.updated_at
+       FROM product_sync_rules r
+       JOIN branches s ON s.id = r.source_branch_id
+       JOIN branches t ON t.id = r.target_branch_id
+       WHERE r.source_branch_id = ? AND r.target_branch_id = ?`,
+      [sourceBranchId, targetBranchId],
+    );
+    res.json({ success: true, data: rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.delete('/product-sync/:id', authorize('owner'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ success: false, message: 'ID aturan tidak valid.' });
+    }
+    const [result] = await db.execute('DELETE FROM product_sync_rules WHERE id = ?', [id]);
+    if (!result.affectedRows) return res.status(404).json({ success: false, message: 'Aturan tidak ditemukan.' });
+    res.json({ success: true });
+  } catch (error) { next(error); }
+});
+
+router.post('/product-sync/run', authorize('owner'), async (req, res, next) => {
+  try {
+    let sourceBranchId = Number(req.body.source_branch_id);
+    let targetBranchId = Number(req.body.target_branch_id);
+    let ruleId = req.body.rule_id ? Number(req.body.rule_id) : null;
+    let options = {
+      sync_media: req.body.sync_media !== false,
+      sync_variants: req.body.sync_variants !== false,
+      sync_info: req.body.sync_info === true,
+      sync_price: req.body.sync_price === true,
+      sync_create: req.body.sync_create === true,
+    };
+
+    if (ruleId) {
+      if (!Number.isInteger(ruleId) || ruleId < 1) {
+        return res.status(400).json({ success: false, message: 'ID aturan tidak valid.' });
+      }
+      const [rules] = await db.execute('SELECT * FROM product_sync_rules WHERE id = ?', [ruleId]);
+      if (!rules[0]) return res.status(404).json({ success: false, message: 'Aturan sinkronisasi tidak ditemukan.' });
+      sourceBranchId = rules[0].source_branch_id;
+      targetBranchId = rules[0].target_branch_id;
+      options = {
+        sync_media: req.body.sync_media !== undefined ? Boolean(req.body.sync_media) : Boolean(rules[0].sync_media),
+        sync_variants: req.body.sync_variants !== undefined ? Boolean(req.body.sync_variants) : Boolean(rules[0].sync_variants),
+        sync_info: req.body.sync_info !== undefined ? Boolean(req.body.sync_info) : Boolean(rules[0].sync_info),
+        sync_price: req.body.sync_price !== undefined ? Boolean(req.body.sync_price) : Boolean(rules[0].sync_price),
+        sync_create: req.body.sync_create !== undefined ? Boolean(req.body.sync_create) : Boolean(rules[0].sync_create),
+      };
+    }
+
+    if (!Number.isInteger(sourceBranchId) || sourceBranchId < 1 || !Number.isInteger(targetBranchId) || targetBranchId < 1) {
+      return res.status(400).json({ success: false, message: 'Cabang sumber dan target wajib dipilih.' });
+    }
+    if (sourceBranchId === targetBranchId) {
+      return res.status(400).json({ success: false, message: 'Cabang sumber dan target tidak boleh sama.' });
+    }
+
+    const summary = await runBulkProductSync({
+      sourceBranchId,
+      targetBranchId,
+      options,
+      ruleId,
+    });
+    res.json({ success: true, data: summary });
   } catch (error) { next(error); }
 });
 
