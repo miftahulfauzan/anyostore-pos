@@ -9054,6 +9054,11 @@ html[data-motion="off"] .mutation-chart-line {
 }
 .dashboard-recent,
 .store-summary { border-radius: 16px; }
+.app-content > .dashboard-recent,
+.app-content > .store-summary {
+  max-width: 1440px;
+  margin-inline: auto;
+}
 
 .dark .dashboard-apk-dashboard .dashboard-apk-card { border-color: rgba(148, 163, 184, .18); background: #1e293b; box-shadow: none; }
 .dark .dashboard-apk-dashboard .dashboard-report-heading h2 { color: #f1f5f9; }
