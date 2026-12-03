@@ -195,8 +195,8 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
             return <span key={color} className="pcard-swatch" style={{ background: sampled || fallbackVariantSwatch(color) }} title={color} aria-label={`Warna ${color}`} />;
           })}
           {colors.length === 1 && <span className="pcard-color-label">{colors[0]}</span>}
-          {colors.length > 1 && colors.length <= 3 && <span className="pcard-color-label">{colors.length} warna</span>}
-          {colors.length > 3 && <span className="pcard-color-label">+{colors.length - 3}</span>}
+          {colors.length > 1 && colors.length <= 5 && <span className="pcard-color-label">{colors.length} warna</span>}
+          {colors.length > 5 && <span className="pcard-color-label">+{colors.length - 5}</span>}
           {colors.length === 0 && hasVariants && <span className="pcard-color-label">Ada varian</span>}
         </div>
         {onAdd ? (
