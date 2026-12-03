@@ -927,30 +927,36 @@ a, .photo-upload { color:var(--expressive-secondary); }
 .product-photo { border-radius: 6px; background: #f1f5f9; }
 .product-select-control {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: 4px;
+  left: 4px;
   z-index: 2;
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   margin: 0;
   place-items: center;
-  border: 1px solid rgba(15, 23, 42, .16);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, .92);
-  box-shadow: 0 1px 6px rgba(15, 23, 42, .16);
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  opacity: .72;
   cursor: pointer;
+  transition: opacity .15s ease;
+}
+.product-select-control:hover,
+.product-select-control:has(input:checked) {
+  opacity: 1;
 }
 .product-select-control::after {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: -9px;
 }
 .product-select-control input[type="checkbox"] {
-  width: 14px !important;
-  height: 14px !important;
-  min-width: 14px !important;
-  min-height: 14px !important;
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  min-height: 15px !important;
   margin: 0 !important;
   padding: 0 !important;
   accent-color: var(--primary);
@@ -6969,24 +6975,25 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
   /* Kontrol pilih produk di kartu kecil: perkecil supaya tidak menutupi foto
      utama, tetapi area sentuh tetap 36px lewat lapisan transparan ::after. */
   .product-photo > .product-select-control {
-    top: 4px;
-    left: 4px;
-    width: 20px;
-    height: 20px;
-    border-radius: 5px;
-    background: rgba(255, 255, 255, .86);
-    box-shadow: 0 1px 4px rgba(15, 23, 42, .16);
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
   }
   .product-photo > .product-select-control input[type="checkbox"] {
-    width: 12px !important;
-    height: 12px !important;
-    min-width: 12px !important;
-    min-height: 12px !important;
+    width: 13px !important;
+    height: 13px !important;
+    min-width: 13px !important;
+    min-height: 13px !important;
   }
   .product-photo > .product-select-control::after {
     content: '';
     position: absolute;
-    inset: -8px;
+    inset: -11px;
   }
   .product-list.grid-view .product-photo { aspect-ratio: 1 / 1; }
   .product-list.grid-view .product-card__identity strong {

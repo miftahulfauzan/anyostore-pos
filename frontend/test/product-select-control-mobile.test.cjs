@@ -32,21 +32,22 @@ function mediaBlocks(maxWidth) {
   return blocks.join('\n');
 }
 
-test('kontrol pilih produk compact 24 px di desktop dengan area klik 36 px', () => {
+test('kontrol pilih produk compact 18 px di desktop tanpa kotak putih dan area klik 36 px', () => {
   const base = css.slice(css.indexOf('.product-select-control {'), css.indexOf('.product-select-control input[type="checkbox"]'));
-  assert.match(base, /width: 24px;/);
-  assert.match(base, /height: 24px;/);
-  assert.match(base, /inset: -6px;/);
+  assert.match(base, /width: 18px;/);
+  assert.match(base, /height: 18px;/);
+  assert.match(base, /background: transparent;/);
+  assert.match(base, /inset: -9px;/);
 });
 
-test('di kartu HP 3 kolom, kontrol pilih diperkecil lagi menjadi 20 px agar tidak menutupi foto', () => {
+test('di kartu HP 3 kolom, kontrol pilih diperkecil menjadi 14 px tanpa kotak agar tidak menutupi foto', () => {
   const mobile = mediaBlocks(600);
   // Hanya kontrol yang menempel di foto; kontrol kolom (mode daftar) tidak diubah.
-  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*width: 20px;/);
-  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*height: 20px;/);
-  assert.match(mobile, /\.product-photo > \.product-select-control input\[type="checkbox"\] \{[^}]*width: 12px !important;/);
-  // Area sentuh tetap 36 px (20 px + 8 px di tiap sisi) supaya mudah ditekan.
-  assert.match(mobile, /\.product-photo > \.product-select-control::after \{[^}]*inset: -8px;/);
+  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*width: 14px;/);
+  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*height: 14px;/);
+  assert.match(mobile, /\.product-photo > \.product-select-control input\[type="checkbox"\] \{[^}]*width: 13px !important;/);
+  // Area sentuh tetap 36 px (14 px + 11 px di tiap sisi) supaya mudah ditekan.
+  assert.match(mobile, /\.product-photo > \.product-select-control::after \{[^}]*inset: -11px;/);
 });
 
 test('aturan pengecil berada setelah aturan dasar (kaskade menang)', () => {
