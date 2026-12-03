@@ -183,6 +183,14 @@ const cases = [
     },
   },
   {
+    file: 'preview-belum-dibayar.json',
+    description: 'Pratinjau dari halaman Pembayaran: kepala invoice tanpa nomor dan tanpa blok bayar.',
+    receipt: {
+      ...baseReceipt,
+      preview: true,
+    },
+  },
+  {
     file: 'invoice-offline-sementara.json',
     description: 'Struk transaksi offline: nomor sementara OFF-, tunai, tanpa created_at.',
     receipt: {

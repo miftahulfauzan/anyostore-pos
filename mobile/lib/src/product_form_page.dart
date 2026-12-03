@@ -79,6 +79,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
   final List<_TierRow> _tiers = [];
   final List<_PhotoItem> _photos = [];
   List<Map<String, dynamic>> _categories = [];
+  final _additionalCategoryIds = <int>{};
   String _categoryId = '';
   String _gender = 'unisex';
   bool _loading = true;
@@ -148,7 +149,14 @@ class _ProductFormPageState extends State<ProductFormPage> {
     _cost.text = (asNumSafe(d['cost'])).toStringAsFixed(0);
     _minStock.text = (asNumSafe(d['min_stock'])).toStringAsFixed(0);
     _description.text = d['description']?.toString() ?? '';
-    _categoryId = '${d['category_id']}';
+    _categoryId = d['category_id']?.toString() ?? '';
+    final ids = d['category_ids'];
+    if (ids is List) {
+      _additionalCategoryIds.addAll(ids
+          .map((id) => int.tryParse('$id'))
+          .whereType<int>()
+          .where((id) => '$id' != _categoryId));
+    }
     _gender = d['gender']?.toString() ?? 'unisex';
     for (final v in (d['variants'] as List?) ?? []) {
       final m = v as Map<String, dynamic>;
@@ -230,8 +238,9 @@ class _ProductFormPageState extends State<ProductFormPage> {
   }
 
   Future<void> _save() async {
+    final categoryId = int.tryParse(_categoryId);
     if (_name.text.trim().isEmpty ||
-        _categoryId.isEmpty ||
+        categoryId == null ||
         _price.text.trim().isEmpty) {
       _snack('Nama, kategori, dan harga jual wajib diisi');
       return;
@@ -242,7 +251,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
     final body = <String, dynamic>{
       'branch_id': widget.branchId,
       'name': _name.text.trim(),
-      'category_id': int.tryParse(_categoryId),
+      'category_id': categoryId,
+      'category_ids': [categoryId, ..._additionalCategoryIds],
       'sku': _sku.text.trim().isEmpty ? null : _sku.text.trim(),
       'barcode': _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
       'price': double.tryParse(_price.text.replaceAll('.', '')) ?? 0,
@@ -361,15 +371,64 @@ class _ProductFormPageState extends State<ProductFormPage> {
                     const SizedBox(height: 10),
                     AppSelectField<String>(
                       value: _categoryId,
-                      decoration: _dec('Kategori *'),
+                      decoration: _dec('Kategori utama *'),
                       items: [
                         for (final c in _categories)
                           DropdownMenuItem(
                               value: '${c['id']}',
                               child: Text(c['name']?.toString() ?? '')),
                       ],
-                      onChanged: (v) => setState(() => _categoryId = v ?? ''),
+                      onChanged: _saving
+                          ? null
+                          : (v) => setState(() {
+                                final previous = int.tryParse(_categoryId);
+                                _categoryId = v ?? '';
+                                final promoted = _additionalCategoryIds
+                                    .remove(int.tryParse(_categoryId));
+                                if (promoted && previous != null) {
+                                  _additionalCategoryIds.add(previous);
+                                }
+                              }),
                     ),
+                    if (_categories.any((c) => '${c['id']}' != _categoryId))
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(_additionalCategoryIds.isEmpty
+                            ? 'Kategori tambahan'
+                            : 'Kategori tambahan (${_additionalCategoryIds.length})'),
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                for (final category in _categories)
+                                  if ('${category['id']}' != _categoryId)
+                                    FilterChip(
+                                      label: Text('${category['name']}'),
+                                      selected: _additionalCategoryIds
+                                          .contains(category['id']),
+                                      onSelected: _saving
+                                          ? null
+                                          : (selected) {
+                                              final id = category['id'] as int;
+                                              setState(() {
+                                                if (selected) {
+                                                  _additionalCategoryIds
+                                                      .add(id);
+                                                } else {
+                                                  _additionalCategoryIds
+                                                      .remove(id);
+                                                }
+                                              });
+                                            },
+                                    ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     const SizedBox(height: 10),
                     Row(
                       children: [

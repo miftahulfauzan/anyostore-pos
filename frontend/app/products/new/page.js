@@ -9,7 +9,6 @@ import ProductCategoriesField from '../ProductCategoriesField';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const emptyForm = { name: '', category_id: '', additionalCategoryIds: [], sku: '', barcode: '', price: '', cost: '', min_stock: '5', weight_gram: '0', gender: 'unisex', description: '' };
-const emptyVariant = () => ({ color: '', size: '', sku: '', barcode: '', price: '' });
 
 export default function NewProductPage() {
   const [categories, setCategories] = useState([]);
@@ -21,7 +20,8 @@ export default function NewProductPage() {
   const [videoFile, setVideoFile] = useState(null);
   const [videoPreview, setVideoPreview] = useState('');
   const [videoProgress, setVideoProgress] = useState(null);
-  const [recoveryProductId, setRecoveryProductId] = useState(null);
+  const [mediaRecovery, setMediaRecovery] = useState(null);
+  const canRetryVariantPhoto = Boolean(mediaRecovery?.uploads[0]?.variantPhoto);
   const [tiers, setTiers] = useState([]);
   const [variants, setVariants] = useState([]);
   const headers = () => ({ 'Content-Type': 'application/json'});
@@ -141,42 +141,45 @@ export default function NewProductPage() {
     if (video) chooseVideo(video);
   }
   function updateTier(index, key, value) { setTiers((current) => current.map((tier, itemIndex) => itemIndex === index ? { ...tier, [key]: value } : tier)); }
-  function updateVariant(index, key, value) { setVariants((current) => current.map((variant, itemIndex) => itemIndex === index ? { ...variant, [key]: value } : variant)); }
 
   async function submit(event) {
     event.preventDefault();
-    if (recoveryProductId) return;
+    if (saving || (mediaRecovery && !canRetryVariantPhoto)) return;
     const formElement = event.currentTarget;
     setSaving(true);
     setMessage('');
-    let createdProductId = null;
+    let createdProductId = mediaRecovery?.productId;
+    let uploads = mediaRecovery ? [...mediaRecovery.uploads] : [];
+    const hasVariantPhotos = variants.some((variant) => variant.photoFile);
+    const hasProductMedia = imageFiles.some(Boolean) || Boolean(videoFile);
     try {
-      const { additionalCategoryIds, ...productForm } = form;
-      const response = await fetch(`${apiUrl}/products`, {
-        method: 'POST',
-        headers: headers(),
-        body: JSON.stringify({ ...productForm, category_id: Number(form.category_id), category_ids: [form.category_id, ...additionalCategoryIds].map(Number), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants: variants.map(({ photoFile, ...variant }) => variant) }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.message || 'Gagal menyimpan produk');
-      createdProductId = body.data.id;
-      const hasVariantPhotos = variants.some((variant) => variant.photoFile);
-      if (hasVariantPhotos && body.data.variant_ids?.length !== variants.length) {
-        throw new Error('ID varian belum tersedia. Buka produk untuk mengunggah foto varian.');
+      if (!createdProductId) {
+        const { additionalCategoryIds, ...productForm } = form;
+        const response = await fetch(`${apiUrl}/products`, {
+          method: 'POST',
+          headers: headers(),
+          body: JSON.stringify({ ...productForm, category_id: Number(form.category_id), category_ids: [form.category_id, ...additionalCategoryIds].map(Number), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants: variants.map(({ photoFile, ...variant }) => variant) }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.message || 'Gagal menyimpan produk');
+        createdProductId = body.data.id;
+        const productUrl = `${apiUrl}/products/${createdProductId}`;
+        if (hasVariantPhotos && body.data.variant_ids?.length !== variants.length) {
+          throw new Error('ID varian belum tersedia. Buka produk untuk mengunggah foto varian.');
+        }
+        // Upload Foto 1 after the other product images so it becomes the cover.
+        const selectedMedia = [...imageFiles.filter(Boolean).reverse(), ...(videoFile ? [videoFile] : [])];
+        variants.forEach(({ photoFile }, index) => {
+          if (photoFile) uploads.push({ file: photoFile, url: `${productUrl}/variants/${body.data.variant_ids[index]}/photo-data`, variantPhoto: true });
+        });
+        uploads.push(...selectedMedia.map((file) => ({ file, url: `${productUrl}/media-data` })));
       }
-      for (let index = 0; index < variants.length; index += 1) {
-        const file = variants[index].photoFile;
-        if (!file) continue;
-        await uploadMediaData(`${apiUrl}/products/${createdProductId}/variants/${body.data.variant_ids[index]}/photo-data`, file);
-      }
-      // Upload the first selected photo last because every newly uploaded photo
-      // becomes primary on the server. The user's Foto 1 remains the cover.
-      const selectedMedia = [...imageFiles.filter(Boolean).reverse(), ...(videoFile ? [videoFile] : [])];
-      for (const file of selectedMedia) {
+      while (uploads.length) {
+        const { file, url } = uploads[0];
         if (isVideoFile(file)) {
           setVideoProgress({ phase: 'uploading', percent: 0 });
           await uploadMediaData(
-            `${apiUrl}/products/${body.data.id}/media-data`,
+            url,
             file,
             {
               onProgress: (percent) => setVideoProgress({ phase: 'uploading', percent }),
@@ -185,8 +188,9 @@ export default function NewProductPage() {
           );
           setVideoProgress(null);
         } else {
-          await uploadMediaData(`${apiUrl}/products/${body.data.id}/media-data`, file);
+          await uploadMediaData(url, file);
         }
+        uploads.shift();
       }
       setForm(emptyForm);
       setImageFiles(Array(10).fill(null));
@@ -195,12 +199,13 @@ export default function NewProductPage() {
       setVideoPreview('');
       setTiers([]);
       setVariants([]);
-      setRecoveryProductId(null);
+      setMediaRecovery(null);
       formElement.reset();
-      setMessage(selectedMedia.length || hasVariantPhotos ? 'Produk, varian, foto, dan video berhasil disimpan.' : 'Produk dan varian berhasil disimpan.');
+      if (hasProductMedia) setMessage('Produk, varian, foto, dan video berhasil disimpan.');
+      else setMessage(hasVariantPhotos ? 'Produk dan foto varian berhasil disimpan.' : 'Produk dan varian berhasil disimpan.');
     } catch (error) {
       if (createdProductId) {
-        setRecoveryProductId(createdProductId);
+        setMediaRecovery({ productId: createdProductId, uploads });
         setMessage(`Produk berhasil dibuat, tetapi media belum selesai diunggah: ${error.message}`);
       } else {
         setMessage(error.message);
@@ -307,17 +312,17 @@ export default function NewProductPage() {
             </div>
           </section>
           <label>Nama produk<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required autoFocus /></label>
-          <ProductCategoriesField categories={categories} form={form} setForm={setForm} disabled={saving || Boolean(recoveryProductId)} />
+          <ProductCategoriesField categories={categories} form={form} setForm={setForm} disabled={saving || Boolean(mediaRecovery)} />
           <div className="two-fields"><label>SKU<input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></label><label>Barcode<input value={form.barcode} onChange={(event) => setForm({ ...form, barcode: event.target.value })} /></label></div>
           <div className="two-fields"><label>Harga jual<input type="number" min="0" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></label><label>Harga beli<input type="number" min="0" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} /></label></div>
           <div className="two-fields"><label>Stok minimum<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: event.target.value })} required /></label><label>Berat (gram)<input type="number" min="0" value={form.weight_gram} onChange={(event) => setForm({ ...form, weight_gram: event.target.value })} placeholder="0" /></label></div>
           <div className="two-fields"><label>Target pengguna<select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="unisex">Unisex</option><option value="male">Pria</option><option value="female">Wanita</option><option value="kids">Anak</option></select></label></div>
           <label>Deskripsi<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={5} style={{ resize: 'vertical', minHeight: 100 }} /></label>
-          <ProductVariantsField variants={variants} setVariants={setVariants} setMessage={setMessage} disabled={saving || Boolean(recoveryProductId)} />
+          <ProductVariantsField variants={variants} setVariants={setVariants} setMessage={setMessage} disabled={saving || Boolean(mediaRecovery)} />
           <section className="wholesale-section"><div className="section-heading"><div><h3>Harga grosir</h3><p>Berlaku otomatis saat pembelian mencapai jumlah minimum.</p></div><button type="button" className="secondary small" onClick={() => setTiers((current) => [...current, { min_qty: '', max_qty: '', price: '' }])}>Tambah tingkat</button></div>{tiers.map((tier, index) => <div className="wholesale-row" key={index}><label>Min. qty<input type="number" min="1" value={tier.min_qty} onChange={(event) => updateTier(index, 'min_qty', event.target.value)} required /></label><label>Maks. qty<input type="number" min="1" value={tier.max_qty} onChange={(event) => updateTier(index, 'max_qty', event.target.value)} placeholder="Tanpa batas" /></label><label>Harga/unit<input type="number" min="0" value={tier.price} onChange={(event) => updateTier(index, 'price', event.target.value)} required /></label><button type="button" className="remove-tier" onClick={() => setTiers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Hapus</button></div>)}</section>
-          <div className="form-actions"><button type="submit" disabled={saving || Boolean(recoveryProductId)}>{saving ? 'Menyimpan…' : recoveryProductId ? 'Produk Sudah Dibuat' : 'Simpan Produk'}</button><a href="/products">Batal</a></div>
+          <div className="form-actions"><button type="submit" formNoValidate={canRetryVariantPhoto} disabled={saving || (Boolean(mediaRecovery) && !canRetryVariantPhoto)}>{saving ? 'Menyimpan…' : canRetryVariantPhoto ? 'Ulangi Unggah Foto Varian' : mediaRecovery ? 'Produk Sudah Dibuat' : 'Simpan Produk'}</button><a href="/products">Batal</a></div>
           {message && <p className="message" role="status">{message}</p>}
-          {recoveryProductId && <p className="message" role="status"><a href={`/products/${recoveryProductId}/edit`}>Buka produk untuk melanjutkan unggah media</a></p>}
+          {mediaRecovery && <p className="muted"><a href={`/products/${mediaRecovery.productId}/edit`}>Buka produk untuk melanjutkan unggah media</a></p>}
         </form>
       </section>
     </AppShell>

@@ -19,6 +19,7 @@ import 'inventory_page.dart';
 import 'more_page.dart';
 import 'offline_status.dart';
 import 'offline_store.dart';
+import 'product_categories.dart';
 import 'reports_page.dart';
 import 'sales_dashboard_page.dart';
 import 'format.dart';
@@ -468,8 +469,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     _api.activeBranchId = _isOwner ? branch : null;
     await PrinterService.setActiveBranch(branch);
 
-    // Buka aplikasi (bukan refresh): kalau sudah disinkron hari ini,
-    // langsung pakai cache lokal tanpa menyentuh server.
+    // Tampilkan cache langsung, lalu cek apakah pengelompokan produk berubah.
     if (!silent && _products.isEmpty) {
       try {
         final cached = await OfflineStore.loadProductsCache(branch);
@@ -482,29 +482,21 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
             _loading = false;
           });
           _lastProductsSync = cached['updated_at']?.toString() ?? '';
-          // Produk boleh tetap dari cache hari ini, tetapi urutan/warna kategori
-          // harus selalu disegarkan karena pengaturan kategori tidak mengubah
-          // products.updated_at.
-          if (cached['sync_date'] == todayWib()) {
-            final categories = await _fetchCategoryRows();
-            if (!isCurrent()) return;
-            if (categories != null) {
-              setState(() => _applyCategoryRows(categories));
-            }
-            return;
-          }
-          // Cache lama: tampil dulu (instant), refresh dari server di background.
+          force = force ||
+              _products.any((product) => !product.containsKey('category_ids'));
           silent = true;
         }
       } catch (_) {}
     }
 
+    final canReuseProducts =
+        silent && !force && _products.isNotEmpty && _lastProductsSync != null;
     if (!silent) {
       setState(() {
         _loading = true;
         _error = null;
       });
-    } else if (!force && _products.isNotEmpty && _lastProductsSync != null) {
+    } else if (canReuseProducts) {
       // Kategori punya sumber penyimpanan sendiri. Ambil dulu sebelum cek versi
       // produk karena reorder/warna tidak mengubah products.updated_at.
       final categories = await _fetchCategoryRows();
@@ -512,15 +504,20 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       if (categories != null) {
         setState(() => _applyCategoryRows(categories));
       }
-      // Cek versi produk setelah katalog kategori terbaru diterapkan.
-      try {
-        final v = await _client.productsVersion(branchId: branch);
-        if (!isCurrent()) return;
-        final ts = v['updated_at']?.toString() ?? '';
-        if (ts.isNotEmpty && ts == _lastProductsSync) return;
-      } catch (_) {}
     }
-    if (!mounted) return;
+
+    // Baca versi sebelum daftar supaya perubahan di sela kedua request
+    // tetap terdeteksi pada refresh berikutnya.
+    String productVersion = '';
+    try {
+      final version = await _client.productsVersion(branchId: branch);
+      productVersion = version['updated_at']?.toString() ?? '';
+    } catch (_) {}
+    if (!isCurrent()) return;
+    if (canReuseProducts &&
+        productVersion.isNotEmpty &&
+        productVersion == _lastProductsSync) return;
+
     try {
       final isOwner = context.read<AuthStore>().role == 'owner';
       final results = await Future.wait([
@@ -550,11 +547,9 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       };
       setState(() => _applyStoreData(storePayload));
       try {
-        final v = await _client.productsVersion(branchId: branch);
-        if (!isCurrent()) return;
-        _lastProductsSync = v['updated_at']?.toString() ?? '';
-        await OfflineStore.saveProductsCache(branch, jsonEncode(storePayload),
-            _lastProductsSync ?? '', todayWib());
+        _lastProductsSync = productVersion;
+        await OfflineStore.saveProductsCache(
+            branch, jsonEncode(storePayload), productVersion, todayWib());
       } catch (_) {}
       // Unduh varian produk cabang aktif untuk offline (tidak mengganggu UI).
     } on ApiException catch (e) {
@@ -671,13 +666,20 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
               (productCategoryName == null
                   ? null
                   : categoriesByName[productCategoryName]);
-      if (category == null) return Map<String, dynamic>.from(product);
+      final productCategories = product['categories'];
       return {
         ...product,
-        if (category.containsKey('name')) 'category_name': category['name'],
-        if (category.containsKey('color')) 'category_color': category['color'],
-        if (category.containsKey('sort_order'))
+        if (category != null && category.containsKey('name'))
+          'category_name': category['name'],
+        if (category != null && category.containsKey('color'))
+          'category_color': category['color'],
+        if (category != null && category.containsKey('sort_order'))
           'category_sort_order': category['sort_order'],
+        if (productCategories is List)
+          'categories': [
+            for (final entry in productCategories.whereType<Map>())
+              categoriesById[int.tryParse('${entry['id']}')] ?? entry,
+          ],
       };
     }).toList();
   }
@@ -938,7 +940,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _filteredProducts() {
     final q = _search.text.trim().toLowerCase();
     return _products.where((p) {
-      if (_category != null && p['category_name']?.toString() != _category) {
+      if (_category != null && !productCategoryNames(p).contains(_category)) {
         return false;
       }
       final name = (p['name'] ?? '').toString().toLowerCase();
@@ -1005,6 +1007,31 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     _previewTimer = Timer(const Duration(milliseconds: 150), _doPreview);
   }
 
+  Future<Map<String, dynamic>> _requestCartPreview({
+    bool receiptPreview = false,
+  }) =>
+      _client.previewTransaction({
+        'branch_id': _posBranchId ?? _branchId,
+        'customer_id': _customerId,
+        'items': [
+          for (final item in _cart)
+            {
+              'product_id': item.productId,
+              if (item.variantId != null) 'variant_id': item.variantId,
+              'quantity': item.qty,
+              if (item.priceOverride != null)
+                'price_override': item.priceOverride,
+            },
+        ],
+        'discount_type': _manualDiscount > 0 ? 'nominal' : 'none',
+        'discount_value': _manualDiscount,
+        if (receiptPreview) ...{
+          'receipt_preview': true,
+          'notes': _notesCtrl.text.trim(),
+          if (_isOwner) 'transaction_date': _transactionDate,
+        },
+      });
+
   Future<void> _doPreview() async {
     if (_cart.isEmpty) {
       if (mounted) setState(() => _preview = null);
@@ -1016,21 +1043,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     // 12 pcs masih tampil Rp760.000.
     final requestVersion = _cartVersion;
     try {
-      final items = _cart
-          .map((c) => {
-                'product_id': c.productId,
-                if (c.variantId != null) 'variant_id': c.variantId,
-                'quantity': c.qty,
-                if (c.priceOverride != null) 'price_override': c.priceOverride,
-              })
-          .toList();
-      final preview = await _client.previewTransaction({
-        'branch_id': _posBranchId ?? _branchId,
-        'customer_id': _customerId,
-        'items': items,
-        'discount_type': _manualDiscount > 0 ? 'nominal' : 'none',
-        'discount_value': _manualDiscount,
-      });
+      final preview = await _requestCartPreview();
       if (mounted && requestVersion == _cartVersion) {
         setState(() {
           _preview = preview;
@@ -1675,10 +1688,15 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
   }
 
   /// Bagikan invoice final dari transaksi tersimpan.
-  Future<void> _shareReceiptInvoice(int id) async {
+  Future<void> _shareReceiptInvoice(int id,
+      {bool paidWatermark = false}) async {
     try {
       final data = await loadReceiptForPrint(_client, id);
       if (!mounted) return;
+      if (paidWatermark && data['status'] != 'completed') {
+        throw StateError(
+            'Invoice lunas hanya tersedia untuk transaksi selesai.');
+      }
       final store = (data['store'] as Map<String, dynamic>?) ?? const {};
       final rawItems =
           ((data['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
@@ -1722,12 +1740,101 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
             ? null
             : data['notes'].toString().trim(),
       );
-      await shareInvoiceImage(context, payload);
+      await shareInvoiceImage(context, payload, paidWatermark: paidWatermark);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal membagikan invoice: $error')));
     }
+  }
+
+  /// Struk pratinjau dari halaman Pembayaran: kepala invoice (logo, nama,
+  /// alamat, kontak) + rincian keranjang, TANPA nomor invoice dan tanpa blok
+  /// pembayaran karena transaksi belum diselesaikan.
+  Map<String, dynamic> _previewReceiptPayload() {
+    final store = _invoiceStore();
+    final subtotal = _previewFresh ? asNum(_preview?['subtotal']) : _cartTotal;
+    final discount =
+        _previewFresh ? asNum(_preview?['discount']) : _manualDiscount;
+    final grand = _previewFresh && _preview?['grand_total'] != null
+        ? asNum(_preview!['grand_total'])
+        : math.max(0, subtotal - discount).toDouble();
+    final previewLines = _previewFresh ? _preview!['lines'] : null;
+    final items = <Map<String, dynamic>>[];
+    for (final (index, item) in _cart.indexed) {
+      final candidate = previewLines is List && index < previewLines.length
+          ? previewLines[index]
+          : null;
+      final priceLine = candidate is Map &&
+              candidate['product_id'] == item.productId &&
+              candidate['variant_id'] == item.variantId
+          ? candidate
+          : null;
+      final price = priceLine?['price'] ?? item.priceOverride ?? item.price;
+      items.add({
+        'product_name': item.name,
+        'quantity': item.qty,
+        'price': price,
+        'subtotal': priceLine?['line_subtotal'] ?? asNum(price) * item.qty,
+      });
+    }
+    return <String, dynamic>{
+      'preview': true,
+      'store': <String, dynamic>{
+        ..._receiptSettings,
+        'store_name': store.name,
+        'store_address': store.address,
+        'store_phone': store.phone,
+        'store_tax_id': _receiptSettings['store_tax_id'] ?? '',
+      },
+      'transaction_date': _isOwner ? _transactionDate : todayWib(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      'cashier': context.read<AuthStore>().userName ?? '-',
+      'customer_name': _invoiceCustomerLabel(),
+      'notes': _notesCtrl.text.trim(),
+      'items': items,
+      'subtotal': subtotal,
+      'discount': discount,
+      'grand_total': grand,
+    };
+  }
+
+  /// Cetak pratinjau struk ke printer thermal. Mengembalikan nama printer
+  /// yang dipakai, atau null bila batal/gagal (printer sheet menangani error).
+  Future<String?> _printPaymentPreview() async {
+    if (_cart.isEmpty) return null;
+    final receipt = _previewReceiptPayload();
+    if (!OfflineStatus.offline.value) {
+      try {
+        final preview = await _requestCartPreview(receiptPreview: true);
+        final printable = preview['receipt'];
+        if (printable is Map && printable['lines'] is List) {
+          final store = receipt['store'] as Map<String, dynamic>;
+          final metadata = printable['receipt_meta'];
+          receipt['lines'] = printable['lines'];
+          store['printer_size'] =
+              printable['printer_size'] ?? store['printer_size'];
+          if (metadata is Map) store['receipt_font'] = metadata['font'];
+          store['show_logo'] = printable['logo'] != null;
+          store['invoice_logo'] = printable['logo'];
+          store['store_logo'] = null;
+        }
+      } on ApiException catch (error) {
+        if (!error.isNetwork) rethrow;
+      }
+    }
+    if (!mounted) return null;
+    String? printerName;
+    await printNow(
+      context,
+      (printer, device) async {
+        await printer.printReceipt(receipt);
+        printerName =
+            device.name.trim().isEmpty ? device.address : device.name.trim();
+      },
+      title: 'Cetak Pratinjau',
+    );
+    return printerName;
   }
 
   Future<void> _checkout() async {
@@ -1772,6 +1879,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
         return PaymentSheet(
           grandTotal: grandTotal,
           defaultMethod: defaultPaymentMethod(store.name, store.address),
+          onPrintPreview: _printPaymentPreview,
         );
       },
     );
@@ -2107,7 +2215,12 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
             else
               const SizedBox.shrink(),
             if (_visitedTabs.contains(2))
-              HistoryTab(api: _client, role: auth.role)
+              HistoryTab(
+                api: _client,
+                role: auth.role,
+                onReprintInvoice: (id) =>
+                    _shareReceiptInvoice(id, paidWatermark: true),
+              )
             else
               const SizedBox.shrink(),
             if (_visitedTabs.contains(3))
@@ -2271,14 +2384,11 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     }
     final bottomPad = MediaQuery.of(context).padding.bottom;
     final categoriesByName = <String, Map<String, dynamic>>{};
-    final productCategoryNames = _products
-        .map((product) => product['category_name']?.toString().trim() ?? '')
-        .where((name) => name.isNotEmpty)
-        .toSet();
+    final usedCategoryNames = _products.expand(productCategoryNames).toSet();
     for (var index = 0; index < _categoryCatalog.length; index++) {
       final category = _categoryCatalog[index];
       final name = category['name']?.toString().trim() ?? '';
-      if (name.isEmpty || !productCategoryNames.contains(name)) continue;
+      if (name.isEmpty || !usedCategoryNames.contains(name)) continue;
       categoriesByName[name] = {
         'name': name,
         // /products/categories already returns rows in the saved settings
@@ -2305,6 +2415,9 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
           'color': storedColor,
         };
       }
+    }
+    for (final name in usedCategoryNames) {
+      categoriesByName.putIfAbsent(name, () => {'name': name, 'sort': 1 << 30});
     }
     final categories = categoriesByName.values.toList()
       ..sort((a, b) {

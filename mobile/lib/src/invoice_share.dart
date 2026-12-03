@@ -711,8 +711,8 @@ class InvoiceImage extends StatelessWidget {
 /// Render invoice menjadi PNG (3:4) lalu bagikan lewat share sheet sistem.
 /// Isi (header sampai total) dicetak di atas; blok rekening + kaki diletakkan
 /// di tengah sisa ruang kosong supaya hasilnya tidak menggantung di atas.
-Future<void> shareInvoiceImage(
-    BuildContext context, InvoicePayload payload) async {
+Future<void> shareInvoiceImage(BuildContext context, InvoicePayload payload,
+    {bool paidWatermark = false}) async {
   final bodyKey = GlobalKey();
   final footerKey = GlobalKey();
   // Logo harus selesai diunduh sebelum batas render ditangkap; kalau gagal,
@@ -773,6 +773,27 @@ Future<void> shareInvoiceImage(
     final free = height - body.height - footer.height;
     final footerTop = body.height + math.max<double>(48, free / 2);
     canvas.drawImage(footer, Offset(0, footerTop), Paint());
+    if (paidWatermark) {
+      final watermark = TextPainter(
+        text: const TextSpan(
+          text: 'PAID / LUNAS',
+          style: TextStyle(
+            color: Color(0x291E3A5F),
+            fontSize: 66,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 2,
+          ),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: invoiceOutputWidth);
+      canvas.save();
+      canvas.translate(invoiceOutputWidth / 2, height / 2);
+      canvas.rotate(-math.pi / 12);
+      watermark.paint(
+          canvas, Offset(-watermark.width / 2, -watermark.height / 2));
+      canvas.restore();
+    }
 
     final composed = await recorder
         .endRecording()

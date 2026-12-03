@@ -16,10 +16,16 @@ import 'task_ui.dart';
 import 'ui_kit.dart';
 
 class HistoryTab extends StatefulWidget {
-  const HistoryTab({super.key, required this.api, required this.role});
+  const HistoryTab({
+    super.key,
+    required this.api,
+    required this.role,
+    this.onReprintInvoice,
+  });
   static final ValueNotifier<int> reloadTick = ValueNotifier(0);
   final ApiClient api;
   final String? role;
+  final Future<void> Function(int id)? onReprintInvoice;
 
   @override
   State<HistoryTab> createState() => _HistoryTabState();
@@ -651,7 +657,7 @@ class _HistoryTabState extends State<HistoryTab> {
                               () => loadReceiptForPrint(widget.api, id));
                         },
                         icon: const Icon(Icons.print_outlined, size: 18),
-                        label: const Text('Cetak Struk'),
+                        label: const Text('Cetak Ulang Struk'),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(0, 44),
                           shape: RoundedRectangleBorder(
@@ -659,6 +665,28 @@ class _HistoryTabState extends State<HistoryTab> {
                         ),
                       ),
                     ),
+                    if (status == 'completed') ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: widget.onReprintInvoice == null
+                              ? null
+                              : () async {
+                                  Navigator.pop(ctx);
+                                  await widget.onReprintInvoice!(id);
+                                },
+                          icon:
+                              const Icon(Icons.receipt_long_outlined, size: 18),
+                          label: const Text('Cetak Ulang Invoice'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11)),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

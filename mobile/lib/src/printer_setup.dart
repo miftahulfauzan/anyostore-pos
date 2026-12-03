@@ -292,7 +292,9 @@ Future<Map<String, dynamic>> loadReceiptForPrint(ApiClient api, int id) async {
   } on ApiException catch (error) {
     if (!error.isNetwork) rethrow;
     final cached = await OfflineStore.cacheGet('receipt-$id');
-    if (cached != null) return cached;
+    if (cached != null) {
+      return (cached['payload'] as Map<String, dynamic>?) ?? cached;
+    }
     rethrow;
   }
 }

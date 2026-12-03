@@ -9,6 +9,7 @@ import 'auth_store.dart';
 import 'branch_scope.dart';
 import 'format.dart';
 import 'printer_setup.dart';
+import 'product_categories.dart';
 import 'product_form_page.dart';
 import 'task_ui.dart';
 import 'ui_kit.dart';
@@ -171,7 +172,7 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget _productCard(Map<String, dynamic> row) {
     final name = productDisplayName(row);
     final sku = row['sku']?.toString().trim() ?? '';
-    final category = row['category_name']?.toString().trim() ?? '';
+    final category = productCategoryNames(row).join(', ');
     final stock = asNum(row['stock']).toInt();
     final minStock =
         row['min_stock'] == null ? 5 : asNum(row['min_stock']).toInt();

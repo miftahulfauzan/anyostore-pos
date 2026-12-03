@@ -185,6 +185,7 @@ router.post('/preview', authorize('owner', 'manager', 'admin', 'kasir'), async (
       });
       receipt = {
         lines: layout.lines,
+        receipt_meta: layout.receipt_meta,
         printer_size: store.printer_size,
         logo: String(store.receipt_show_logo ?? store.show_logo).toLowerCase() === 'false'
           || String(store.receipt_show_logo ?? store.show_logo) === '0' ? null : store.invoice_logo || store.store_logo,

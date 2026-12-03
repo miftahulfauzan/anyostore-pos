@@ -444,6 +444,20 @@ export default function ResellerOrdersPage() {
             <span>Total <strong>{rp(selected.total)}</strong></span>
           </p>
 
+          {selected.payment_proof_path && (
+            <div className="reseller-payment-proof">
+              <h3>Bukti transfer</h3>
+              <a href={selected.payment_proof_path} target="_blank" rel="noreferrer">
+                <img src={selected.payment_proof_path} alt="Bukti transfer pembeli" />
+              </a>
+              <small>
+                {selected.payment_proof_uploaded_at
+                  ? `Diunggah ${new Date(selected.payment_proof_uploaded_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}`
+                  : 'Bukti transfer dari pembeli'}
+              </small>
+            </div>
+          )}
+
           <div className="reseller-actions">
             {selected.status === 'new' && (
               <button type="button" onClick={() => act('confirm', {}, 'Pesanan dikonfirmasi.')} disabled={busy}>

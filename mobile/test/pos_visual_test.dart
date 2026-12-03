@@ -229,6 +229,31 @@ class CategorySourcePosVisualApi extends PosVisualApi {
   }
 }
 
+class MultiCategoryPosVisualApi extends PosVisualApi {
+  @override
+  Future<List<dynamic>> products(
+      {required int branchId, String search = ''}) async {
+    final rows = await super.products(branchId: branchId, search: search);
+    return [
+      {
+        ...rows.first as Map<String, dynamic>,
+        'category_ids': [2, 27],
+        'categories': [
+          {'id': 2, 'name': 'Denim'},
+          {'id': 27, 'name': 'Promo lama'},
+        ],
+      },
+      ...rows.skip(1),
+    ];
+  }
+
+  @override
+  Future<List<dynamic>> productCategories() async => [
+        ...await super.productCategories(),
+        {'id': 27, 'name': 'Promo', 'sort_order': 3},
+      ];
+}
+
 class CategoryResponseOrderPosVisualApi extends PosVisualApi {
   @override
   Future<List<dynamic>> productCategories() async {
@@ -516,6 +541,23 @@ void main() {
     expect(denim.side?.color, isNot(equals(celana.side?.color)));
     expect(denim.backgroundColor, isNotNull);
     expect(celana.backgroundColor, isNotNull);
+  });
+
+  testWidgets('POS finds a product by its additional category', (tester) async {
+    final auth = AuthStore(MultiCategoryPosVisualApi())
+      ..role = 'owner'
+      ..branchId = 4;
+    await showPosSurface(tester, const PosPage(), 390, Brightness.light,
+        auth: auth);
+
+    final promo = find.byKey(const ValueKey('pos-category-chip-Promo'));
+    await tester.ensureVisible(promo);
+    await tester.pumpAndSettle();
+    await tester.tap(promo);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kemeja Denim'), findsOneWidget);
+    expect(find.text('Celana Denim'), findsNothing);
   });
 
   testWidgets('POS uses saved category order and product category color',

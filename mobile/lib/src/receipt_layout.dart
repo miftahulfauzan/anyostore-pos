@@ -205,10 +205,20 @@ class ReceiptLayout {
     }
     rule();
 
+    // Pratinjau dari halaman Pembayaran: kepala invoice tetap dicetak, tetapi
+    // dokumen belum dibayar sehingga nomor invoice dan blok pembayaran hilang.
+    final preview = data['preview'] == true;
+    if (preview) {
+      centered('*** PRATINJAU - BELUM DIBAYAR ***', bold: true);
+      rule();
+    }
+
     // ===== Informasi transaksi (judul polos, bukan kotak) =====
     emit(_text(store, 'receipt_title_info', 'INFORMASI TRANSAKSI'), bold: true);
-    meta(_text(store, 'receipt_label_invoice', 'Invoice'),
-        _ascii('${data['invoice_no'] ?? ''}'));
+    if (!preview) {
+      meta(_text(store, 'receipt_label_invoice', 'Invoice'),
+          _ascii('${data['invoice_no'] ?? ''}'));
+    }
     final date = _transactionDateLabel(data);
     if (date.isNotEmpty) {
       meta(_text(store, 'receipt_label_date', 'Tanggal'), date);
@@ -257,37 +267,39 @@ class ReceiptLayout {
     }
     pair(_text(store, 'receipt_label_total', 'Total'),
         fmtRp(asNum(data['grand_total'])));
-    rule();
+    if (!preview) {
+      rule();
 
-    var payments = (data['payments'] as List?) ?? [];
-    if (payments.isEmpty && data['payment_method'] != null) {
-      payments = [
-        {
-          'payment_method': data['payment_method'],
-          'amount': asNum(data['grand_total']),
-        }
-      ];
-    }
-    if (_on(store, 'receipt_show_payment')) {
-      for (final raw in payments) {
-        final payment = (raw as Map).cast<String, dynamic>();
-        pair(_paymentLabel(payment['payment_method']),
-            fmtRp(asNum(payment['amount'])));
+      var payments = (data['payments'] as List?) ?? [];
+      if (payments.isEmpty && data['payment_method'] != null) {
+        payments = [
+          {
+            'payment_method': data['payment_method'],
+            'amount': asNum(data['grand_total']),
+          }
+        ];
       }
-    }
-    final paymentTotal = payments.fold<num>(
-        0, (total, raw) => total + asNum((raw as Map)['amount']));
-    final paid = asNum(data['amount_paid']) > 0
-        ? asNum(data['amount_paid'])
-        : paymentTotal > 0
-            ? paymentTotal
-            : asNum(data['grand_total']);
-    if (_on(store, 'receipt_show_paid')) {
-      pair(_text(store, 'receipt_label_paid', 'Dibayar'), fmtRp(paid));
-    }
-    if (_on(store, 'receipt_show_change')) {
-      pair(_text(store, 'receipt_label_change', 'Kembalian'),
-          fmtRp(asNum(data['change'])));
+      if (_on(store, 'receipt_show_payment')) {
+        for (final raw in payments) {
+          final payment = (raw as Map).cast<String, dynamic>();
+          pair(_paymentLabel(payment['payment_method']),
+              fmtRp(asNum(payment['amount'])));
+        }
+      }
+      final paymentTotal = payments.fold<num>(
+          0, (total, raw) => total + asNum((raw as Map)['amount']));
+      final paid = asNum(data['amount_paid']) > 0
+          ? asNum(data['amount_paid'])
+          : paymentTotal > 0
+              ? paymentTotal
+              : asNum(data['grand_total']);
+      if (_on(store, 'receipt_show_paid')) {
+        pair(_text(store, 'receipt_label_paid', 'Dibayar'), fmtRp(paid));
+      }
+      if (_on(store, 'receipt_show_change')) {
+        pair(_text(store, 'receipt_label_change', 'Kembalian'),
+            fmtRp(asNum(data['change'])));
+      }
     }
 
     // Catatan transaksi (termasuk promo bila ada). Maksimal 4 baris di nota;
@@ -307,6 +319,7 @@ class ReceiptLayout {
     }
 
     rule();
+    if (preview) centered('*** BUKAN BUKTI PEMBAYARAN ***', bold: true);
     centered(
         _text(store, 'receipt_closing', 'Terima kasih, sampai jumpa lagi!'));
     _optional(store['receipt_footer'], centered);

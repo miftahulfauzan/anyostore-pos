@@ -8718,6 +8718,23 @@ html[data-motion="off"] .mutation-chart-line {
   border-top: 1px solid var(--border);
 }
 
+.reseller-payment-proof {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.reseller-payment-proof h3 { margin: 0; font-size: var(--fs-sm); }
+.reseller-payment-proof a { display: block; line-height: 0; }
+.reseller-payment-proof img {
+  width: 160px;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.reseller-payment-proof small { color: var(--muted-foreground); font-size: var(--fs-xs); }
+
 .reseller-ship {
   display: flex;
   flex-wrap: wrap;

@@ -6,11 +6,19 @@ import 'ui_kit.dart';
 
 class PaymentSheet extends StatefulWidget {
   const PaymentSheet(
-      {super.key, required this.grandTotal, this.defaultMethod = 'cash'});
+      {super.key,
+      required this.grandTotal,
+      this.defaultMethod = 'cash',
+      this.onPrintPreview});
   final double grandTotal;
 
   /// Metode pembayaran awal sesuai toko (BASIK: transfer, Blok B: QRIS).
   final String defaultMethod;
+
+  /// Cetak pratinjau struk (kepala invoice + rincian, tanpa pembayaran).
+  /// Mengembalikan nama printer yang dipakai, atau null bila dibatalkan.
+  /// Null berarti tombol cetak tidak ditampilkan (mis. di test/pratinjau web).
+  final Future<String?> Function()? onPrintPreview;
 
   @override
   State<PaymentSheet> createState() => _PaymentSheetState();
@@ -41,6 +49,8 @@ class _PaymentSheetState extends State<PaymentSheet> {
   final Map<String, TextEditingController> _splitAmounts = {};
   final Map<String, TextEditingController> _splitReferences = {};
   String? _error;
+  String? _printStatus;
+  bool _printing = false;
 
   @override
   void initState() {
@@ -158,6 +168,29 @@ class _PaymentSheetState extends State<PaymentSheet> {
     };
   }
 
+  Future<void> _printPreview() async {
+    final job = widget.onPrintPreview;
+    if (job == null || _printing) return;
+    setState(() {
+      _printing = true;
+      _printStatus = null;
+    });
+    try {
+      final printer = await job();
+      if (!mounted) return;
+      setState(() {
+        _printStatus = printer == null
+            ? 'Cetak pratinjau dibatalkan.'
+            : 'Pratinjau terkirim ke $printer';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _printStatus = 'Cetak pratinjau gagal: $error');
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSplit = _dualPayment && _selectedMethods.length > 1;
@@ -212,7 +245,24 @@ class _PaymentSheetState extends State<PaymentSheet> {
                 Expanded(
                     child: Text('Pembayaran',
                         style: Theme.of(context).textTheme.titleMedium)),
+                if (widget.onPrintPreview != null)
+                  IconButton(
+                    key: const ValueKey('payment-print-preview'),
+                    onPressed: _printing ? null : _printPreview,
+                    tooltip: 'Cetak pratinjau struk',
+                    icon: _printing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.print_outlined),
+                  ),
               ]),
+              if (_printStatus != null) ...[
+                const SizedBox(height: 4),
+                Text(_printStatus!,
+                    style: TextStyle(color: taskMuted(context))),
+              ],
               const SizedBox(height: 12),
               GlassCard(
                 radius: 20,
