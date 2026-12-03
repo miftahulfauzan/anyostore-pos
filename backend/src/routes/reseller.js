@@ -28,29 +28,60 @@ const router = express.Router();
 // Endpoint publik pembeli: jangan pernah memakai cookie pegawai (pos_access).
 // Lookup status pesanan publik: batasi percobaan agar order_no berurutan tidak
 // bisa disisir untuk menebak pesanan pembeli lain.
-const lookupLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 20,
+const limiterBase = {
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => req.ip || 'unknown',
+  validate: { ip: false },
+};
+
+const lookupLimiter = rateLimit({
+  ...limiterBase,
+  windowMs: 10 * 60 * 1000,
+  max: 20,
   handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak percobaan pelacakan, coba lagi beberapa menit lagi' }),
 });
 
 const authLimiter = rateLimit({
+  ...limiterBase,
   windowMs: 10 * 60 * 1000,
   max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
   handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak percobaan, coba lagi beberapa menit lagi' }),
 });
 
 const orderLimiter = rateLimit({
+  ...limiterBase,
   windowMs: 10 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
+  max: 10,
   handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak pesanan dalam waktu singkat, coba lagi nanti' }),
 });
+
+async function verifyTurnstileIfConfigured(req) {
+  const secret = String(process.env.TURNSTILE_SECRET_KEY || '').trim();
+  if (!secret) return;
+  const token = String(req.body?.turnstile_token || req.headers?.['cf-turnstile-response'] || '').trim();
+  if (!token) throw httpError(400, 'Verifikasi keamanan wajib diselesaikan sebelum membuat pesanan');
+  const body = new URLSearchParams({ secret, response: token });
+  if (req.ip) body.set('remoteip', req.ip);
+  let verified = false;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+  try {
+    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    const result = await response.json().catch(() => null);
+    verified = Boolean(response.ok && result?.success);
+  } catch {
+    throw httpError(503, 'Verifikasi keamanan sementara tidak tersedia, coba lagi');
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (!verified) throw httpError(403, 'Verifikasi keamanan gagal, silakan coba lagi');
+}
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
@@ -376,6 +407,13 @@ async function voucherDiscount(connection, branchId, code, subtotal, pcs) {
 
 router.post('/orders', orderLimiter, async (req, res, next) => {
   const account = await currentAccount(req);
+  if (!account) {
+    try {
+      await verifyTurnstileIfConfigured(req);
+    } catch (error) {
+      return next(error);
+    }
+  }
   const connection = await db.getConnection();
   try {
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
@@ -671,4 +709,4 @@ router.get('/orders/:token', async (req, res, next) => {
 
 module.exports = router;
 module.exports.resolveBranch = resolveBranch;
-module.exports.__test = { nextOrderNo, voucherDiscount, publicOrder, normalizePhone };
+module.exports.__test = { nextOrderNo, voucherDiscount, publicOrder, normalizePhone, verifyTurnstileIfConfigured };

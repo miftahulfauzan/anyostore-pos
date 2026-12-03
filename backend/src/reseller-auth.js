@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('./db');
+const { createLoginLockout } = require('./login-lockout');
 
 const COOKIE_NAME = 'buyer_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -45,37 +46,12 @@ function createSessionToken() {
 }
 
 // Lockout per email di samping rate limit per IP.
-const attempts = new Map();
-const MAX_ATTEMPTS = 10;
-const WINDOW_MS = 15 * 60 * 1000;
-
-function recordFailure(email) {
-  const key = normalizeEmail(email);
-  const now = Date.now();
-  const entry = attempts.get(key) || { count: 0, first: now };
-  if (now - entry.first > WINDOW_MS) {
-    entry.count = 1;
-    entry.first = now;
-  } else {
-    entry.count += 1;
-  }
-  attempts.set(key, entry);
-}
-
-function isLocked(email) {
-  const key = normalizeEmail(email);
-  const entry = attempts.get(key);
-  if (!entry) return false;
-  if (Date.now() - entry.first > WINDOW_MS) {
-    attempts.delete(key);
-    return false;
-  }
-  return entry.count >= MAX_ATTEMPTS;
-}
-
-function clearFailures(email) {
-  attempts.delete(normalizeEmail(email));
-}
+const {
+  attempts,
+  recordFailure,
+  isLocked,
+  clearFailures,
+} = createLoginLockout({ maxAttempts: 10, windowMs: 15 * 60 * 1000, maxKeys: 10_000, normalize: normalizeEmail });
 
 async function startSession(res, account, { ip = null, userAgent = null } = {}) {
   const token = createSessionToken();

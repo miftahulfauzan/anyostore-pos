@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { jwtSecret, jwtRefreshSecret } = require('./config');
+const { createLoginLockout } = require('./login-lockout');
 
 const refreshHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -122,35 +123,11 @@ async function ensureSavedAccount(req, res, user) {
 }
 
 // Lockout per akun (di luar rate limit per IP) untuk PIN/password 6 digit.
-const loginAttempts = new Map();
-const MAX_LOGIN_ATTEMPTS = 10;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const attemptKey = (email) => String(email || '').toLowerCase().trim();
-function recordLoginFailure(email) {
-  const key = attemptKey(email);
-  const now = Date.now();
-  const entry = loginAttempts.get(key) || { count: 0, first: now };
-  if (now - entry.first > LOGIN_WINDOW_MS) {
-    entry.count = 1;
-    entry.first = now;
-  } else {
-    entry.count += 1;
-  }
-  loginAttempts.set(key, entry);
-}
-function loginLocked(email) {
-  const key = attemptKey(email);
-  const entry = loginAttempts.get(key);
-  if (!entry) return false;
-  if (Date.now() - entry.first > LOGIN_WINDOW_MS) {
-    loginAttempts.delete(key);
-    return false;
-  }
-  return entry.count >= MAX_LOGIN_ATTEMPTS;
-}
-function clearLoginAttempts(email) {
-  loginAttempts.delete(attemptKey(email));
-}
+const {
+  recordFailure: recordLoginFailure,
+  isLocked: loginLocked,
+  clearFailures: clearLoginAttempts,
+} = createLoginLockout({ maxAttempts: 10, windowMs: 15 * 60 * 1000, maxKeys: 10_000 });
 
 function issueTokens(user, sessionId = crypto.randomUUID()) {
   const tokenVersion = user.token_version == null ? 0 : Number(user.token_version);

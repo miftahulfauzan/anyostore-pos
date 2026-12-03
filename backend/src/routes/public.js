@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const { categoryIdsFromQuery, productCategoryFilter, additionalCategoriesSql, formatProductCategories } = require('../product-categories');
 const { parseCatalogMinStock, readCatalogStockSettings } = require('../catalog-stock-settings');
@@ -7,6 +8,27 @@ const { findCatalogOverride, resolveDefaultGrosirBranch, resolveGrosirBranch, re
 const { serializeWhatsAppCatalogCsv } = require('../whatsapp-catalog-feed');
 
 const router = express.Router();
+
+const limiterBase = {
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.ip || 'unknown',
+  validate: { ip: false },
+};
+
+const voucherLimiter = rateLimit({
+  ...limiterBase,
+  windowMs: 10 * 60_000,
+  max: 20,
+  handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak percobaan voucher, coba lagi beberapa menit lagi' }),
+});
+
+const shippingLimiter = rateLimit({
+  ...limiterBase,
+  windowMs: 60_000,
+  max: 30,
+  handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak permintaan cek ongkir, coba lagi dalam 1 menit' }),
+});
 
 // GET /api/public/branches – list active branches for landing selector
 router.get('/branches', async (req, res, next) => {
@@ -89,6 +111,7 @@ router.get('/settings', async (req, res, next) => {
         })(),
         rajaongkir_origin_label: settings.rajaongkir_origin_label || '',
         rajaongkir_ready: Boolean(settings.rajaongkir_api_key && settings.rajaongkir_origin_id),
+        turnstile_site_key: String(process.env.TURNSTILE_SITE_KEY || '').trim(),
       },
     });
   } catch (e) { next(e); }
@@ -277,7 +300,7 @@ router.get('/shipping-rates', async (req, res, next) => {
 // POST /api/public/voucher – validasi kode promo/voucher untuk landing.
 // Tidak memakai lock (bukan transaksi) dan tidak menaikkan usage_count karena
 // pemakaian tercatat saat admin memproses pesanan.
-router.post('/voucher', async (req, res, next) => {
+router.post('/voucher', voucherLimiter, async (req, res, next) => {
   try {
     const branchId = Number(req.body?.branch_id) || null;
     const code = String(req.body?.code || '').trim();
@@ -347,7 +370,7 @@ async function branchOngkirConfig(branchId) {
 }
 
 // GET /api/public/shipping/destinations?branch_id=&q=  (proxy pencarian kecamatan)
-router.get('/shipping/destinations', async (req, res, next) => {
+router.get('/shipping/destinations', shippingLimiter, async (req, res, next) => {
   try {
     const branchId = Number(req.query.branch_id) || null;
     const query = String(req.query.q || '').trim();
@@ -365,7 +388,7 @@ router.get('/shipping/destinations', async (req, res, next) => {
 });
 
 // POST /api/public/shipping/cost – hitung tarif ekspedisi untuk berat keranjang.
-router.post('/shipping/cost', async (req, res, next) => {
+router.post('/shipping/cost', shippingLimiter, async (req, res, next) => {
   try {
     const branchId = Number(req.body?.branch_id) || null;
     const destination = String(req.body?.destination || '').trim();

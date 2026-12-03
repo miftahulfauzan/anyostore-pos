@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { marketplaceLinks, showMarketplaceOnCards } from './lib/marketplace';
 import { ShopeeMark, TikTokMark } from './lib/brand-icons';
 import SafeImage from './components/SafeImage';
+import TurnstileWidget from './components/TurnstileWidget';
 import { APP_ORIGIN, CatalogFooter, CatalogHeader } from './catalog/CatalogChrome';
 import { catalogApi as api, catalogPhotoSrc, photoStyle } from './catalog/photo';
 import { dominantImageColor } from './catalog/dominant-color';
@@ -336,6 +337,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   const [systemNotice, setSystemNotice] = useState('');
   const [orderResult, setOrderResult] = useState(null);
   const [buyerAccount, setBuyerAccount] = useState(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
   const clientOrderId = useRef(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `order-${Date.now()}`);
   const [picker, setPicker] = useState(null);
   const pickerRequest = useRef(0);
@@ -688,8 +690,15 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     }
   }
 
+  const turnstileSiteKey = String(settings?.turnstile_site_key || '').trim();
+  const needsTurnstile = Boolean(isResellerOrder && !buyerAccount && turnstileSiteKey);
+
   async function sendOrderToSystem() {
     if (!isResellerOrder || !cart.length || hasMinimumWarning || systemBusy) return;
+    if (needsTurnstile && !turnstileToken) {
+      setSystemNotice('Selesaikan verifikasi keamanan terlebih dahulu');
+      return;
+    }
     setSystemBusy(true);
     setSystemNotice('');
     try {
@@ -712,6 +721,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           })),
           ...(usesCourierApi ? { shipping_cost: shippingCost } : { shipping_area: shippingArea }),
           ...(voucher ? { voucher_code: voucher.code } : {}),
+          ...(needsTurnstile ? { turnstile_token: turnstileToken } : {}),
           client_order_id: clientOrderId.current,
         }),
       });
@@ -719,10 +729,12 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       if (!response.ok) throw new Error(body.message || 'Pesanan gagal dikirim');
       setOrderResult(body.data);
       setCart([]);
+      setTurnstileToken('');
       setCartStep('cart');
       setCartOpen(false);
       clientOrderId.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `order-${Date.now()}`;
     } catch (error) {
+      setTurnstileToken('');
       setSystemNotice(error.message);
     } finally {
       setSystemBusy(false);
@@ -1082,6 +1094,13 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                       {paymentInfo.note && <p className={catalogStyles.note}>{paymentInfo.note}</p>}
                     </div>
                   )}
+                  {needsTurnstile && (
+                    <TurnstileWidget
+                      siteKey={turnstileSiteKey}
+                      onToken={setTurnstileToken}
+                      onError={() => setSystemNotice('Verifikasi keamanan gagal dimuat, muat ulang halaman jika perlu')}
+                    />
+                  )}
                   {isResellerOrder && systemNotice && (
                     <p style={{ margin: 0, fontSize: 11.5, color: '#b45309' }}>{systemNotice}</p>
                   )}
@@ -1110,7 +1129,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                 <>
                   <button type="button" onClick={() => setCartStep('address')} className={catalogStyles.checkoutAction}>Kembali</button>
                   <button type="button" onClick={sendOrder} disabled={!cart.length || orderChecking} className={`${catalogStyles.checkoutAction} reseller-review-whatsapp`}><I.chat aria-hidden="true" /> WhatsApp</button>
-                  <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || hasMinimumWarning || systemBusy} className={`${catalogStyles.checkoutAction} ${catalogStyles.checkoutPrimary}`}>
+                  <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || hasMinimumWarning || systemBusy || (needsTurnstile && !turnstileToken)} className={`${catalogStyles.checkoutAction} ${catalogStyles.checkoutPrimary}`}>
                     {systemBusy ? 'Mengirim…' : 'Kirim Pesanan ke Sistem'}
                   </button>
                 </>
