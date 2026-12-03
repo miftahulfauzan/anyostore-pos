@@ -9639,3 +9639,87 @@ button.danger:hover { background: #ffe4e6; }
   padding: 8px 14px;
   font-size: 12px;
 }
+
+/* PWA global ergonomics: sentuhan responsif, safe-area standalone, dan tabel/grid mobile */
+html { overscroll-behavior-y: none; }
+body { overflow-x: clip; }
+button, a, summary, [role="button"], input, select, textarea { touch-action: manipulation; }
+
+.closing-print-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.commissions-rules-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 1rem; align-items: start; }
+
+@media (max-width: 820px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.cart-unit-price-input),
+  select,
+  textarea {
+    font-size: max(16px, var(--fs-md, 13px));
+  }
+  .cart-lines .cart-unit-price input {
+    font-size: 16px;
+  }
+  .commissions-rules-grid {
+    grid-template-columns: 1fr;
+  }
+  .closing-print {
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: max(16px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  }
+  .closing-print .no-print button {
+    min-height: 44px;
+  }
+  .receipt {
+    min-height: 100dvh;
+    padding: max(20px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  }
+  .branch-compare-table thead {
+    display: none;
+  }
+  .branch-compare-table,
+  .branch-compare-table tbody,
+  .branch-compare-table tr,
+  .branch-compare-table td {
+    display: block;
+    width: 100%;
+  }
+  .branch-compare-table tr {
+    padding: .75rem;
+    margin-bottom: .65rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+  }
+  .branch-compare-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: .35rem 0;
+    border-bottom: 1px dashed var(--border);
+    text-align: right;
+  }
+  .branch-compare-table td:last-child {
+    border-bottom: 0;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+  }
+  .branch-compare-table td::before {
+    content: attr(data-label);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .branch-compare-table td.branch-compare-value {
+    min-width: 0;
+  }
+  .branch-compare-table td.branch-compare-value input,
+  .branch-compare-table td.branch-compare-value select {
+    min-height: 44px;
+    width: 100%;
+  }
+}

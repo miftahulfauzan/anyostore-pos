@@ -205,8 +205,8 @@ export default function MyAccount() {
 
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'end', marginBottom: '1rem' }}>
               <DateRangePresets active={preset} onPick={(key, nextRange) => { setPreset(key); setRange(nextRange); }} label="Pilih rentang komisi saya" />
-              <label style={{ minWidth: 160 }}>Dari<input type="date" value={range.start} onChange={(e) => { setPreset('custom'); setRange({ ...range, start: e.target.value }); }} /></label>
-              <label style={{ minWidth: 160 }}>Sampai<input type="date" value={range.end} onChange={(e) => { setPreset('custom'); setRange({ ...range, end: e.target.value }); }} /></label>
+              <label style={{ minWidth: 0, flex: '1 1 140px' }}>Dari<input type="date" value={range.start} onChange={(e) => { setPreset('custom'); setRange({ ...range, start: e.target.value }); }} /></label>
+              <label style={{ minWidth: 0, flex: '1 1 140px' }}>Sampai<input type="date" value={range.end} onChange={(e) => { setPreset('custom'); setRange({ ...range, end: e.target.value }); }} /></label>
               <span className="muted" style={{ alignSelf: 'center', fontSize: 'var(--fs-sm)' }}>{live?.period_start} → {live?.period_end}</span>
             </div>
 
@@ -214,7 +214,7 @@ export default function MyAccount() {
 
             {commission && (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
                   <div style={{ display: 'grid', placeItems: 'center', gap: '.35rem', padding: '1rem', border: '1px solid var(--border)', borderRadius: '.5rem', background: 'var(--card)', textAlign: 'center' }}>
                     <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted-foreground)', fontWeight: 600, textTransform: 'uppercase' }}>Penjualan</span>
                     <strong style={{ fontSize: '1.05rem' }}>{rp(live?.total_sales)}</strong>

@@ -311,7 +311,7 @@ export default function BranchComparePage() {
                     const dirty = dirtyKeys.includes(row.key);
                     return (
                       <tr key={row.key} className={dirty ? 'dirty' : (row.same ? 'same' : 'different')}>
-                        <td>
+                        <td data-label="Pilih">
                           <input
                             type="checkbox"
                             aria-label={`Pilih ${row.key}`}
@@ -320,14 +320,14 @@ export default function BranchComparePage() {
                             onChange={() => toggle(row.key)}
                           />
                         </td>
-                        <td>
+                        <td data-label="Setelan">
                           <code>{row.key}</code>
                           {row.identity && <span className="tag" style={{ marginLeft: 6 }}>identitas</span>}
                           {!row.editable && <span className="tag" style={{ marginLeft: 6 }}>khusus sistem</span>}
                           {dirty && <span className="tag" style={{ marginLeft: 6 }}>diubah</span>}
                         </td>
-                        <td>{row.source === '' ? <em className="muted">(kosong)</em> : row.source}</td>
-                        <td className="branch-compare-value">{renderEditor(row)}</td>
+                        <td data-label={storeName(source)}>{row.source === '' ? <em className="muted">(kosong)</em> : row.source}</td>
+                        <td data-label={`${storeName(target)} (bisa diubah)`} className="branch-compare-value">{renderEditor(row)}</td>
                       </tr>
                     );
                   })}

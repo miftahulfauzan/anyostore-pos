@@ -41,31 +41,37 @@ export default function ClosingPrintPage() {
       </header>
       <section>
         <h2>Ringkasan</h2>
-        <table>
-          <tbody>
-            <tr><td>Modal awal</td><td>{rupiah(data.opening_amount)}</td></tr>
-            <tr><td>Kas seharusnya</td><td>{rupiah(data.expected_cash)}</td></tr>
-            <tr><td>Kas aktual</td><td>{rupiah(data.actual_cash)}</td></tr>
-            <tr><td>Selisih</td><td>{rupiah(data.difference)}</td></tr>
-          </tbody>
-        </table>
+        <div className="closing-print-table-wrap">
+          <table>
+            <tbody>
+              <tr><td>Modal awal</td><td>{rupiah(data.opening_amount)}</td></tr>
+              <tr><td>Kas seharusnya</td><td>{rupiah(data.expected_cash)}</td></tr>
+              <tr><td>Kas aktual</td><td>{rupiah(data.actual_cash)}</td></tr>
+              <tr><td>Selisih</td><td>{rupiah(data.difference)}</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
       <section>
         <h2>Pembayaran Tunai</h2>
         {data.payments?.length ? (
-          <table>
-            <thead><tr><th>Metode</th><th>Transaksi</th><th>Nilai</th></tr></thead>
-            <tbody>{data.payments.map((p, i) => <tr key={i}><td>{labelFor(paymentLabels, p.payment_method)}</td><td>{p.transactions}</td><td>{rupiah(p.amount)}</td></tr>)}</tbody>
-          </table>
+          <div className="closing-print-table-wrap">
+            <table>
+              <thead><tr><th>Metode</th><th>Transaksi</th><th>Nilai</th></tr></thead>
+              <tbody>{data.payments.map((p, i) => <tr key={i}><td>{labelFor(paymentLabels, p.payment_method)}</td><td>{p.transactions}</td><td>{rupiah(p.amount)}</td></tr>)}</tbody>
+            </table>
+          </div>
         ) : <p className="muted">Tidak ada pembayaran tunai.</p>}
       </section>
       <section>
         <h2>Mutasi Kas</h2>
         {data.movements?.length ? (
-          <table>
-            <thead><tr><th>Waktu</th><th>Tipe</th><th>Nominal</th><th>Alasan</th><th>Oleh</th></tr></thead>
-            <tbody>{data.movements.map((m, i) => <tr key={i}><td>{new Date(m.created_at).toLocaleString('id-ID')}</td><td>{labelFor(cashMovementLabels, m.type)}</td><td>{rupiah(m.amount)}</td><td>{m.reason}</td><td>{m.user_name}</td></tr>)}</tbody>
-          </table>
+          <div className="closing-print-table-wrap">
+            <table>
+              <thead><tr><th>Waktu</th><th>Tipe</th><th>Nominal</th><th>Alasan</th><th>Oleh</th></tr></thead>
+              <tbody>{data.movements.map((m, i) => <tr key={i}><td>{new Date(m.created_at).toLocaleString('id-ID')}</td><td>{labelFor(cashMovementLabels, m.type)}</td><td>{rupiah(m.amount)}</td><td>{m.reason}</td><td>{m.user_name}</td></tr>)}</tbody>
+            </table>
+          </div>
         ) : <p className="muted">Tidak ada mutasi kas.</p>}
       </section>
       {data.notes && <section><h2>Catatan Selisih</h2><p>{data.notes}</p></section>}

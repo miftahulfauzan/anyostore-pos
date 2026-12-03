@@ -303,9 +303,9 @@ export default function LinkBioPage({ config, onLinkClick }) {
   }
 
   return (
-    <div style={{ minHeight: '100vh', color: theme.page.color, fontFamily: "'Plus Jakarta Sans', 'Plus Jakarta Sans', system-ui, sans-serif", ...pageBackground }}>
+    <div style={{ minHeight: '100dvh', color: theme.page.color, fontFamily: "'Plus Jakarta Sans', 'Plus Jakarta Sans', system-ui, sans-serif", ...pageBackground }}>
       <style>{pageStyles}</style>
-      <div style={{ maxWidth: 480, margin: '0 auto', padding: '52px 20px 44px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div style={{ maxWidth: 480, margin: '0 auto', padding: 'max(52px, calc(env(safe-area-inset-top, 0px) + 20px)) 20px max(44px, calc(env(safe-area-inset-bottom, 0px) + 20px))', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {config?.avatar ? (
           <img
             src={config.avatar}

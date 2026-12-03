@@ -253,8 +253,8 @@ export default function CommissionsPage() {
           </select>
         </label>
       )}
-      <label style={{ minWidth: 150 }}>Dari<input type="date" value={reportPeriod.start} onChange={(e) => { setReportPreset('custom'); setReportPeriod({ ...reportPeriod, start: e.target.value }); }} /></label>
-      <label style={{ minWidth: 150 }}>Sampai<input type="date" value={reportPeriod.end} onChange={(e) => { setReportPreset('custom'); setReportPeriod({ ...reportPeriod, end: e.target.value }); }} /></label>
+      <label style={{ minWidth: 0, flex: '1 1 140px' }}>Dari<input type="date" value={reportPeriod.start} onChange={(e) => { setReportPreset('custom'); setReportPeriod({ ...reportPeriod, start: e.target.value }); }} /></label>
+      <label style={{ minWidth: 0, flex: '1 1 140px' }}>Sampai<input type="date" value={reportPeriod.end} onChange={(e) => { setReportPreset('custom'); setReportPeriod({ ...reportPeriod, end: e.target.value }); }} /></label>
       <span className="muted" style={{ fontSize: 'var(--fs-sm)', alignSelf: 'center' }}>
         {(reportLoading || mineLoading) ? 'Menghitung…' : `${fmtIsoDate(reportPeriod.start)} – ${fmtIsoDate(reportPeriod.end)}`}
       </span>
@@ -409,7 +409,7 @@ export default function CommissionsPage() {
         )}
 
         {isOwner && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '1rem', alignItems: 'start' }}>
+          <div className="commissions-rules-grid">
             <section className="panel">
               <h2>Aturan Komisi Baru</h2>
               <p className="muted" style={{ marginTop: 0, fontSize: 'var(--fs-md)' }}>Untuk manager: pakai tipe <strong>Per pcs by customer tier</strong>, isi tarif reguler dan grosir per pcs.</p>

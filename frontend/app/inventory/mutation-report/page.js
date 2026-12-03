@@ -174,15 +174,15 @@ export default function MutationReportPage() {
             ))}
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
-            {user?.role !== 'owner' && <label style={{ minWidth: 180 }}>Toko / Gudang
+            {user?.role !== 'owner' && <label style={{ minWidth: 0, flex: '1 1 160px' }}>Toko / Gudang
               <select value={store} onChange={(e) => { const v = e.target.value; setStore(v); load({ store: v }); }}>
                 <option value="">Semua</option>
                 {stores.map((s) => <option key={s.id} value={s.id}>{s.name}{s.type === 'gudang' ? ' (Gudang)' : ''}</option>)}
               </select>
             </label>}
-            <label style={{ minWidth: 150 }}>Dari<input type="date" value={start} onChange={(e) => { setStart(e.target.value); setPreset('custom'); }} /></label>
-            <label style={{ minWidth: 150 }}>Sampai<input type="date" value={end} onChange={(e) => { setEnd(e.target.value); setPreset('custom'); }} /></label>
-            <label style={{ minWidth: 200, flex: 1 }}>Deskripsi / Filter<input placeholder="Cari deskripsi…" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+            <label style={{ minWidth: 0, flex: '1 1 140px' }}>Dari<input type="date" value={start} onChange={(e) => { setStart(e.target.value); setPreset('custom'); }} /></label>
+            <label style={{ minWidth: 0, flex: '1 1 140px' }}>Sampai<input type="date" value={end} onChange={(e) => { setEnd(e.target.value); setPreset('custom'); }} /></label>
+            <label style={{ minWidth: 0, flex: '1 1 200px' }}>Deskripsi / Filter<input placeholder="Cari deskripsi…" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
             <button type="button" onClick={applyFilter} disabled={loading} style={{ minHeight: 40 }}>{loading ? 'Memuat…' : 'Terapkan Filter'}</button>
             <button type="button" className="small secondary" onClick={resetFilter} style={{ minHeight: 40 }}>Reset</button>
           </div>

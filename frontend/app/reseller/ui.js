@@ -12,11 +12,11 @@ export const T = {
 };
 
 export const pageStyle = {
-  minHeight: '100vh',
+  minHeight: '100dvh',
   background: T.bg,
   color: T.black,
   fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-  padding: '24px 16px 48px',
+  padding: 'max(24px, calc(env(safe-area-inset-top, 0px) + 12px)) 16px max(48px, calc(env(safe-area-inset-bottom, 0px) + 24px))',
 };
 
 export const shellStyle = {
@@ -38,12 +38,15 @@ export const cardStyle = {
 export const labelStyle = { display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600, color: T.muted };
 
 export const inputStyle = {
-  minHeight: 42,
+  width: '100%',
+  boxSizing: 'border-box',
+  minWidth: 0,
+  minHeight: 44,
   padding: '9px 12px',
   borderRadius: 9,
   border: `1px solid ${T.border}`,
   font: 'inherit',
-  fontSize: 13.5,
+  fontSize: 16,
   color: T.black,
   background: '#fff',
 };
