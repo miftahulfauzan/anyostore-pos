@@ -43,8 +43,9 @@ void main() {
 
   test('Draft action reads the local auto-saved cart', () {
     final source = File('lib/src/pos_page.dart').readAsStringSync();
-    expect(
-        source, contains('final localDraft = await _readLocalDraft(branch);'));
+    final draftAction = source.split('Future<void> _resumeCart()').last;
+    expect(draftAction, contains('await _readLocalDrafts(branch)'));
+    expect(draftAction, contains('draftChoices(localDrafts: reconciledDrafts'));
     expect(source, contains("'source': 'local'"));
   });
 }

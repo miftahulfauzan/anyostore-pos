@@ -29,7 +29,8 @@ class StockStatusDonut extends StatelessWidget {
   final double stroke;
 
   /// Fraksi [good, low, empty]; total 1 saat ada data, semua 0 saat kosong.
-  static List<double> fractions({required int good, required int low, required int empty}) {
+  static List<double> fractions(
+      {required int good, required int low, required int empty}) {
     final total = good + low + empty;
     if (total <= 0) return const [0, 0, 0];
     return [
@@ -41,8 +42,7 @@ class StockStatusDonut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label =
-        'Status stok: $good aman, $low menipis, $empty habis';
+    final label = 'Status stok: $good aman, $low menipis, $empty habis';
     return Semantics(
       label: label,
       child: SizedBox(
@@ -86,8 +86,8 @@ class _DonutPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: .16);
     canvas.drawCircle(center, radius, trackPaint);
 
-    final fractions = StockStatusDonut.fractions(
-        good: good, low: low, empty: empty);
+    final fractions =
+        StockStatusDonut.fractions(good: good, low: low, empty: empty);
     final colors = [
       StockStatusDonut.goodColor,
       StockStatusDonut.lowColor,

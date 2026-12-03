@@ -135,9 +135,10 @@ class _InventoryPageState extends State<InventoryPage> {
     }
     // Seksi dirender langsung dari initialSection — tanpa selector PillTabs.
     // Mutasi tetap dijaga role (paritas perilaku lama).
-    final section = widget.initialSection == 'mutasi' && !widget.canManageMutations
-        ? 'stok'
-        : widget.initialSection;
+    final section =
+        widget.initialSection == 'mutasi' && !widget.canManageMutations
+            ? 'stok'
+            : widget.initialSection;
     Widget body = switch (section) {
       'mutasi' => _MutasiSection(
           key: ValueKey(_activeBranchId),
@@ -240,11 +241,9 @@ class _StockSectionState extends State<_StockSection> {
               asNum(row['total_stock']), asNum(row['min_stock'])) ==
           InventoryStockLevel.empty)
       .length;
-  int get _goodStock =>
-      _rows.length - _lowStock - _outOfStock;
+  int get _goodStock => _rows.length - _lowStock - _outOfStock;
 
-  bool get _searchExpanded =>
-      _searchFocused || _search.text.trim().isNotEmpty;
+  bool get _searchExpanded => _searchFocused || _search.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -624,15 +623,15 @@ class _StockSectionState extends State<_StockSection> {
       case _StockFilter.menipis:
         return rows
             .where((row) =>
-                inventoryStockLevel(asNum(row['total_stock']),
-                    asNum(row['min_stock'])) ==
+                inventoryStockLevel(
+                    asNum(row['total_stock']), asNum(row['min_stock'])) ==
                 InventoryStockLevel.low)
             .toList();
       case _StockFilter.habis:
         return rows
             .where((row) =>
-                inventoryStockLevel(asNum(row['total_stock']),
-                    asNum(row['min_stock'])) ==
+                inventoryStockLevel(
+                    asNum(row['total_stock']), asNum(row['min_stock'])) ==
                 InventoryStockLevel.empty)
             .toList();
       case _StockFilter.semua:
@@ -681,8 +680,8 @@ class _StockSectionState extends State<_StockSection> {
         break;
       case 'transfer-history':
         await Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => TransferHistoryPage(
-                api: widget.api, role: widget.role)));
+            builder: (_) =>
+                TransferHistoryPage(api: widget.api, role: widget.role)));
         break;
       case 'incoming':
       case 'outgoing':
@@ -738,7 +737,8 @@ class _StockSectionState extends State<_StockSection> {
           // chip menyusut proporsional via FittedBox dengan batas sisa lebar
           // minimum kolom cari, jadi baris tetap satu tanpa overflow.
           child: LayoutBuilder(builder: (context, constraints) {
-            final chipsMax = math.max(0.0, constraints.maxWidth - _searchMinWidth - _sortBlockWidth);
+            final chipsMax = math.max(
+                0.0, constraints.maxWidth - _searchMinWidth - _sortBlockWidth);
             return Row(
               children: [
                 AnimatedSize(
@@ -1069,8 +1069,7 @@ class _StockSummaryHero extends StatelessWidget {
                                 style: TextStyle(
                                     fontSize: TaskTypography.secondary,
                                     fontWeight: FontWeight.w600,
-                                    color:
-                                        Colors.white.withValues(alpha: .66)),
+                                    color: Colors.white.withValues(alpha: .66)),
                               ),
                             ),
                         ],
@@ -1099,8 +1098,7 @@ class _StockSummaryHero extends StatelessWidget {
                                     fontSize: TaskTypography.micro,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: .06,
-                                    color:
-                                        Colors.white.withValues(alpha: .6))),
+                                    color: Colors.white.withValues(alpha: .6))),
                           ],
                         ),
                       ],
@@ -1147,7 +1145,9 @@ class _HeroLegendDot extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-            width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
         const SizedBox(width: 5),
         Text(label,
             style: TextStyle(
@@ -1233,9 +1233,7 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: active
-          ? kTaskDark
-          : (dark ? kTaskDarkSurface : kTaskSurface),
+      color: active ? kTaskDark : (dark ? kTaskDarkSurface : kTaskSurface),
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
@@ -1257,9 +1255,7 @@ class _FilterChip extends StatelessWidget {
               style: TextStyle(
                   fontSize: TaskTypography.secondary,
                   fontWeight: FontWeight.w700,
-                  color: active
-                      ? Colors.white
-                      : ink(context))),
+                  color: active ? Colors.white : ink(context))),
         ),
       ),
     );
@@ -3776,4 +3772,3 @@ class _SortMenuButton extends StatelessWidget {
     );
   }
 }
-

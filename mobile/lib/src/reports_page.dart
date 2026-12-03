@@ -2013,7 +2013,7 @@ class _ReportsPageState extends State<ReportsPage> {
             _DashboardKpiData(
               'Ke penerimaan pertama',
               summary['avg_first_receipt_days'] == null
-                  ? '—'
+                  ? '-'
                   : '${asNum(summary['avg_first_receipt_days']).toStringAsFixed(1).replaceAll('.', ',')} hari',
               Icons.timer_outlined,
               kTaskTeal,

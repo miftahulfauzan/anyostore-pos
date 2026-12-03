@@ -566,7 +566,6 @@ class _DashboardPageState extends State<DashboardPage> {
       onChanged: _selectPreset,
     );
   }
-
 }
 
 class _DashboardLoading extends StatelessWidget {
