@@ -386,3 +386,8 @@ fi
 printf '%s\n' "$RELEASE_SHA" > "$git_dir/last-successful-release.tmp"
 mv "$git_dir/last-successful-release.tmp" "$git_dir/last-successful-release"
 printf 'Verified production release: %s\n' "$RELEASE_SHA"
+
+# Jaga ruang disk tetap stabil tanpa menunggu penuh 80%: bersihkan image lama
+# (>72 jam, sisakan rilis terbaru sebagai cadangan rollback) dan cache build >7 hari.
+sudo docker image prune -af --filter "until=72h" >/dev/null 2>&1 || true
+sudo docker builder prune -f --filter "until=168h" >/dev/null 2>&1 || true
