@@ -14,6 +14,10 @@ const { loadProductRackLocations } = require('../product-rack-locations');
 const { createProductWorkbook, parseProductWorkbook, XLSX_MIME, MAX_ROWS_PER_SHEET } = require('../product-excel');
 const { validateProductWorkbook, applyProductWorkbook } = require('../product-excel-import');
 const { normalizeCategoryColor } = require('../category-color');
+const {
+  categoryIdsFromBody, categoryIdsFromQuery, validateProductCategories, insertAdditionalCategories, replaceAdditionalCategories, removeAdditionalCategory,
+  copyAdditionalCategories, productCategoryFilter, additionalCategoriesSql, formatProductCategories,
+} = require('../product-categories');
 
 const router = express.Router();
 router.use(authenticate);
@@ -186,6 +190,14 @@ function normalizeVariants(input) {
   return variants;
 }
 
+async function insertProductVariant(connection, productId, variant) {
+  const [result] = await connection.execute(
+    'INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price) VALUES (?, ?, ?, ?, ?, 0, NULL)',
+    [productId, variant.size || null, variant.color || null, variant.sku, variant.barcode],
+  );
+  return result.insertId;
+}
+
 // Stores use separate product and stock records. Matching SKUs (e.g. A100 and
 // B-A100) represent the same catalogue item, so a new color is copied to the
 // matching store with zero stock. Quantities are never shared or transferred.
@@ -282,16 +294,29 @@ router.put('/categories/:id', authorize('owner', 'manager', 'admin', 'gudang'), 
 });
 
 router.delete('/categories/:id', authorize('owner'), async (req, res, next) => {
+  let connection;
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'ID tidak valid' });
-    const [existing] = await db.execute('SELECT id FROM categories WHERE id = ?', [id]);
-    if (!existing[0]) return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan' });
-    const [products] = await db.execute('SELECT COUNT(*) AS cnt FROM products WHERE category_id = ? AND is_active = TRUE', [id]);
-    if (Number(products[0].cnt) > 0) return res.status(400).json({ success: false, message: `Kategori masih digunakan oleh ${products[0].cnt} produk. Pindahkan produk ke kategori lain terlebih dahulu.` });
-    await db.execute('UPDATE categories SET is_active = FALSE WHERE id = ?', [id]);
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [existing] = await connection.execute('SELECT id FROM categories WHERE id = ? FOR UPDATE', [id]);
+    if (!existing[0]) throw Object.assign(new Error('Kategori tidak ditemukan'), { status: 404 });
+    const params = [];
+    const [products] = await connection.execute(
+      `SELECT COUNT(*) AS cnt FROM products p WHERE p.is_active = TRUE AND ${productCategoryFilter([id], params)}`,
+      params,
+    );
+    if (Number(products[0].cnt) > 0) {
+      throw Object.assign(new Error(`Kategori masih digunakan oleh ${products[0].cnt} produk. Lepas kategori ini dari produk terlebih dahulu.`), { status: 400 });
+    }
+    await connection.execute('UPDATE categories SET is_active = FALSE WHERE id = ?', [id]);
+    await connection.commit();
     res.json({ success: true, data: { message: 'Kategori berhasil dihapus' } });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (connection) await connection.rollback();
+    next(error);
+  } finally { connection?.release(); }
 });
 
 // Simpan urutan kategori (drag & drop): body { order: [id, id, ...] }.
@@ -469,7 +494,9 @@ router.get('/', async (req, res, next) => {
       const term = `%${req.query.search.trim()}%`;
       params.push(term, term, term);
     }
-    if (req.query.category) { where += ' AND p.category_id = ?'; params.push(Number(req.query.category)); }
+    const categoryIds = categoryIdsFromQuery(req.query.category_ids);
+    const categoryFilter = categoryIds.length ? categoryIds : categoryIdsFromQuery(req.query.category);
+    if (categoryFilter.length) where += ` AND ${productCategoryFilter(categoryFilter, params)}`;
     const sortMap = {
       name: 'p.name ASC',
       name_desc: 'p.name DESC',
@@ -486,9 +513,10 @@ router.get('/', async (req, res, next) => {
               (SELECT JSON_ARRAYAGG(JSON_OBJECT('min_qty', wp.min_qty, 'max_qty', wp.max_qty, 'price', wp.price))
                FROM wholesale_prices wp WHERE wp.product_id = p.id AND wp.is_active = TRUE) AS wholesale_prices` : '';
     const [rows] = await db.execute(
-      `SELECT p.id, p.branch_id, p.name, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender,
+      `SELECT p.id, p.branch_id, p.name, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.category_id,
               b.type AS branch_type, b.is_active AS branch_active, b.warehouse_catalog_delete_enabled,
               c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
+              ${additionalCategoriesSql},
                (SELECT pp.path FROM product_photos pp WHERE pp.product_id = p.id AND pp.variant_id IS NULL AND pp.media_type = 'image' ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_path,
                (SELECT pp.\`transform\` FROM product_photos pp WHERE pp.product_id = p.id AND pp.variant_id IS NULL AND pp.media_type = 'image' ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_transform,
               (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id AND pv.is_active = TRUE) AS variant_count,
@@ -511,7 +539,7 @@ router.get('/', async (req, res, next) => {
       }
     }
     const [counts] = await db.execute(`SELECT COUNT(*) AS total FROM products p ${where}`, params);
-    res.json({ success: true, data: rows, total: counts[0].total, page, totalPages: Math.ceil(counts[0].total / limit) });
+    res.json({ success: true, data: rows.map(formatProductCategories), total: counts[0].total, page, totalPages: Math.ceil(counts[0].total / limit) });
   } catch (error) { next(error); }
 });
 
@@ -526,6 +554,7 @@ router.get('/:id', async (req, res, next) => {
     const [rows] = await db.execute(
       `SELECT p.id, p.branch_id, p.name, p.description, p.category_id, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.weight_gram,
               c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
+              ${additionalCategoriesSql},
                (SELECT pp.path FROM product_photos pp WHERE pp.product_id = p.id AND pp.variant_id IS NULL AND pp.media_type = 'image' ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_path,
                (SELECT pp.\`transform\` FROM product_photos pp WHERE pp.product_id = p.id AND pp.variant_id IS NULL AND pp.media_type = 'image' ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_transform
         FROM products p JOIN categories c ON c.id = p.category_id
@@ -538,7 +567,7 @@ router.get('/:id', async (req, res, next) => {
     const [variants] = await db.execute(`SELECT pv.id, pv.color, pv.size, pv.sku, pv.barcode, pv.price, pv.stock,
       (SELECT pp.path FROM product_photos pp WHERE pp.variant_id = pv.id AND pp.media_type = 'image' ORDER BY pp.sort_order, pp.id DESC LIMIT 1) AS photo_path
       FROM product_variants pv WHERE pv.product_id = ? AND pv.is_active = TRUE ORDER BY pv.color, pv.size, pv.id`, [rows[0].id]);
-    res.json({ success: true, data: { ...rows[0], wholesale_prices: wholesalePrices, media, variants } });
+    res.json({ success: true, data: { ...formatProductCategories(rows[0]), wholesale_prices: wholesalePrices, media, variants } });
   } catch (error) { next(error); }
 });
 
@@ -811,31 +840,37 @@ router.post('/:id/variants/:variantId/photo-data', authorize('owner', 'manager',
 });
 
 router.post('/', authorize('owner', 'manager', 'admin', 'gudang'), async (req, res, next) => {
+  let connection;
   try {
-    const { name, category_id: categoryId, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
-    if (!name?.trim() || !Number.isInteger(Number(categoryId)) || !positiveNumber(price) || !positiveNumber(cost) || !positiveNumber(minStock)) {
+    const { name, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
+    const categoryIds = categoryIdsFromBody(req.body);
+    if (!name?.trim() || !categoryIds || !positiveNumber(price) || !positiveNumber(cost) || !positiveNumber(minStock)) {
       return res.status(400).json({ success: false, message: 'Nama, kategori, harga, biaya, dan stok minimum tidak valid' });
     }
     if (!['male', 'female', 'unisex', 'kids'].includes(gender)) return res.status(400).json({ success: false, message: 'Gender tidak valid' });
     const branchId = writableBranchId(req);
-    const [categories] = await db.execute('SELECT id FROM categories WHERE id = ? AND is_active = TRUE', [categoryId]);
-    if (!categories[0]) return res.status(400).json({ success: false, message: 'Kategori tidak ditemukan' });
+    const [categoryId, ...additionalIds] = categoryIds;
     const tiers = normalizeWholesalePrices(wholesalePrices);
     const variants = normalizeVariants(inputVariants);
-    const [result] = await db.execute(
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    await validateProductCategories(connection, categoryIds);
+    const [result] = await connection.execute(
       `INSERT INTO products (branch_id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, weight_gram)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [branchId, categoryId, name.trim(), description?.trim() || null, sku?.trim() || null, barcode?.trim() || null, Number(price), Number(cost), Number(minStock), gender, Math.max(0, Number(weightGram) || 0)]
     );
-    for (const tier of tiers) await db.execute('INSERT INTO wholesale_prices (product_id, min_qty, max_qty, price) VALUES (?, ?, ?, ?)', [result.insertId, tier.min_qty, tier.max_qty, tier.price]);
+    await insertAdditionalCategories(connection, result.insertId, additionalIds);
+    for (const tier of tiers) await connection.execute('INSERT INTO wholesale_prices (product_id, min_qty, max_qty, price) VALUES (?, ?, ?, ?)', [result.insertId, tier.min_qty, tier.max_qty, tier.price]);
     const variantIds = [];
-    for (const variant of variants) {
-      const [inserted] = await db.execute('INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price) VALUES (?, ?, ?, ?, ?, 0, NULL)', [result.insertId, variant.size || null, variant.color || null, variant.sku, variant.barcode]);
-      variantIds.push(inserted.insertId);
-    }
-    await syncVariantColorsAcrossStores(result.insertId, branchId);
+    for (const variant of variants) variantIds.push(await insertProductVariant(connection, result.insertId, variant));
+    await syncVariantColorsAcrossStores(result.insertId, branchId, connection);
+    await connection.commit();
     res.status(201).json({ success: true, data: { id: result.insertId, variant_ids: variantIds } });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (connection) await connection.rollback();
+    next(error);
+  } finally { connection?.release(); }
 });
 
 // Salin produk ke cabang yang sama: nama + " (Salinan)", SKU baru unik, barcode
@@ -871,6 +906,7 @@ router.post('/:id/copy', authorize('owner', 'manager', 'admin', 'gudang'), async
       [branchId, p.category_id, `${p.name} (Salinan)`, p.description, newSku, null, p.price, p.cost || 0, p.min_stock, p.gender]
     );
     const newId = ins.insertId;
+    await copyAdditionalCategories(connection, productId, newId);
 
     const [variants] = await connection.execute('SELECT id, size, color, sku, barcode, stock, price FROM product_variants WHERE product_id = ? AND is_active = TRUE', [productId]);
     const variantMap = new Map();
@@ -909,55 +945,67 @@ router.post('/:id/copy', authorize('owner', 'manager', 'admin', 'gudang'), async
 });
 
 router.put('/:id', authorize('owner', 'manager', 'admin', 'gudang'), async (req, res, next) => {
+  let connection;
   try {
-    const { name, category_id: categoryId, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
-    if (!name?.trim() || !Number.isInteger(Number(categoryId)) || !positiveNumber(price) || !positiveNumber(cost) || !positiveNumber(minStock)) return res.status(400).json({ success: false, message: 'Nama, kategori, harga, biaya, dan stok minimum tidak valid' });
+    const { name, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
+    const categoryIds = categoryIdsFromBody(req.body);
+    if (!name?.trim() || !categoryIds || !positiveNumber(price) || !positiveNumber(cost) || !positiveNumber(minStock)) return res.status(400).json({ success: false, message: 'Nama, kategori, harga, biaya, dan stok minimum tidak valid' });
     if (!['male', 'female', 'unisex', 'kids'].includes(gender)) return res.status(400).json({ success: false, message: 'Target pengguna tidak valid' });
     const branchId = writableBranchId(req);
-    const [categories] = await db.execute('SELECT id FROM categories WHERE id = ? AND is_active = TRUE', [categoryId]);
-    if (!categories[0]) return res.status(400).json({ success: false, message: 'Kategori tidak ditemukan' });
+    const [categoryId, ...additionalIds] = categoryIds;
     const tiers = normalizeWholesalePrices(wholesalePrices);
     const variants = normalizeVariants(inputVariants);
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    await validateProductCategories(connection, categoryIds);
     // Data produk sebelum update, dipakai untuk log perubahan harga.
-    const [oldProducts] = await db.execute(
-      'SELECT id, name, price, sku FROM products WHERE id = ? AND branch_id = ?',
+    const [oldProducts] = await connection.execute(
+      'SELECT id, name, price, sku FROM products WHERE id = ? AND branch_id = ? FOR UPDATE',
       [req.params.id, branchId]
     );
-    const [result] = await db.execute(
-      `UPDATE products SET category_id = ?, name = ?, description = ?, sku = ?, barcode = ?, price = ?, cost = ?, min_stock = ?, gender = ?, weight_gram = ?
+    if (!oldProducts[0]) throw Object.assign(new Error('Produk tidak ditemukan'), { status: 404 });
+    await connection.execute(
+      `UPDATE products SET category_id = ?, name = ?, description = ?, sku = ?, barcode = ?, price = ?, cost = ?, min_stock = ?, gender = ?, weight_gram = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND branch_id = ?`,
       [Number(categoryId), name.trim(), description?.trim() || null, sku?.trim() || null, barcode?.trim() || null, Number(price), Number(cost), Number(minStock), gender, Math.max(0, Number(weightGram) || 0), req.params.id, branchId]
     );
-    if (!result.affectedRows) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
-    await db.execute('UPDATE wholesale_prices SET is_active = FALSE WHERE product_id = ?', [req.params.id]);
-    for (const tier of tiers) await db.execute('INSERT INTO wholesale_prices (product_id, min_qty, max_qty, price) VALUES (?, ?, ?, ?)', [req.params.id, tier.min_qty, tier.max_qty, tier.price]);
+    if (req.body.category_ids === undefined) {
+      await removeAdditionalCategory(connection, req.params.id, categoryId);
+    } else {
+      await replaceAdditionalCategories(connection, req.params.id, additionalIds);
+    }
+    await connection.execute('UPDATE wholesale_prices SET is_active = FALSE WHERE product_id = ?', [req.params.id]);
+    for (const tier of tiers) await connection.execute('INSERT INTO wholesale_prices (product_id, min_qty, max_qty, price) VALUES (?, ?, ?, ?)', [req.params.id, tier.min_qty, tier.max_qty, tier.price]);
     const keptIds = variants.filter((variant) => variant.id).map((variant) => variant.id);
     if (keptIds.length) {
       const placeholders = keptIds.map(() => '?').join(',');
-      await db.execute(`UPDATE product_variants SET is_active = FALSE WHERE product_id = ? AND id NOT IN (${placeholders}) AND stock = 0`, [req.params.id, ...keptIds]);
+      await connection.execute(`UPDATE product_variants SET is_active = FALSE WHERE product_id = ? AND id NOT IN (${placeholders}) AND stock = 0`, [req.params.id, ...keptIds]);
     } else {
-      await db.execute('UPDATE product_variants SET is_active = FALSE WHERE product_id = ? AND stock = 0', [req.params.id]);
+      await connection.execute('UPDATE product_variants SET is_active = FALSE WHERE product_id = ? AND stock = 0', [req.params.id]);
     }
     const variantIds = [];
     for (const variant of variants) {
       if (variant.id) {
-        const [updated] = await db.execute('UPDATE product_variants SET size = ?, color = ?, sku = ?, barcode = ?, price = NULL, is_active = TRUE WHERE id = ? AND product_id = ?', [variant.size || null, variant.color || null, variant.sku, variant.barcode, variant.id, req.params.id]);
+        const [updated] = await connection.execute('UPDATE product_variants SET size = ?, color = ?, sku = ?, barcode = ?, price = NULL, is_active = TRUE WHERE id = ? AND product_id = ?', [variant.size || null, variant.color || null, variant.sku, variant.barcode, variant.id, req.params.id]);
         if (!updated.affectedRows) throw Object.assign(new Error('Varian produk tidak ditemukan'), { status: 404 });
         variantIds.push(variant.id);
       } else {
-        const [inserted] = await db.execute('INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price) VALUES (?, ?, ?, ?, ?, 0, NULL)', [req.params.id, variant.size || null, variant.color || null, variant.sku, variant.barcode]);
-        variantIds.push(inserted.insertId);
+        variantIds.push(await insertProductVariant(connection, req.params.id, variant));
       }
     }
-    await syncVariantColorsAcrossStores(Number(req.params.id), branchId);
+    await syncVariantColorsAcrossStores(Number(req.params.id), branchId, connection);
     const oldProduct = oldProducts[0];
     const priceChanged = oldProduct && Number(oldProduct.price) !== Number(price);
     const desc = oldProduct
       ? `Produk ${oldProduct.name}${priceChanged ? `: harga ${money(oldProduct.price)} -> ${money(Number(price))}` : ' diperbarui'}`
       : `Produk ${name.trim()} diperbarui`;
-    await db.execute('INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)', [req.user.id, priceChanged ? 'product_price_update' : 'product_update', desc, req.ip, req.get('user-agent') || null]);
+    await connection.execute('INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)', [req.user.id, priceChanged ? 'product_price_update' : 'product_update', desc, req.ip, req.get('user-agent') || null]);
+    await connection.commit();
     res.json({ success: true, data: { id: Number(req.params.id), variant_ids: variantIds } });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (connection) await connection.rollback();
+    next(error);
+  } finally { connection?.release(); }
 });
 
 // Each product is deleted/archived in one transaction; history is never erased.

@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { categoryIdsFromQuery, productCategoryFilter, additionalCategoriesSql, formatProductCategories } = require('../product-categories');
 const { parseCatalogMinStock, readCatalogStockSettings } = require('../catalog-stock-settings');
 const { CATALOG_SORT_SQL, readCatalogRules } = require('../catalog-rules');
 const { findCatalogOverride, resolveDefaultGrosirBranch, resolveGrosirBranch, resolveDefaultResellerBranch } = require('../catalog-sources');
@@ -111,12 +112,7 @@ router.get('/products', async (req, res, next) => {
     const minAvailableStock = parseCatalogMinStock(req.query.min_available_stock);
     const belowAvailableStock = parseCatalogMinStock(req.query.below_available_stock);
     const categoryId = Number(req.query.category_id) || null;
-    const categoryIds = [...new Set(
-      String(req.query.category_ids || '')
-        .split(',')
-        .map((value) => Number(value.trim()))
-        .filter((id) => Number.isSafeInteger(id) && id > 0)
-    )].slice(0, 100);
+    const categoryIds = categoryIdsFromQuery(req.query.category_ids).slice(0, 100);
     const search = (req.query.search || '').trim();
     const order = CATALOG_SORT_SQL.get(req.query.sort) || CATALOG_SORT_SQL.get('newest');
     const effectiveBranchId = branchId || (await resolveGrosirBranch(db))?.id;
@@ -131,8 +127,7 @@ router.get('/products', async (req, res, next) => {
     const params = [effectiveBranchId];
     const categoryFilter = categoryIds.length ? categoryIds : categoryId ? [categoryId] : [];
     if (categoryFilter.length) {
-      where += ` AND p.category_id IN (${categoryFilter.map(() => '?').join(',')})`;
-      params.push(...categoryFilter);
+      where += ` AND ${productCategoryFilter(categoryFilter, params)}`;
     }
     if (search) {
       // Escape user-provided '\', '%' and '_' so they are treated literally
@@ -155,6 +150,7 @@ router.get('/products', async (req, res, next) => {
 
     const [rows] = await db.execute(
       `SELECT p.id, p.name, p.sku, p.price, p.weight_gram, p.category_id, c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
+              ${additionalCategoriesSql},
               (SELECT pp.path FROM product_photos pp WHERE pp.product_id=p.id AND pp.variant_id IS NULL ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_path,
               (SELECT GROUP_CONCAT(pp.path ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC SEPARATOR '||') FROM product_photos pp WHERE pp.product_id=p.id AND pp.variant_id IS NULL AND pp.media_type='image') AS photo_paths,
               (SELECT pp.transform FROM product_photos pp WHERE pp.product_id=p.id AND pp.variant_id IS NULL ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_transform,
@@ -181,7 +177,7 @@ router.get('/products', async (req, res, next) => {
         params
     );
 
-    res.json({ success: true, data: rows, total, page, totalPages: Math.ceil(total / limit), branch_id: effectiveBranchId });
+    res.json({ success: true, data: rows.map(formatProductCategories), total, page, totalPages: Math.ceil(total / limit), branch_id: effectiveBranchId });
   } catch (e) {
     console.error('[public/products]', e);
     next(e);
@@ -229,6 +225,7 @@ router.get('/products/:id', async (req, res, next) => {
     const branchId = Number(req.query.branch_id) || null;
 
     let sql = `SELECT p.id, p.branch_id, p.name, p.description, p.sku, p.price, p.weight_gram, p.category_id, c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order, b.name AS branch_name,
+                      ${additionalCategoriesSql},
                       (SELECT COALESCE(SUM(GREATEST(ws.quantity-COALESCE(ws.reserved_quantity,0),0)),0)
                          FROM warehouse_stocks ws JOIN warehouses w ON w.id=ws.warehouse_id
                         WHERE ws.product_id=p.id AND w.branch_id=p.branch_id AND w.is_active=TRUE AND COALESCE(w.type,'utama')<>'reject'
@@ -259,7 +256,7 @@ router.get('/products/:id', async (req, res, next) => {
 
     const colors = [...new Set(variants.map(v => v.color).filter(Boolean))];
 
-    res.json({ success: true, data: { ...rows[0], media, variants, colors } });
+    res.json({ success: true, data: { ...formatProductCategories(rows[0]), media, variants, colors } });
   } catch (e) { next(e); }
 });
 

@@ -7,6 +7,7 @@ import { Crop, FlipHorizontal2, FlipVertical2, GripVertical, ImagePlus, RotateCc
 import AppShell from '../../../components/AppShell';
 import { fileToDataUrl, isVideoFile, uploadMediaData, validateDataUpload } from '../../../lib/media-upload';
 import ProductVariantsField from '../../ProductVariantsField';
+import ProductCategoriesField from '../../ProductCategoriesField';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const ACCENT = '#1e3a5f';
@@ -389,7 +390,9 @@ export default function EditProductPage() {
         setTiers((itemBody.data.wholesale_prices || []).map((tier) => ({ min_qty: String(tier.min_qty), max_qty: tier.max_qty == null ? '' : String(tier.max_qty), price: String(tier.price) })));
         setVariants((itemBody.data.variants || []).map((variant) => ({ id: variant.id, color: variant.color || '', size: variant.size || '', sku: variant.sku || '', barcode: variant.barcode || '', price: variant.price == null ? '' : String(variant.price), stock: variant.stock, photo_path: variant.photo_path || '' })));
         setMedia(itemBody.data.media || []);
-        setForm({ branch_id: itemBody.data.branch_id, name: itemBody.data.name || '', category_id: String(itemBody.data.category_id), sku: itemBody.data.sku || '', barcode: itemBody.data.barcode || '', price: String(itemBody.data.price || ''), cost: String(itemBody.data.cost || ''), min_stock: String(itemBody.data.min_stock || 0), weight_gram: String(itemBody.data.weight_gram || 0), gender: itemBody.data.gender || 'unisex', description: itemBody.data.description || '' });
+        const categoryId = String(itemBody.data.category_id ?? '');
+        const additionalCategoryIds = (itemBody.data.category_ids || []).map(String).filter((id) => id !== categoryId);
+        setForm({ branch_id: itemBody.data.branch_id, name: itemBody.data.name || '', category_id: categoryId, additionalCategoryIds, sku: itemBody.data.sku || '', barcode: itemBody.data.barcode || '', price: String(itemBody.data.price || ''), cost: String(itemBody.data.cost || ''), min_stock: String(itemBody.data.min_stock || 0), weight_gram: String(itemBody.data.weight_gram || 0), gender: itemBody.data.gender || 'unisex', description: itemBody.data.description || '' });
       })
       .catch((error) => setMessage(error.message || 'Produk tidak dapat dimuat'));
   }, [productId, branchQuery]);
@@ -564,7 +567,8 @@ export default function EditProductPage() {
     setMessage('');
     let productSaved = false;
     try {
-      const response = await fetch(`${apiUrl}/products/${productId}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ ...form, branch_id: Number(form.branch_id || branchId || 0), category_id: Number(form.category_id), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants: variants.map(({ id, color, size, sku, barcode }) => ({ id, color, size, sku, barcode })) }) });
+      const { additionalCategoryIds, ...productForm } = form;
+      const response = await fetch(`${apiUrl}/products/${productId}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ ...productForm, branch_id: Number(form.branch_id || branchId || 0), category_id: Number(form.category_id), category_ids: [form.category_id, ...additionalCategoryIds].map(Number), price: Number(form.price), cost: Number(form.cost || 0), min_stock: Number(form.min_stock), weight_gram: Number(form.weight_gram || 0), wholesale_prices: tiers, variants: variants.map(({ id, color, size, sku, barcode }) => ({ id, color, size, sku, barcode })) }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Produk gagal diperbarui');
       productSaved = true;
@@ -699,7 +703,7 @@ export default function EditProductPage() {
               </div>
             </section>
             <label>Nama produk<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
-            <label>Kategori<select value={form.category_id} onChange={(event) => setForm({ ...form, category_id: event.target.value })} required><option value="">Pilih kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+            <ProductCategoriesField categories={categories} form={form} setForm={setForm} disabled={saving} />
             <div className="two-fields"><label>SKU<input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></label><label>Barcode<input value={form.barcode} onChange={(event) => setForm({ ...form, barcode: event.target.value })} /></label></div>
             <div className="two-fields"><label>Harga jual<input type="number" min="0" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></label><label>Harga beli<input type="number" min="0" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} /></label></div>
             <div className="two-fields"><label>Stok minimum<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: event.target.value })} required /></label><label>Berat (gram)<input type="number" min="0" value={form.weight_gram} onChange={(event) => setForm({ ...form, weight_gram: event.target.value })} placeholder="0" /></label></div>

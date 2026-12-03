@@ -281,7 +281,7 @@ export default function ProdukDetail() {
         {/* info */}
         <div className="product-detail-info m-fade-up" style={{ display: 'grid', gap: 16 }}>
           <div className="product-detail-heading">
-            <p style={{ margin: 0, color: C.muted, fontSize: 'var(--fs-xs)', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase' }}>{product.category_name || 'Denim'}</p>
+            <p style={{ margin: 0, color: C.muted, fontSize: 'var(--fs-xs)', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase' }}>{product.categories?.map(({ name }) => name).join(', ') || product.category_name || 'Denim'}</p>
             <h1 style={{ margin: '6px 0 0', fontSize: 30, fontWeight: 700, lineHeight: 1.2, color: C.ink }}>{product.name}</h1>
           </div>
 

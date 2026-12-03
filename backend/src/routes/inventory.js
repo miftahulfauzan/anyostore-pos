@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { productCategoryFilter } = require('../product-categories');
 const { authenticate, authorize } = require('../auth');
 const { localDateString } = require('../local-date');
 const { adjustStock } = require('../stock');
@@ -333,7 +334,7 @@ router.get('/stock-total', async (req, res, next) => {
     const params = warehouseId == null ? [] : [warehouseId];
     if (!showAll) { where += ' AND p.branch_id = ?'; params.push(branchId); }
     if (search) { where += ' AND (p.name LIKE ? OR p.sku LIKE ?)'; const s = `%${search}%`; params.push(s, s); }
-    if (categoryId) { where += ' AND p.category_id = ?'; params.push(categoryId); }
+    if (categoryId) where += ` AND ${productCategoryFilter([categoryId], params)}`;
 
     const [rows] = await db.execute(
       `SELECT p.id, p.branch_id, p.name, p.sku, p.stock AS product_stock, p.min_stock, c.name AS category_name, b.name AS branch_name,
@@ -392,7 +393,7 @@ router.get('/stock-by-warehouse', async (req, res, next) => {
     const params = [];
     if (!showAll) { where += ' AND p.branch_id = ?'; params.push(branchId); }
     if (search) { where += ' AND (p.name LIKE ? OR p.sku LIKE ?)'; const s = `%${search}%`; params.push(s, s); }
-    if (categoryId) { where += ' AND p.category_id = ?'; params.push(categoryId); }
+    if (categoryId) where += ` AND ${productCategoryFilter([categoryId], params)}`;
 
     const stockJoins = `FROM products p
        JOIN branches b ON b.id = p.branch_id

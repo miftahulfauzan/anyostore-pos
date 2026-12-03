@@ -11,6 +11,7 @@ import { getProductSelectionPlacement } from './view-utils.cjs';
 import { productsQuery, productBranchQuery, bulkDeleteProducts } from './catalog-state.cjs';
 import { formatRackLocationLabels } from './rack-location-labels.cjs';
 import { useAppSession } from '../components/AppStateProvider';
+import categoryStyles from './product-categories.module.css';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
@@ -33,10 +34,11 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ search: '', sort: 'name', branchId: '', page: 1 });
-  const { search, sort, branchId, page } = filters;
+  const [filters, setFilters] = useState({ search: '', sort: 'name', branchId: '', categoryIds: [], page: 1 });
+  const { search, sort, branchId, categoryIds, page } = filters;
   const [view, setView] = useState('grid');
   const [branches, setBranches] = useState([]);
+  const [categories, setCategories] = useState([]);
   const { user, resolved, activeBranchId } = useAppSession();
   const isOwner = user?.role === 'owner';
   const isGudang = user?.role === 'gudang';
@@ -102,6 +104,26 @@ export default function ProductsPage() {
     }, 260);
     return () => { ++loadSeq.current; window.clearTimeout(timer); controller.abort(); };
   }, [filters, reload, resolved, isOwner, activeBranchId, branchId]);
+
+  useEffect(() => {
+    if (!resolved) return;
+    const controller = new AbortController();
+    fetch(`${apiUrl}/products/categories`, { signal: controller.signal })
+      .then((response) => response.json())
+      .then(({ data }) => {
+        if (!Array.isArray(data)) return;
+        setCategories(data);
+        const activeIds = new Set(data.map(({ id }) => Number(id)));
+        setFilters((current) => {
+          const activeSelection = current.categoryIds.filter((id) => activeIds.has(id));
+          return activeSelection.length === current.categoryIds.length
+            ? current
+            : { ...current, categoryIds: activeSelection, page: 1 };
+        });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [resolved, reload]);
 
   useEffect(() => {
     if (!isGudang) return;
@@ -227,14 +249,35 @@ export default function ProductsPage() {
         </div>
       </div>
       <div className="catalog-toolbar">
-        <label>Cari produk<input type="search" value={search} disabled={mutating} onChange={(event) => changeFilter('search', event.target.value)} placeholder="Nama, SKU, atau barcode" autoComplete="off" /></label>
-        {isGudang && (
-          <label style={{ minWidth: 220 }}>Gudang / Cabang<select value={branchId} disabled={mutating} onChange={(event) => changeFilter('branchId', event.target.value)}>
-            <option value="">{isGudang ? 'Gudang saya' : 'Toko saya'}</option>
-            <option value="all">Semua Gudang</option>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select></label>
-        )}
+        <label style={{ alignSelf: 'start' }}>Cari produk<input type="search" value={search} disabled={mutating} onChange={(event) => changeFilter('search', event.target.value)} placeholder="Nama, SKU, atau barcode" autoComplete="off" /></label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <div className={categoryStyles.filter} role="group" aria-label="Filter kategori">
+            <span>Kategori</span>
+            <details className={categoryStyles.additional}>
+              <summary>{categoryIds.length ? `${categoryIds.length} kategori dipilih` : 'Semua kategori'}</summary>
+              <div className={categoryStyles.options}>
+                {categories.map(({ id, name }) => {
+                  const value = Number(id);
+                  return <label key={id}>
+                    <input type="checkbox" checked={categoryIds.includes(value)} disabled={mutating} onChange={(event) => changeFilter('categoryIds', event.target.checked
+                      ? [...categoryIds, value]
+                      : categoryIds.filter((selectedId) => selectedId !== value))} />
+                    {name}
+                  </label>;
+                })}
+                {!categories.length && <span>Kategori belum tersedia</span>}
+              </div>
+              {categoryIds.length > 0 && <button type="button" className={`secondary ${categoryStyles.reset}`} disabled={mutating} onClick={() => changeFilter('categoryIds', [])}>Reset kategori</button>}
+            </details>
+          </div>
+          {isGudang && (
+            <label style={{ flex: '1 1 140px' }}>Gudang / Cabang<select value={branchId} disabled={mutating} onChange={(event) => changeFilter('branchId', event.target.value)}>
+              <option value="">Gudang saya</option>
+              <option value="all">Semua Gudang</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select></label>
+          )}
+        </div>
       </div>
       <div className={selected.size > 0 ? 'selection-toolbar active' : 'selection-toolbar'}>
         <label style={{ display: 'inline-flex', gap: '.5rem', alignItems: 'center', fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: 'pointer', minHeight: 36 }}>
@@ -265,7 +308,7 @@ export default function ProductsPage() {
         <div className="product-description product-card__content">
           <div className="product-card__identity">
             <strong>{product.name}</strong>
-            <span>{product.category_name} · {product.sku || 'Tanpa SKU'}</span>
+            <span>{product.categories?.map(({ name }) => name).join(', ') || product.category_name} · {product.sku || 'Tanpa SKU'}</span>
           </div>
           <div className="product-actions">
             <button type="button" className="icon-action" aria-label={`Salin ${product.name}`} disabled={mutating || !product.capabilities?.copy} title={product.capabilities?.copy ? 'Salin produk' : 'Tidak memiliki izin salin di cabang produk ini'} onClick={() => copyProduct(product)}><Copy size={15} /></button>

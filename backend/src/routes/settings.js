@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { additionalCategoriesSql, formatProductCategories, insertAdditionalCategories } = require('../product-categories');
 const { authenticate, authorize } = require('../auth');
 const { parseCatalogMinStock, isCatalogLowStockMode, readCatalogStockSettings } = require('../catalog-stock-settings');
 const { catalogRuleValidators, readCatalogRules } = require('../catalog-rules');
@@ -117,7 +118,7 @@ router.delete('/branches/:id', authorize('owner'), async (req, res, next) => {
           const productChildTables = [
             'stock_mutations', 'warehouse_stocks', 'product_photos', 'transaction_items',
             'return_items', 'product_variants', 'wholesale_prices', 'supplier_products',
-            'stock_opname_items', 'stock_transfer_items', 'purchase_order_items',
+            'stock_opname_items', 'stock_transfer_items', 'purchase_order_items', 'product_additional_categories',
           ];
           for (const t of productChildTables) {
             await connection.execute(`DELETE FROM \`${t}\` WHERE product_id IN (${placeholders})`, productIds);
@@ -250,8 +251,8 @@ router.post('/branches', authorize('owner'), async (req, res, next) => {
     let cloned = 0;
     if (sourceId) {
       const [products] = await connection.execute(
-        `SELECT id, category_id, name, description, sku, barcode, price, cost, min_stock, gender
-         FROM products WHERE branch_id=? AND is_active=TRUE`, [sourceId]
+        `SELECT p.id, p.category_id, p.name, p.description, p.sku, p.barcode, p.price, p.cost, p.min_stock, p.gender, ${additionalCategoriesSql}
+         FROM products p WHERE p.branch_id=? AND p.is_active=TRUE`, [sourceId]
       );
 
       for (const p of products) {
@@ -273,6 +274,7 @@ router.post('/branches', authorize('owner'), async (req, res, next) => {
           [newBranchId, p.category_id, p.name, p.description, newSku, newBarcode, newPrice, p.cost || 0, p.min_stock, p.gender]
         );
         const newProductId = res.insertId;
+        await insertAdditionalCategories(connection, newProductId, formatProductCategories(p).category_ids.slice(1));
 
         const [variants] = await connection.execute('SELECT id, color, size, sku, barcode, stock, price FROM product_variants WHERE product_id=? AND is_active=TRUE', [p.id]);
         const variantMap = new Map();

@@ -1,4 +1,5 @@
 const { createProductSnapshot } = require('./product-excel');
+const { removeAdditionalCategory } = require('./product-categories');
 
 const PRODUCT_FIELDS = [
   ['category_id', 'Kategori'], ['name', 'Nama Produk'], ['description', 'Deskripsi'],
@@ -452,6 +453,9 @@ async function applyProductWorkbook({ connection, plan, branchId, user, syncVari
       `UPDATE products SET category_id = ?, name = ?, description = ?, sku = ?, barcode = ?, price = ?, cost = ?, min_stock = ?, gender = ?, is_active = ? WHERE id = ? AND branch_id = ?`,
       [next.category_id, next.name, next.description, next.sku, next.barcode, next.price, next.cost, next.min_stock, next.gender, next.is_active, current.id, branchId],
     );
+    if (next.category_id !== Number(current.category_id)) {
+      await removeAdditionalCategory(connection, current.id, next.category_id);
+    }
     productsUpdated += 1;
     addActivity(Number(current.id), row.changed.map((field) => field.field).join(', '), !equalValue(current.price, next.price));
   }

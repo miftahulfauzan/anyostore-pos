@@ -33,6 +33,35 @@ test('normalizeVariants tetap menolak kombinasi kosong', () => {
   );
 });
 
+for (const [method, path, existingId] of [['post', '/', null], ['put', '/:id', 80]]) {
+  test(`${method.toUpperCase()} produk mengembalikan ID varian sesuai urutan kirim`, async (t) => {
+    const route = productsRouter.stack.find((layer) => layer.route?.path === path && layer.route.methods[method]);
+    const handler = route.route.stack.at(-1).handle;
+    const inserted = [];
+    t.mock.method(db, 'execute', async (sql, values) => {
+      if (sql.includes('FROM categories')) return [[{ id: 1 }]];
+      if (sql.includes('FROM products')) return [[{ id: 42, sku: null }]];
+      if (sql.includes('INSERT INTO products')) return [{ insertId: 42 }];
+      if (sql.includes('INSERT INTO product_variants')) {
+        inserted.push(values[2]);
+        return [{ insertId: values[2] === 'Navy' ? 35 : 80 }];
+      }
+      return [{ affectedRows: 1 }];
+    });
+    t.mock.method(db, 'getConnection', async () => ({
+      execute: db.execute, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release() {},
+    }));
+    let response;
+    const res = { status: () => res, json: (body) => { response = body; } };
+    await handler({
+      body: { name: 'Celana', category_id: 1, price: 90000, variants: [{ id: existingId, color: 'Putih' }, { color: ' Navy ' }] },
+      params: { id: '42' }, query: {}, user: { id: 1, branch_id: 2, role: 'owner' }, get: () => null,
+    }, res, (error) => { throw error; });
+    assert.deepEqual(response.data, { id: 42, variant_ids: [80, 35] });
+    assert.deepEqual(inserted, existingId ? ['Navy'] : ['Putih', 'Navy']);
+  });
+}
+
 test('admin gudang dapat menghapus produk pada cabang Riject Perbaikan yang dipilih', async () => {
   const originalExecute = db.execute;
   db.execute = async (sql, params) => {

@@ -9,6 +9,15 @@ test('query Master Produk meminta data posisi rak, query katalog lain tidak', ()
   assert.equal(productsQuery(filters).has('include_rack_locations'), false);
 });
 
+test('query Daftar Produk mengirim semua kategori yang dipilih', () => {
+  const filters = { branchId: '4', search: ' denim ', sort: 'name', page: 1 };
+  const query = productsQuery({ ...filters, categoryIds: [2, 7] });
+  assert.equal(query.get('category_ids'), '2,7');
+  assert.equal(query.get('branch_id'), '4');
+  assert.equal(query.get('search'), 'denim');
+  assert.equal(productsQuery({ ...filters, categoryIds: [] }).has('category_ids'), false);
+});
+
 test('membuat label rak yang mencantumkan gudang dan varian', () => {
   assert.deepEqual(formatRackLocationLabels([
     { branch_name: 'Toko A', warehouse_name: 'Gudang Utama', variant_color: 'Navy', variant_size: 'M', rack_position: 'B-02' },

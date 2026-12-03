@@ -11,6 +11,7 @@
 //
 // (Sumber = argumen pertama; sisanya target.)
 const db = require('../src/db');
+const { additionalCategoriesSql, formatProductCategories, insertAdditionalCategories } = require('../src/product-categories');
 const { copyMediaFile } = require('../src/media-storage');
 
 async function findBranch(input) {
@@ -101,8 +102,8 @@ async function main() {
 
     // Katalog sumber
     const [srcProducts] = await connection.execute(
-      `SELECT id, category_id, name, description, sku, barcode, price, cost, stock, min_stock, gender
-       FROM products WHERE branch_id=? AND is_active=TRUE`, [source.id]
+      `SELECT p.id, p.category_id, p.name, p.description, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, ${additionalCategoriesSql}
+       FROM products p WHERE p.branch_id=? AND p.is_active=TRUE`, [source.id]
     );
     if (srcProducts.length === 0) {
     console.error('Sumber tidak punya produk aktif — BATAL, tidak ada yang diubah.');
@@ -166,6 +167,7 @@ async function main() {
           [target.id, p.category_id, p.name, p.description, newSku, newBarcode, p.price, p.cost || 0, p.stock || 0, p.min_stock, p.gender]
         );
         const newProductId = res.insertId;
+        await insertAdditionalCategories(connection, newProductId, formatProductCategories(p).category_ids.slice(1));
 
         // Varian (stok ikut tersalin)
         const [variants] = await connection.execute(

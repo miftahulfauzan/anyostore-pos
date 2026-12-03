@@ -1,5 +1,6 @@
 const express = require("express");
 const db = require("../db");
+const { copyAdditionalCategories } = require("../product-categories");
 const { authenticate, authorize } = require("../auth");
 const { copyMediaFile } = require("../media-storage");
 const { adjustStock } = require("../stock");
@@ -837,6 +838,7 @@ router.post(
             ],
           );
           const newProductId = res.insertId;
+          await copyAdditionalCategories(c, productId, newProductId);
           const [variants] = await c.execute(
             "SELECT id,color,size,sku,barcode,price FROM product_variants WHERE product_id=? AND is_active=TRUE",
             [productId],

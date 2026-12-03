@@ -279,6 +279,7 @@ test('katalog memfilter stok tersedia sebelum menghitung dan membagi halaman', {
   try {
     const [branch] = await connection.execute("INSERT INTO branches (name) VALUES ('Test Katalog')");
     const [category] = await connection.execute("INSERT INTO categories (name, slug) VALUES ('Test Katalog', 'test-katalog')");
+    const [additional] = await connection.execute("INSERT INTO categories (name, slug) VALUES ('Test Promo', 'test-promo')");
     const [warehouse] = await connection.execute(
       "INSERT INTO warehouses (branch_id, name, type) VALUES (?, 'Gudang Katalog', 'utama')",
       [branch.insertId],
@@ -294,6 +295,9 @@ test('katalog memfilter stok tersedia sebelum menghitung dan membagi halaman', {
         'INSERT INTO warehouse_stocks (warehouse_id, product_id, quantity, reserved_quantity) VALUES (?, ?, ?, ?)',
         [warehouse.insertId, product.insertId, quantity, reserved],
       );
+      if (name === 'D Siap Grosir') {
+        await connection.execute('INSERT INTO product_additional_categories (product_id, category_id) VALUES (?, ?)', [product.insertId, additional.insertId]);
+      }
     }
 
     async function list(filters) {
@@ -309,7 +313,43 @@ test('katalog memfilter stok tersedia sebelum menghitung dan membagi halaman', {
     assert.deepEqual(await list({ min_available_stock: '4', search: 'Sisa' }), [[], 0, 0]);
     assert.deepEqual(await list({ below_available_stock: '4', limit: '2', page: '2' }), [['C Sisa Tiga'], 3, 2]);
     assert.deepEqual(await list({ below_available_stock: '1' }), [['A Habis'], 1, 1]);
+    assert.deepEqual(await list({ category_id: String(additional.insertId) }), [['D Siap Grosir'], 1, 1]);
+    assert.deepEqual(await list({ category_ids: `${category.insertId},${additional.insertId}`, limit: '3', page: '2' }), [['D Siap Grosir'], 4, 2]);
     assert.deepEqual(await list({}), [['A Habis', 'B Sisa Satu', 'C Sisa Tiga', 'D Siap Grosir'], 4, 1]);
+
+    const [denim] = await connection.execute("INSERT INTO categories (name, slug) VALUES ('Test Denim', 'test-denim')");
+    await connection.execute(
+      "INSERT INTO products (branch_id, category_id, name, price) VALUES (?, ?, 'E Denim', 50000)",
+      [branch.insertId, denim.insertId],
+    );
+    const productsRouter = require('../src/routes/products');
+    const listStaffProducts = productsRouter.stack.find((layer) => layer.route?.path === '/' && layer.route.methods.get).route.stack.at(-1).handle;
+
+    async function staffList(query) {
+      let result;
+      await listStaffProducts({ query, user: { role: 'manager', branch_id: branch.insertId } },
+        { json: (body) => { result = body; } }, (error) => { throw error; });
+      return [result.data.map(({ name }) => name), Number(result.total), result.totalPages];
+    }
+
+    const selectedCategories = `${additional.insertId},${denim.insertId}`;
+    assert.deepEqual(await staffList({ category_ids: selectedCategories }), [['D Siap Grosir', 'E Denim'], 2, 1]);
+    assert.deepEqual(await staffList({ category_ids: selectedCategories, limit: '1', page: '2' }), [['E Denim'], 2, 2]);
+    assert.deepEqual(await staffList({ category_ids: `${category.insertId},${additional.insertId}` }), [['A Habis', 'B Sisa Satu', 'C Sisa Tiga', 'D Siap Grosir'], 4, 1]);
+    assert.deepEqual(await staffList({ category: String(additional.insertId) }), [['D Siap Grosir'], 1, 1]);
+
+    const inventory = require('../src/routes/inventory');
+    const stockHandler = inventory.stack.find((layer) => layer.route?.path === '/stock-by-warehouse').route.stack.at(-1).handle;
+    let stock;
+    await stockHandler({
+      query: { category_id: String(additional.insertId), limit: '10' },
+      user: { role: 'manager', branch_id: branch.insertId },
+    }, { json: (body) => { stock = body; } }, (error) => { throw error; });
+    assert.deepEqual(stock.data.map(({ product_name }) => product_name), ['D Siap Grosir']);
+    assert.equal(stock.summary.total_stock, 4);
+
+    await connection.execute('UPDATE categories SET is_active=FALSE WHERE id=?', [additional.insertId]);
+    assert.deepEqual(await list({ category_id: String(additional.insertId) }), [[], 0, 0]);
   } finally {
     await connection.rollback();
   }
