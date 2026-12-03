@@ -26,11 +26,26 @@
     <div class="app-shell" id="dashboard-shell" hidden>
       <aside class="sidebar">
         <div class="brand"><div class="brand-mark">↗</div><div><strong>Growth Advisor</strong><span>untuk Shopee</span></div></div>
-        <nav aria-label="Navigasi utama"><a class="nav-item active" href="#overview">Ringkasan</a><a class="nav-item" href="#finance">Keuangan &amp; Laba</a><a class="nav-item" href="#ads">Iklan &amp; ROAS</a><a class="nav-item" href="#orders">Pesanan &amp; Retur</a><a class="nav-item" href="#products">Produk &amp; HPP</a><a class="nav-item" href="#titles">Judul &amp; keyword</a></nav>
+        <nav aria-label="Navigasi utama">
+          <p class="nav-group-label">Utama</p>
+          <a class="nav-item active" href="#overview" data-view="overview">Ringkasan</a>
+          <a class="nav-item" href="#finance" data-view="finance">Keuangan &amp; Laba</a>
+          <p class="nav-group-label">Operasional</p>
+          <a class="nav-item" href="#ads" data-view="ads">Iklan &amp; ROAS</a>
+          <a class="nav-item" href="#orders" data-view="orders">Pesanan &amp; Retur</a>
+          <p class="nav-group-label">Katalog</p>
+          <a class="nav-item" href="#products" data-view="products">Produk &amp; HPP</a>
+          <a class="nav-item" href="#titles" data-view="titles">Judul &amp; Keyword</a>
+        </nav>
+        <div class="sidebar-account">
+          <button id="pos-sync-button" type="button" class="nav-action">Sinkron POS</button>
+          <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
+          <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
+        </div>
         <div class="sidebar-footer"><span class="connection-dot"></span><div><strong>Mode demo</strong><small>Siap dihubungkan ke API</small></div></div>
       </aside>
       <main class="main-content">
-        <header class="topbar"><div><p class="eyebrow" id="current-date"></p><h1>Selamat datang kembali.</h1><p class="subhead">Pantau omzet, potongan Shopee, HPP, iklan, pesanan, dan optimasi toko dalam satu tempat.</p></div><div class="topbar-actions"><select id="shop-select" class="select-input" aria-label="Pilih toko"><option value="">Mode demo</option></select><button id="connect-button" class="button button-primary">Hubungkan Shopee</button><button id="refresh-button" class="button button-secondary">Perbarui analisis</button><button id="pos-sync-button" class="button button-tertiary">Sinkron POS</button><button id="change-password-button" class="button button-tertiary">Ubah password</button><button id="logout-button" class="button button-tertiary">Keluar</button></div></header>
+        <header class="topbar"><div><p class="eyebrow" id="current-date"></p><h1 id="page-title">Ringkasan Toko</h1><p class="subhead" id="page-subtitle">Pantau performa, laba bersih, stok, dan prioritas tindakan toko Anda.</p></div><div class="topbar-actions"><select id="shop-select" class="select-input" aria-label="Pilih toko"><option value="">Mode demo</option></select><button id="connect-button" class="button button-primary">Hubungkan Shopee</button><button id="refresh-button" class="button button-secondary">Perbarui</button></div></header>
         <section class="filter-bar" aria-label="Filter periode">
           <div class="period-chips">
             <button type="button" class="chip" data-days="1">Hari ini</button>
@@ -44,8 +59,8 @@
             <button id="apply-date-button" type="button" class="button button-secondary">Terapkan</button>
           </div>
         </section>
-        <section id="overview" class="stats-grid" aria-label="Ringkasan toko"><article class="stat-card"><span>Order periode</span><strong id="orders-value">—</strong><small id="orders-change">—</small></article><article class="stat-card"><span>Produk stok kosong</span><strong id="stock-value">—</strong><small class="warning-text">Perlu ditindaklanjuti</small></article><article class="stat-card"><span>Volume keyword</span><strong id="keyword-value">—</strong><small>keyword terimpor</small></article><article class="stat-card"><span>Produk dianalisis</span><strong id="product-value">—</strong><small>listing aktif</small></article></section>
-        <section id="finance" class="section-block">
+        <section id="overview" class="stats-grid" data-views="overview" aria-label="Ringkasan toko"><article class="stat-card"><span>Order periode</span><strong id="orders-value">—</strong><small id="orders-change">—</small></article><article class="stat-card"><span>Produk stok kosong</span><strong id="stock-value">—</strong><small class="warning-text">Perlu ditindaklanjuti</small></article><article class="stat-card"><span>Volume keyword</span><strong id="keyword-value">—</strong><small>keyword terimpor</small></article><article class="stat-card"><span>Produk dianalisis</span><strong id="product-value">—</strong><small>listing aktif</small></article></section>
+        <section id="finance" class="section-block" data-views="overview finance">
           <div class="section-heading"><div><p class="eyebrow">LAPORAN KEUANGAN</p><h2>Omzet, Potongan Shopee, HPP &amp; Laba Bersih</h2></div><span class="section-note" id="finance-period-note">Berdasarkan data escrow &amp; HPP produk</span></div>
           <div class="finance-grid">
             <article class="stat-card"><span>Omzet Kotor</span><strong id="fin-gross">Rp0</strong><small>Total belanja pembeli</small></article>
@@ -53,13 +68,13 @@
             <article class="stat-card"><span>Total HPP &amp; Iklan</span><strong id="fin-cost">Rp0</strong><small id="fin-cost-detail">HPP: Rp0 · Iklan: Rp0</small></article>
             <article class="stat-card"><span>Laba Bersih</span><strong id="fin-profit">Rp0</strong><small id="fin-margin">Margin: 0%</small></article>
           </div>
-          <div class="panel trend-panel">
+          <div class="panel trend-panel" data-views="finance">
             <div class="panel-heading"><div><p class="eyebrow">TREN HARIAN</p><h2>Ringkasan Keuangan Harian</h2></div><button id="export-finance-button" type="button" class="button button-tertiary">Export CSV</button></div>
             <div id="finance-chart" class="finance-chart" aria-label="Grafik tren omzet dan laba bersih"></div>
             <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Order</th><th>Omzet Kotor</th><th>Escrow Bersih</th><th>Potongan</th><th>HPP</th><th>Iklan</th><th>Laba Bersih</th></tr></thead><tbody id="daily-finance-body"></tbody></table></div>
           </div>
         </section>
-        <section id="ads" class="section-block">
+        <section id="ads" class="section-block" data-views="ads">
           <div class="panel">
             <div class="panel-heading"><div><p class="eyebrow">IKLAN &amp; ROAS</p><h2>Monitoring Biaya Iklan Shopee</h2></div><label class="button button-tertiary" for="ads-file">Import CSV Iklan<input id="ads-file" type="file" accept=".csv,text/csv" hidden /></label></div>
             <div class="finance-grid ads-summary-grid">
@@ -78,17 +93,20 @@
             <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Biaya Iklan</th><th>GMV Iklan</th><th>ROAS</th><th>ACOS</th></tr></thead><tbody id="ads-table-body"></tbody></table></div>
           </div>
         </section>
-        <section id="orders" class="section-block">
+        <section id="orders" class="section-block" data-views="orders">
           <div class="panel">
             <div class="panel-heading"><div><p class="eyebrow">OPERASIONAL</p><h2>Pesanan &amp; Retur</h2></div><div class="order-badges" id="order-status-badges"></div></div>
             <div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>Status</th><th>Item</th><th>Total Bayar</th><th>Escrow Bersih</th><th>Potongan</th><th>HPP</th></tr></thead><tbody id="orders-table-body"></tbody></table></div>
           </div>
         </section>
-        <section id="recommendations" class="section-block"><div class="section-heading"><div><p class="eyebrow">PRIORITAS HARI INI</p><h2>Rekomendasi yang paling berdampak</h2></div><span class="section-note">Berdasarkan stok, tren order, dan kualitas judul</span></div><div id="recommendation-list" class="recommendation-list"></div></section>
-        <div class="content-grid"><section id="products" class="panel"><div class="panel-heading"><div><p class="eyebrow">INVENTARIS &amp; HPP</p><h2>Produk, Stok POS &amp; Laba</h2></div><div class="inline-actions"><label class="button button-tertiary" for="hpp-file">Import CSV HPP<input id="hpp-file" type="file" accept=".csv,text/csv" hidden /></label><button id="save-hpp-button" type="button" class="button button-secondary">Simpan HPP</button><button id="export-products-button" type="button" class="button button-tertiary">Export CSV</button><a href="#titles" class="text-link">Optimasi judul</a></div></div><p id="hpp-status" class="import-status">Format CSV HPP: id_atau_sku,hpp</p><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Stok Shopee / POS</th><th>Terjual</th><th>Omzet</th><th>HPP (Rp)</th><th>Est. Laba</th><th>Prioritas</th><th></th></tr></thead><tbody id="product-table-body"></tbody></table></div></section><section class="panel keywords-panel"><div class="panel-heading"><div><p class="eyebrow">DISCOVERY</p><h2>Keyword teratas</h2></div><label class="button button-tertiary" for="keyword-file">Import CSV<input id="keyword-file" type="file" accept=".csv,text/csv" hidden /></label></div><p id="import-status" class="import-status">Gunakan format: keyword,volume</p><div class="table-wrap"><table><thead><tr><th>Keyword</th><th>Volume</th><th>Distribusi</th></tr></thead><tbody id="keyword-table-body"></tbody></table></div></section></div>
-        <section class="operations-grid"><section class="panel"><div class="panel-heading"><div><p class="eyebrow">PERINGATAN OPERASIONAL</p><h2>Stok yang perlu dicek</h2></div><span id="alert-count" class="count-badge">0</span></div><ul id="alerts-list" class="signal-list"></ul></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">IKLAN</p><h2>Peluang kampanye</h2></div><span id="campaign-count" class="count-badge">0</span></div><ul id="campaign-list" class="signal-list"></ul></section></section>
-        <section class="panel trend-panel"><div class="panel-heading"><div><p class="eyebrow">PERFORMA</p><h2>Tren order per produk</h2></div><span class="section-note">7 hari terakhir dibanding 7 hari sebelumnya</span></div><div class="table-wrap"><table><thead><tr><th>Produk</th><th>7 hari ini</th><th>7 hari lalu</th><th>Tren</th></tr></thead><tbody id="trend-table-body"></tbody></table></div></section>
-        <section id="titles" class="panel title-panel"><div class="panel-heading"><div><p class="eyebrow">AI LISTING LAB</p><h2>Rekomendasi judul produk</h2><p class="panel-description">Gunakan keyword dengan volume tinggi yang tetap relevan dengan produk. Jangan menambahkan kata yang tidak sesuai.</p></div><div class="product-select"><span>Produk terpilih</span><strong id="title-product">—</strong></div></div><div id="title-suggestions" class="title-suggestions"></div></section>
+        <section id="recommendations" class="section-block" data-views="overview"><div class="section-heading"><div><p class="eyebrow">PRIORITAS HARI INI</p><h2>Rekomendasi yang paling berdampak</h2></div><span class="section-note">Berdasarkan stok, tren order, dan kualitas judul</span></div><div id="recommendation-list" class="recommendation-list"></div></section>
+        <section id="products" class="panel section-block" data-views="products"><div class="panel-heading"><div><p class="eyebrow">INVENTARIS &amp; HPP</p><h2>Produk, Stok POS &amp; Laba</h2></div><div class="inline-actions"><label class="button button-tertiary" for="hpp-file">Import CSV HPP<input id="hpp-file" type="file" accept=".csv,text/csv" hidden /></label><button id="save-hpp-button" type="button" class="button button-secondary">Simpan HPP</button><button id="export-products-button" type="button" class="button button-tertiary">Export CSV</button></div></div><p id="hpp-status" class="import-status">Format CSV HPP: id_atau_sku,hpp</p><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Stok Shopee / POS</th><th>Terjual</th><th>Omzet</th><th>HPP (Rp)</th><th>Est. Laba</th><th>Prioritas</th><th></th></tr></thead><tbody id="product-table-body"></tbody></table></div></section>
+        <section class="operations-grid" data-views="overview"><section class="panel"><div class="panel-heading"><div><p class="eyebrow">PERINGATAN OPERASIONAL</p><h2>Stok yang perlu dicek</h2></div><span id="alert-count" class="count-badge">0</span></div><ul id="alerts-list" class="signal-list"></ul></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">IKLAN</p><h2>Peluang kampanye</h2></div><span id="campaign-count" class="count-badge">0</span></div><ul id="campaign-list" class="signal-list"></ul></section></section>
+        <section class="panel trend-panel" data-views="products"><div class="panel-heading"><div><p class="eyebrow">PERFORMA</p><h2>Tren order per produk</h2></div><span class="section-note">Periode ini dibanding periode sebelumnya</span></div><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Periode ini</th><th>Sebelumnya</th><th>Tren</th></tr></thead><tbody id="trend-table-body"></tbody></table></div></section>
+        <section id="titles" class="section-block" data-views="titles">
+          <div class="panel keywords-panel section-block"><div class="panel-heading"><div><p class="eyebrow">DISCOVERY</p><h2>Keyword teratas</h2></div><label class="button button-tertiary" for="keyword-file">Import CSV<input id="keyword-file" type="file" accept=".csv,text/csv" hidden /></label></div><p id="import-status" class="import-status">Gunakan format: keyword,volume</p><div class="table-wrap"><table><thead><tr><th>Keyword</th><th>Volume</th><th>Distribusi</th></tr></thead><tbody id="keyword-table-body"></tbody></table></div></div>
+          <div class="panel title-panel"><div class="panel-heading"><div><p class="eyebrow">AI LISTING LAB</p><h2>Rekomendasi judul produk</h2><p class="panel-description">Gunakan keyword dengan volume tinggi yang tetap relevan dengan produk. Jangan menambahkan kata yang tidak sesuai.</p></div><div class="product-select"><span>Produk terpilih</span><strong id="title-product">—</strong></div></div><div id="title-suggestions" class="title-suggestions"></div></div>
+        </section>
         <footer class="footer"><span id="data-source">Data demo — hubungkan toko untuk memuat data Shopee.</span><span>Jangan bagikan Partner Key.</span></footer>
       </main>
     </div>

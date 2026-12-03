@@ -78,7 +78,8 @@ function renderProductTable() {
   document.querySelectorAll('[data-product]').forEach((button) => button.addEventListener('click', () => {
     state.selectedProduct = button.dataset.product;
     renderTitleSuggestions();
-    $('#titles')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setActiveView('titles');
+    $('#titles')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
 
@@ -503,12 +504,37 @@ $('#pos-sync-form').addEventListener('submit', async (event) => {
   }
 });
 
-document.querySelectorAll('.sidebar .nav-item').forEach((link) => {
-  link.addEventListener('click', () => {
-    document.querySelectorAll('.sidebar .nav-item').forEach((item) => item.classList.remove('active'));
-    link.classList.add('active');
+const VIEW_META = {
+  overview: { title: 'Ringkasan Toko', subtitle: 'Pantau performa, laba bersih, stok, dan prioritas tindakan toko Anda.' },
+  finance: { title: 'Keuangan & Laba', subtitle: 'Omzet kotor, potongan escrow Shopee, HPP, biaya iklan, dan laba bersih.' },
+  ads: { title: 'Iklan & ROAS', subtitle: 'Pantau biaya iklan, GMV, ROAS, BEP ROAS, dan ACOS.' },
+  orders: { title: 'Pesanan & Retur', subtitle: 'Status pesanan, pencairan escrow, dan pemantauan pembatalan/retur.' },
+  products: { title: 'Produk & HPP', subtitle: 'Kelola harga modal (HPP), stok Shopee vs POS, dan estimasi laba per produk.' },
+  titles: { title: 'Judul & Keyword', subtitle: 'Import keyword pencarian dan optimalkan judul produk.' },
+};
+
+function setActiveView(view) {
+  const target = VIEW_META[view] ? view : 'overview';
+  document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
+    link.classList.toggle('active', link.dataset.view === target);
+  });
+  document.querySelectorAll('[data-views]').forEach((section) => {
+    const allowed = (section.dataset.views || '').split(/\s+/).filter(Boolean);
+    section.hidden = !allowed.includes(target);
+  });
+  $('#page-title').textContent = VIEW_META[target].title;
+  $('#page-subtitle').textContent = VIEW_META[target].subtitle;
+}
+
+document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    setActiveView(link.dataset.view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 });
+
+setActiveView('overview');
 
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
 
