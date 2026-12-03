@@ -45,8 +45,23 @@ test.beforeEach(async ({ page, baseURL }) => {
   });
 });
 
+for (const [width] of [[1280], [390]]) {
+  test(`/ menampilkan hero, pilihan katalog, dan koleksi pada lebar ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('/');
+
+    await expect(page.getByRole('heading', { name: /Grosir & Reseller Denim Siap Jual/i, level: 1 })).toBeInViewport();
+    await expect(page.getByRole('link', { name: 'Buka Katalog Grosir' })).toBeInViewport();
+    await expect(page.getByRole('link', { name: /Belanja Reseller/ })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Model Paling Diminati', level: 2 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Lihat detail Tunik Grosir' }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const footer = page.getByRole('contentinfo');
+    await expect(footer.getByRole('link', { name: 'Masuk staf' })).toBeVisible();
+  });
+}
+
 for (const [path, title, name] of [
-  ['/', 'Pilihan Denim', 'Tunik Grosir'],
   ['/grosir', 'Katalog Grosir', 'Tunik Grosir'],
   ['/reseller', 'Katalog Reseller', 'Tunik Reseller'],
 ]) {

@@ -8,7 +8,7 @@ export async function generateMetadata() {
   const host = (h.get('x-forwarded-host') || h.get('host') || 'anyostore.id').toLowerCase();
   const brandName = host.startsWith('grosir.') ? 'BASIK' : 'Anyostore';
   return {
-    title: `FAQ & Cara Pesan — ${brandName}`,
+    title: `FAQ & Cara Pesan - ${brandName}`,
     description: 'Panduan cara pesan grosir (minimal 4 pcs/model) dan reseller (satuan), pembayaran, pengiriman, serta pertanyaan yang sering diajukan.',
   };
 }
