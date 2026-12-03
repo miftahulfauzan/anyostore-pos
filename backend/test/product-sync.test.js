@@ -5,7 +5,7 @@ const path = require('node:path');
 
 process.env.DB_HOST = process.env.DB_HOST || '127.0.0.1';
 process.env.DB_USER = process.env.DB_USER || 'root';
-process.env.DB_PASS = process.env.DB_PASS || 'secret';
+process.env.DB_PASSWORD = process.env.DB_PASSWORD || 'secret';
 process.env.DB_NAME = process.env.DB_NAME || 'pos_pakaian';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-123456';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-123456';
