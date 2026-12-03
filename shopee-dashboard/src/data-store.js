@@ -1,0 +1,103 @@
+import crypto from 'node:crypto';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+async function readJsonFile(filePath, fallback) {
+  try {
+    const raw = await readFile(filePath, 'utf8');
+    return JSON.parse(raw);
+  } catch (error) {
+    if (error.code === 'ENOENT') return fallback;
+    throw error;
+  }
+}
+
+async function writeJsonAtomic(filePath, data) {
+  const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  await mkdir(dirname(filePath), { recursive: true, mode: 0o700 });
+  try {
+    await writeFile(tmpPath, JSON.stringify(data), { mode: 0o600 });
+    await rename(tmpPath, filePath);
+  } catch (error) {
+    await unlink(tmpPath).catch(() => {});
+    throw error;
+  }
+}
+
+export function createDataStore(dataDir) {
+  const hppPath = join(dataDir, 'hpp.json');
+  const adsPath = join(dataDir, 'ads.json');
+  const posStockPath = join(dataDir, 'pos-stock.json');
+
+  return {
+    async loadHpp() {
+      const data = await readJsonFile(hppPath, { items: {} });
+      return data && typeof data.items === 'object' && !Array.isArray(data.items) ? data.items : {};
+    },
+
+    async saveHpp(items) {
+      const sanitized = {};
+      for (const [key, value] of Object.entries(items || {})) {
+        const id = String(key).trim();
+        const cost = Number(value);
+        if (id && Number.isFinite(cost) && cost >= 0) sanitized[id] = Math.round(cost);
+      }
+      await writeJsonAtomic(hppPath, { items: sanitized, updatedAt: Date.now() });
+      return sanitized;
+    },
+
+    async loadPosStock() {
+      const data = await readJsonFile(posStockPath, { items: {}, syncedAt: 0 });
+      return {
+        items: data && typeof data.items === 'object' && !Array.isArray(data.items) ? data.items : {},
+        syncedAt: Number(data?.syncedAt || 0),
+      };
+    },
+
+    async savePosStock(items) {
+      const sanitized = {};
+      for (const [key, value] of Object.entries(items || {})) {
+        const id = String(key).trim();
+        const stock = Number(value);
+        if (id && Number.isFinite(stock)) sanitized[id] = Math.round(stock);
+      }
+      const syncedAt = Date.now();
+      await writeJsonAtomic(posStockPath, { items: sanitized, syncedAt });
+      return { items: sanitized, syncedAt };
+    },
+
+    async loadAds() {
+      const data = await readJsonFile(adsPath, { entries: [] });
+      return Array.isArray(data?.entries) ? data.entries : [];
+    },
+
+    async saveAds(entries) {
+      const byKey = new Map();
+      for (const entry of entries || []) {
+        const date = String(entry?.date || '').trim();
+        const shopId = String(entry?.shopId || 'all').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+        const spend = Math.max(0, Math.round(Number(entry.spend) || 0));
+        const gmv = Math.max(0, Math.round(Number(entry.gmv) || 0));
+        const clicks = Math.max(0, Math.round(Number(entry.clicks) || 0));
+        const orders = Math.max(0, Math.round(Number(entry.orders) || 0));
+        byKey.set(`${shopId}:${date}`, { shopId, date, spend, gmv, clicks, orders });
+      }
+      const sorted = [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
+      await writeJsonAtomic(adsPath, { entries: sorted, updatedAt: Date.now() });
+      return sorted;
+    },
+
+    async loadSnapshot(shopId) {
+      const safeId = String(shopId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!safeId) return null;
+      return readJsonFile(join(dataDir, `snapshot-${safeId}.json`), null);
+    },
+
+    async saveSnapshot(shopId, snapshot) {
+      const safeId = String(shopId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!safeId) return;
+      await writeJsonAtomic(join(dataDir, `snapshot-${safeId}.json`), snapshot);
+    },
+  };
+}

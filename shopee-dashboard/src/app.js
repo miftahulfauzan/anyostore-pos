@@ -16,9 +16,26 @@ const products = [
   { id: 'p4', name: 'Vest Rajut Casual', productName: 'Vest Rajut Casual', category: 'Vest Wanita', title: 'Vest Rajut', attributes: ['Oversize', 'Moka'], stock: 3, orders7d: 1, ordersPrevious7d: 3, margin: 0.22, keywords: keywordData },
 ];
 
-const state = { products: structuredClone(products), keywords: [...keywordData], selectedProduct: products[0].id, connected: false };
+const state = {
+  products: structuredClone(products),
+  keywords: [...keywordData],
+  selectedProduct: products[0].id,
+  connected: false,
+  shops: [],
+  activeShopId: '',
+  days: 7,
+  from: '',
+  to: '',
+  finance: { grossRevenue: 0, escrowTotal: 0, totalFees: 0, totalHpp: 0, adSpend: 0, adGmv: 0, roas: 0, acos: 0, netProfit: 0, netMarginPct: 0 },
+  dailyTrend: [],
+  orderSummary: { all: 0, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 },
+  orders: [],
+  hppMap: {},
+  adsEntries: [],
+};
 
-const format = (value) => value.toLocaleString('id-ID');
+const format = (value) => Number(value || 0).toLocaleString('id-ID');
+const rupiah = (value) => `Rp${format(Math.round(Number(value || 0)))}`;
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
 
@@ -50,13 +67,106 @@ function renderRecommendations() {
 function renderProductTable() {
   $('#product-table-body').innerHTML = state.products.map((product) => {
     const recommendation = buildRecommendations([product])[0];
-    return `<tr><td><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.category)}</small></td><td>${product.stock}</td><td>${product.orders7d}</td><td><span class="status status-${recommendation.priority.toLowerCase()}">${escapeHtml(recommendation.priority)}</span></td><td><button class="link-button" data-product="${escapeHtml(product.id)}">Optimalkan</button></td></tr>`;
+    const hppValue = state.hppMap[product.id] ?? state.hppMap[product.sku] ?? product.hppUnit ?? '';
+    const posNote = product.posStock !== null && product.posStock !== undefined
+      ? `POS: ${product.posStock}${product.stockDiff ? ` (${product.stockDiff > 0 ? '+' : ''}${product.stockDiff})` : ''}`
+      : 'POS: —';
+    const estProfit = Number(product.estProfit || 0);
+    const profitClass = estProfit >= 0 ? 'profit-pos' : 'profit-neg';
+    return `<tr><td><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.category)}${product.sku ? ` · ${escapeHtml(product.sku)}` : ''}</small></td><td><strong>${product.stock}</strong><small>${escapeHtml(posNote)}</small></td><td>${product.orders7d}</td><td>${rupiah(product.revenue)}</td><td><input class="hpp-input" type="number" min="0" step="100" data-hpp-id="${escapeHtml(product.id)}" value="${escapeHtml(hppValue)}" placeholder="0" /></td><td><strong class="${profitClass}">${rupiah(estProfit)}</strong><small>${product.marginPct || 0}%</small></td><td><span class="status status-${recommendation.priority.toLowerCase()}">${escapeHtml(recommendation.priority)}</span></td><td><button class="link-button" data-product="${escapeHtml(product.id)}">Optimalkan</button></td></tr>`;
   }).join('');
   document.querySelectorAll('[data-product]').forEach((button) => button.addEventListener('click', () => {
     state.selectedProduct = button.dataset.product;
     renderTitleSuggestions();
     $('#titles')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }));
+}
+
+function renderFinanceChart(rows) {
+  const container = $('#finance-chart');
+  if (!rows.length) {
+    container.innerHTML = '<p class="empty-state">Grafik tren akan muncul setelah ada transaksi.</p>';
+    return;
+  }
+  const maxVal = Math.max(1, ...rows.map((r) => Math.max(Number(r.grossRevenue || 0), Math.abs(Number(r.netProfit || 0)))));
+  container.innerHTML = rows.slice(-14).map((row) => {
+    const grossH = Math.max(4, Math.round((Number(row.grossRevenue || 0) / maxVal) * 82));
+    const profitH = Math.max(4, Math.round((Math.abs(Number(row.netProfit || 0)) / maxVal) * 82));
+    const profitCls = Number(row.netProfit || 0) >= 0 ? 'chart-bar-profit' : 'chart-bar-loss';
+    const shortDate = String(row.date || '').slice(5);
+    return `<div class="chart-col" title="${escapeHtml(row.date)} · Omzet ${rupiah(row.grossRevenue)} · Laba ${rupiah(row.netProfit)}"><div class="chart-bars"><span class="chart-bar chart-bar-gross" style="height:${grossH}px"></span><span class="chart-bar ${profitCls}" style="height:${profitH}px"></span></div><span class="chart-label">${escapeHtml(shortDate)}</span></div>`;
+  }).join('');
+}
+
+function renderFinance() {
+  const fin = state.finance || {};
+  $('#fin-gross').textContent = rupiah(fin.grossRevenue);
+  $('#fin-escrow').textContent = rupiah(fin.escrowTotal);
+  $('#fin-fees').textContent = `Potongan: ${rupiah(fin.totalFees)}`;
+  $('#fin-cost').textContent = rupiah((fin.totalHpp || 0) + (fin.adSpend || 0));
+  $('#fin-cost-detail').textContent = `HPP: ${rupiah(fin.totalHpp)} · Iklan: ${rupiah(fin.adSpend)}`;
+  $('#fin-profit').textContent = rupiah(fin.netProfit);
+  $('#fin-profit').className = (fin.netProfit || 0) >= 0 ? 'profit-pos' : 'profit-neg';
+  $('#fin-margin').textContent = `Margin: ${fin.netMarginPct || 0}%`;
+
+  const rows = state.dailyTrend || [];
+  renderFinanceChart(rows);
+  $('#daily-finance-body').innerHTML = rows.length
+    ? rows.map((row) => `<tr><td>${escapeHtml(row.date)}</td><td>${format(row.orders)}</td><td>${rupiah(row.grossRevenue)}</td><td>${rupiah(row.escrowTotal)}</td><td>${rupiah(row.fees)}</td><td>${rupiah(row.hpp)}</td><td>${rupiah(row.adSpend)}</td><td class="${row.netProfit >= 0 ? 'profit-pos' : 'profit-neg'}">${rupiah(row.netProfit)}</td></tr>`).join('')
+    : '<tr><td colspan="8" class="empty-state">Belum ada transaksi pada periode ini.</td></tr>';
+}
+
+function renderAds() {
+  const fin = state.finance || {};
+  $('#ads-spend-total').textContent = rupiah(fin.adSpend);
+  $('#ads-gmv-total').textContent = rupiah(fin.adGmv);
+  $('#ads-roas').textContent = `${fin.roas || 0}x`;
+  $('#ads-bep-roas').textContent = `BEP ROAS: ${fin.bepRoas || 0}x`;
+  $('#ads-acos').textContent = `${fin.acos || 0}%`;
+  const badge = $('#ads-health-badge');
+  badge.textContent = fin.adsStatus || 'Belum ada iklan';
+  badge.className = fin.adsStatus?.startsWith('Boncos') ? 'profit-neg' : (fin.adsStatus === 'Sehat' ? 'profit-pos' : '');
+
+  const entries = (state.adsEntries || []).slice(0, 30);
+  $('#ads-table-body').innerHTML = entries.length
+    ? entries.map((ad) => {
+        const roas = ad.spend > 0 ? (ad.gmv / ad.spend).toFixed(2) : '0';
+        const acos = ad.gmv > 0 ? ((ad.spend / ad.gmv) * 100).toFixed(1) : '0';
+        return `<tr><td>${escapeHtml(ad.date)}</td><td>${rupiah(ad.spend)}</td><td>${rupiah(ad.gmv)}</td><td>${roas}x</td><td>${acos}%</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="5" class="empty-state">Belum ada data iklan tersimpan.</td></tr>';
+}
+
+function renderOrders() {
+  const s = state.orderSummary || {};
+  $('#order-status-badges').innerHTML = [
+    `Semua: ${format(s.all)}`,
+    `Belum Bayar: ${format(s.unpaid)}`,
+    `Perlu Dikirim: ${format(s.toShip)}`,
+    `Dikirim: ${format(s.shipped)}`,
+    `Selesai: ${format(s.completed)}`,
+    `Batal: ${format(s.cancelled)}`,
+    `Retur: ${format(s.toReturn)}`,
+  ].map((label) => `<span class="order-badge">${label}</span>`).join('');
+
+  const list = state.orders || [];
+  $('#orders-table-body').innerHTML = list.length
+    ? list.map((o) => `<tr><td><strong>${escapeHtml(o.orderSn)}</strong><small>${escapeHtml(o.shopName || '')}</small></td><td>${escapeHtml(o.status)}</td><td>${format(o.itemCount)}</td><td>${rupiah(o.totalAmount)}</td><td>${rupiah(o.escrowAmount)}</td><td>${rupiah(o.fees)}</td><td>${rupiah(o.hpp)}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty-state">Belum ada pesanan pada periode ini.</td></tr>';
+}
+
+function renderShopSelect() {
+  const select = $('#shop-select');
+  if (!state.shops.length) {
+    select.innerHTML = '<option value="">Mode demo</option>';
+    return;
+  }
+  const options = state.shops.map((shop) => `<option value="${escapeHtml(shop.shopId)}">${escapeHtml(shop.shopName)} (${escapeHtml(shop.shopId)})</option>`);
+  if (state.shops.length > 1) {
+    options.unshift('<option value="all">Semua Toko (Gabungan)</option>');
+  }
+  select.innerHTML = options.join('');
+  select.value = state.activeShopId || state.shops[0].shopId;
 }
 
 function renderTitleSuggestions() {
@@ -91,8 +201,24 @@ function renderOperations() {
   $('#trend-table-body').innerHTML = trendRows.map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td>${product.orders7d}</td><td>${product.ordersPrevious7d}</td><td><span class="trend trend-${product.trend.toLowerCase()}">${escapeHtml(product.trend)}</span></td></tr>`).join('');
 }
 
-async function loadShopData() {
-  const response = await fetch('/api/shop/overview');
+async function loadHppAndAds() {
+  const [hppRes, adsRes] = await Promise.all([fetch('/api/hpp'), fetch('/api/ads')]);
+  if (hppRes.ok) state.hppMap = (await hppRes.json()).items || {};
+  if (adsRes.ok) state.adsEntries = (await adsRes.json()).entries || [];
+}
+
+async function loadShopData({ refresh = false } = {}) {
+  const params = new URLSearchParams();
+  if (state.activeShopId) params.set('shopId', state.activeShopId);
+  if (state.from && state.to) {
+    params.set('from', state.from);
+    params.set('to', state.to);
+  } else {
+    params.set('days', String(state.days || 7));
+  }
+  if (refresh) params.set('refresh', '1');
+
+  const response = await fetch(`/api/shop/overview?${params}`);
   if (response.status === 401) {
     showLogin('Sesi berakhir. Masuk kembali untuk melihat data toko.');
     throw new Error('Sesi berakhir.');
@@ -102,9 +228,17 @@ async function loadShopData() {
   if (payload.products?.length) {
     state.products = payload.products;
     state.selectedProduct = state.products[0].id;
+  } else {
+    state.products = [];
   }
+  state.finance = payload.finance || state.finance;
+  state.dailyTrend = payload.dailyTrend || [];
+  state.orderSummary = payload.orderSummary || state.orderSummary;
+  state.orders = payload.orders || [];
   state.connected = true;
   render();
+  const periodLabel = payload.period ? ` (${payload.period.from} s/d ${payload.period.to})` : '';
+  $('#finance-period-note').textContent = `Periode${periodLabel}`;
   $('#data-source').textContent = `Data Shopee diperbarui ${new Date(payload.fetchedAt).toLocaleString('id-ID')}.`;
 }
 
@@ -115,23 +249,30 @@ async function loadConnectionStatus() {
     if (!response.ok) return;
     const status = await response.json();
     state.connected = status.connected;
-    $('#connect-button').textContent = status.reviewer ? 'Akun reviewer · data demo' : status.connected ? 'Toko terhubung' : 'Hubungkan Shopee';
-    $('#connect-button').disabled = Boolean(status.reviewer || status.connected);
-    $('.sidebar-footer strong').textContent = status.reviewer ? 'Mode review' : status.connected ? 'Shopee terhubung' : 'Mode demo';
-    $('.sidebar-footer small').textContent = status.reviewer ? 'Hanya memakai data demo' : status.connected ? `Shop ID ${status.shopId}` : 'Siap dihubungkan ke API';
-    if (status.reviewer) $('#data-source').textContent = 'Mode review — data yang ditampilkan adalah data demo.';
+    state.shops = status.shops || [];
+    state.activeShopId = status.activeShopId || status.shopId || '';
+    renderShopSelect();
+    $('#connect-button').textContent = status.connected ? '+ Tambah toko' : 'Hubungkan Shopee';
+    $('.sidebar-footer strong').textContent = status.connected ? `${state.shops.length} toko terhubung` : 'Mode demo';
+    $('.sidebar-footer small').textContent = status.connected ? (state.activeShopId === 'all' ? 'Mode gabungan' : `Shop ID ${state.activeShopId}`) : 'Siap dihubungkan ke API';
+    await loadHppAndAds();
     if (status.connected) {
       try {
         await loadShopData();
       } catch (error) {
         $('#data-source').textContent = `Gagal memuat data Shopee: ${error.message}`;
       }
+    } else {
+      render();
     }
   } catch { /* static file preview tetap memakai data demo */ }
 }
 
 function render() {
   renderStats();
+  renderFinance();
+  renderAds();
+  renderOrders();
   renderRecommendations();
   renderProductTable();
   renderKeywords();
@@ -155,10 +296,218 @@ $('#keyword-file').addEventListener('change', async (event) => {
 
 $('#refresh-button').addEventListener('click', () => {
   if (!state.connected) return;
-  loadShopData().then(() => {
+  loadShopData({ refresh: true }).then(() => {
     $('#refresh-button').textContent = 'Diperbarui';
     setTimeout(() => { $('#refresh-button').textContent = 'Perbarui analisis'; }, 1200);
   }).catch((error) => { $('#data-source').textContent = error.message; });
+});
+
+$('#shop-select').addEventListener('change', async (event) => {
+  const shopId = event.target.value;
+  if (!shopId) return;
+  state.activeShopId = shopId;
+  await fetch('/api/shops/select', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ shopId }),
+  });
+  $('.sidebar-footer small').textContent = shopId === 'all' ? 'Mode gabungan' : `Shop ID ${shopId}`;
+  await loadShopData();
+});
+
+document.querySelectorAll('.period-chips .chip').forEach((chip) => {
+  chip.addEventListener('click', async () => {
+    document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.days = Number(chip.dataset.days || 7);
+    state.from = '';
+    state.to = '';
+    if (state.connected) await loadShopData();
+  });
+});
+
+$('#apply-date-button').addEventListener('click', async () => {
+  const from = $('#date-from').value;
+  const to = $('#date-to').value;
+  if (!from || !to) return;
+  document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
+  state.from = from;
+  state.to = to;
+  if (state.connected) await loadShopData();
+});
+
+$('#save-hpp-button').addEventListener('click', async () => {
+  const items = {};
+  document.querySelectorAll('[data-hpp-id]').forEach((input) => {
+    const val = Number(input.value);
+    if (input.value !== '' && Number.isFinite(val) && val >= 0) {
+      items[input.dataset.hppId] = Math.round(val);
+    }
+  });
+  const response = await fetch('/api/hpp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+  if (response.ok) {
+    state.hppMap = (await response.json()).items || {};
+    $('#hpp-status').textContent = 'HPP tersimpan.';
+    if (state.connected) await loadShopData({ refresh: true });
+  }
+});
+
+$('#hpp-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const lines = (await file.text()).split(/\r?\n/).slice(1);
+  const items = {};
+  for (const line of lines) {
+    const [id, cost] = line.split(',').map((part) => part?.trim());
+    const num = Number(cost);
+    if (id && Number.isFinite(num) && num >= 0) items[id] = Math.round(num);
+  }
+  const response = await fetch('/api/hpp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+  if (response.ok) {
+    state.hppMap = (await response.json()).items || {};
+    $('#hpp-status').textContent = `${Object.keys(items).length} HPP diimpor.`;
+    if (state.connected) await loadShopData({ refresh: true });
+  }
+});
+
+$('#ads-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const entry = {
+    shopId: state.activeShopId || 'all',
+    date: $('#ads-date').value,
+    spend: Number($('#ads-spend').value || 0),
+    gmv: Number($('#ads-gmv').value || 0),
+  };
+  const response = await fetch('/api/ads', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(entry),
+  });
+  if (response.ok) {
+    state.adsEntries = (await response.json()).entries || [];
+    $('#ads-form').reset();
+    $('#ads-status').textContent = `Data iklan ${entry.date} tersimpan.`;
+    if (state.connected) await loadShopData({ refresh: true });
+    else renderAds();
+  }
+});
+
+$('#ads-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const lines = (await file.text()).split(/\r?\n/).slice(1);
+  const entries = [];
+  for (const line of lines) {
+    const [date, spend, gmv] = line.split(',').map((part) => part?.trim());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+      entries.push({ shopId: state.activeShopId || 'all', date, spend: Number(spend || 0), gmv: Number(gmv || 0) });
+    }
+  }
+  const response = await fetch('/api/ads', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ entries }),
+  });
+  if (response.ok) {
+    state.adsEntries = (await response.json()).entries || [];
+    $('#ads-status').textContent = `${entries.length} baris iklan diimpor.`;
+    if (state.connected) await loadShopData({ refresh: true });
+    else renderAds();
+  }
+});
+
+function downloadCsv(filename, headers, rows) {
+  const escapeCsv = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const csv = [headers.map(escapeCsv).join(','), ...rows.map((row) => row.map(escapeCsv).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+$('#export-finance-button').addEventListener('click', () => {
+  const rows = (state.dailyTrend || []).map((r) => [r.date, r.orders, r.grossRevenue, r.escrowTotal, r.fees, r.hpp, r.adSpend, r.netProfit]);
+  downloadCsv('keuangan-shopee.csv', ['Tanggal', 'Order', 'Omzet Kotor', 'Escrow Bersih', 'Potongan Shopee', 'HPP', 'Biaya Iklan', 'Laba Bersih'], rows);
+});
+
+$('#export-products-button').addEventListener('click', () => {
+  const rows = (state.products || []).map((p) => [p.id, p.sku || '', p.name, p.stock, p.posStock ?? '', p.orders7d, p.revenue || 0, p.hppUnit || 0, p.estProfit || 0, p.marginPct || 0]);
+  downloadCsv('laba-produk-shopee.csv', ['Item ID', 'SKU', 'Nama Produk', 'Stok Shopee', 'Stok POS', 'Terjual', 'Omzet', 'HPP Satuan', 'Est Laba', 'Margin %'], rows);
+});
+
+function openPosModal() {
+  const feedback = $('#pos-sync-feedback');
+  feedback.hidden = true;
+  feedback.classList.remove('login-success');
+  $('#pos-sync-modal').hidden = false;
+  $('#pos-email').focus();
+}
+
+function closePosModal() {
+  $('#pos-sync-modal').hidden = true;
+  $('#pos-password').value = '';
+}
+
+$('#pos-sync-button').addEventListener('click', openPosModal);
+$('#pos-modal-close').addEventListener('click', closePosModal);
+$('#pos-cancel-button').addEventListener('click', closePosModal);
+$('#pos-sync-modal').addEventListener('click', (event) => {
+  if (event.target === $('#pos-sync-modal')) closePosModal();
+});
+
+$('#pos-sync-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const feedback = $('#pos-sync-feedback');
+  const button = $('#pos-save-button');
+  feedback.hidden = true;
+  feedback.classList.remove('login-success');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/pos/sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        posUrl: $('#pos-url').value.trim(),
+        email: $('#pos-email').value.trim(),
+        password: $('#pos-password').value,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      feedback.textContent = payload.error || 'Sinkronisasi POS gagal.';
+      feedback.hidden = false;
+      return;
+    }
+    feedback.textContent = `Sinkron berhasil: ${payload.syncedProducts} produk POS, ${payload.hppUpdated} HPP diperbarui.`;
+    feedback.classList.add('login-success');
+    feedback.hidden = false;
+    await loadHppAndAds();
+    if (state.connected) await loadShopData({ refresh: true });
+    setTimeout(closePosModal, 1200);
+  } catch {
+    feedback.textContent = 'Tidak dapat menghubungi server. Coba lagi.';
+    feedback.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelectorAll('.sidebar .nav-item').forEach((link) => {
+  link.addEventListener('click', () => {
+    document.querySelectorAll('.sidebar .nav-item').forEach((item) => item.classList.remove('active'));
+    link.classList.add('active');
+  });
 });
 
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
@@ -224,6 +573,77 @@ $('#logout-button').addEventListener('click', async () => {
     $('#data-source').textContent = 'Gagal keluar. Periksa koneksi lalu coba lagi.';
   } finally {
     button.disabled = false;
+  }
+});
+
+function openPasswordModal() {
+  $('#password-form').reset();
+  const feedback = $('#password-feedback');
+  feedback.hidden = true;
+  feedback.classList.remove('login-success');
+  $('#password-modal').hidden = false;
+  $('#current-password').focus();
+}
+
+function closePasswordModal() {
+  $('#password-modal').hidden = true;
+  $('#password-form').reset();
+}
+
+$('#change-password-button').addEventListener('click', openPasswordModal);
+$('#password-modal-close').addEventListener('click', closePasswordModal);
+$('#password-cancel-button').addEventListener('click', closePasswordModal);
+$('#password-modal').addEventListener('click', (event) => {
+  if (event.target === $('#password-modal')) closePasswordModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('#password-modal').hidden) closePasswordModal();
+});
+
+$('#password-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const currentPassword = $('#current-password').value;
+  const newPassword = $('#new-password').value;
+  const confirmPassword = $('#confirm-password').value;
+  const feedback = $('#password-feedback');
+  const saveButton = $('#password-save-button');
+  feedback.classList.remove('login-success');
+  feedback.hidden = true;
+
+  if (newPassword !== confirmPassword) {
+    feedback.textContent = 'Konfirmasi password baru tidak cocok.';
+    feedback.hidden = false;
+    return;
+  }
+
+  saveButton.disabled = true;
+  try {
+    const response = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401 && !payload.error?.includes('Password saat ini')) {
+      closePasswordModal();
+      showLogin('Sesi berakhir. Masuk kembali.');
+      return;
+    }
+    if (!response.ok) {
+      feedback.textContent = payload.error || 'Gagal mengubah password.';
+      feedback.hidden = false;
+      return;
+    }
+    $('#password-form').reset();
+    feedback.textContent = 'Password berhasil diperbarui.';
+    feedback.classList.add('login-success');
+    feedback.hidden = false;
+    setTimeout(closePasswordModal, 1000);
+  } catch {
+    feedback.textContent = 'Tidak dapat menghubungi server. Coba lagi.';
+    feedback.hidden = false;
+  } finally {
+    saveButton.disabled = false;
   }
 });
 

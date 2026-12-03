@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-const EMPTY_TOKEN_STATE = Object.freeze({ accessToken: '', refreshToken: '', shopId: '', expiresAt: 0 });
+const EMPTY_TOKEN_STATE = Object.freeze({ activeShopId: '', shops: {} });
 
 function getKey(value) {
   const key = Buffer.from(String(value || ''), 'base64');
@@ -10,15 +10,45 @@ function getKey(value) {
   return key;
 }
 
+function normalizeShopEntry(entry, fallbackShopId = '') {
+  if (!entry || typeof entry !== 'object') return null;
+  const shopId = String(entry.shopId || fallbackShopId || '').trim();
+  if (!shopId || typeof entry.accessToken !== 'string' || typeof entry.refreshToken !== 'string' || !Number.isFinite(entry.expiresAt)) {
+    return null;
+  }
+  return {
+    shopId,
+    shopName: typeof entry.shopName === 'string' ? entry.shopName : '',
+    accessToken: entry.accessToken,
+    refreshToken: entry.refreshToken,
+    expiresAt: entry.expiresAt,
+    connectedAt: Number.isFinite(entry.connectedAt) ? entry.connectedAt : Date.now(),
+  };
+}
+
 function validateTokenState(state) {
-  if (!state || typeof state !== 'object'
-    || typeof state.accessToken !== 'string'
-    || typeof state.refreshToken !== 'string'
-    || typeof state.shopId !== 'string'
-    || !Number.isFinite(state.expiresAt)) {
+  if (!state || typeof state !== 'object') {
     throw new Error('Stored Shopee token data has an invalid format.');
   }
-  return { accessToken: state.accessToken, refreshToken: state.refreshToken, shopId: state.shopId, expiresAt: state.expiresAt };
+  // Backward-compatible migration from legacy single-shop format
+  if (typeof state.accessToken === 'string' && typeof state.shopId === 'string') {
+    if (!state.accessToken || !state.shopId) return { activeShopId: '', shops: {} };
+    const entry = normalizeShopEntry(state);
+    return entry ? { activeShopId: entry.shopId, shops: { [entry.shopId]: entry } } : { activeShopId: '', shops: {} };
+  }
+  if (!state.shops || typeof state.shops !== 'object' || Array.isArray(state.shops)) {
+    throw new Error('Stored Shopee token data has an invalid format.');
+  }
+  const shops = {};
+  for (const [key, raw] of Object.entries(state.shops)) {
+    const normalized = normalizeShopEntry(raw, key);
+    if (normalized && normalized.accessToken) shops[normalized.shopId] = normalized;
+  }
+  const ids = Object.keys(shops);
+  const activeShopId = typeof state.activeShopId === 'string' && (state.activeShopId === 'all' || shops[state.activeShopId])
+    ? state.activeShopId
+    : (ids[0] || '');
+  return { activeShopId, shops };
 }
 
 export async function loadTokenState({ filePath, encryptionKey }) {
@@ -27,7 +57,7 @@ export async function loadTokenState({ filePath, encryptionKey }) {
   try {
     stored = await readFile(filePath, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return { ...EMPTY_TOKEN_STATE };
+    if (error.code === 'ENOENT') return { activeShopId: '', shops: {} };
     throw error;
   }
 

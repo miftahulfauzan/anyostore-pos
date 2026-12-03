@@ -57,6 +57,9 @@ export function createShopeeClient(config = {}) {
   }
 
   return {
+    async getShopInfo() {
+      return requestJson('/api/v2/shop/get_shop_info', { query: signedQuery('/api/v2/shop/get_shop_info') });
+    },
     async getItemList({ offset = 0, pageSize = 100 } = {}) {
       return requestJson('/api/v2/product/get_item_list', { query: signedQuery('/api/v2/product/get_item_list', { offset, page_size: pageSize, item_status: 'NORMAL' }) });
     },
@@ -72,8 +75,13 @@ export function createShopeeClient(config = {}) {
       return requestJson('/api/v2/order/get_order_detail', {
         query: signedQuery('/api/v2/order/get_order_detail', {
           order_sn_list: orderSnList.join(','),
-          response_optional_fields: 'item_list,create_time,order_status',
+          response_optional_fields: 'buyer_user_id,item_list,total_amount,create_time,order_status,actual_shipping_fee',
         }),
+      });
+    },
+    async getEscrowDetail(orderSn) {
+      return requestJson('/api/v2/payment/get_escrow_detail', {
+        query: signedQuery('/api/v2/payment/get_escrow_detail', { order_sn: orderSn }),
       });
     },
   };
@@ -85,14 +93,18 @@ function responseList(payload, key) {
 
 function countOrderItems(orders = []) {
   const counts = new Map();
+  const revenues = new Map();
   for (const order of orders) {
     if (['CANCELLED', 'IN_CANCEL', 'UNPAID'].includes(order.order_status)) continue;
     for (const item of order.item_list || []) {
       const id = String(item.item_id);
-      counts.set(id, (counts.get(id) || 0) + Number(item.model_quantity_purchased || item.model_quantity || item.quantity || 0));
+      const qty = Number(item.model_quantity_purchased || item.model_quantity || item.quantity || 0);
+      const price = Number(item.model_discounted_price ?? item.model_original_price ?? 0);
+      counts.set(id, (counts.get(id) || 0) + qty);
+      revenues.set(id, (revenues.get(id) || 0) + qty * price);
     }
   }
-  return counts;
+  return { counts, revenues };
 }
 
 function extractStock(item) {
@@ -104,23 +116,54 @@ function extractStock(item) {
   return Number(stock) || 0;
 }
 
-export function normalizeOverview({ items = [], orders = [], previousOrders = [] } = {}) {
-  const orderCounts = countOrderItems(orders);
-  const previousOrderCounts = countOrderItems(previousOrders);
+function lookupMappedValue(map, { id = '', sku = '', name = '' }) {
+  if (!map) return undefined;
+  if (id && map[id] !== undefined) return map[id];
+  if (sku && map[sku] !== undefined) return map[sku];
+  const lower = String(name || '').trim().toLowerCase();
+  if (lower && map[lower] !== undefined) return map[lower];
+  return undefined;
+}
+
+export function normalizeOverview({ items = [], orders = [], previousOrders = [], hppMap = {}, posStockMap = {}, shopId = '', shopName = '' } = {}) {
+  const { counts: orderCounts, revenues } = countOrderItems(orders);
+  const { counts: previousOrderCounts } = countOrderItems(previousOrders);
   return items.map((item) => {
     const id = String(item.item_id);
+    const sku = item.item_sku || '';
     const name = item.item_name || item.name || `Produk ${id}`;
+    const stock = extractStock(item);
+    const qty = orderCounts.get(id) || 0;
+    const revenue = Math.round(revenues.get(id) || 0);
+    const hppUnit = Number(lookupMappedValue(hppMap, { id, sku, name }) ?? 0) || 0;
+    const hppTotal = Math.round(hppUnit * qty);
+    const estProfit = revenue - hppTotal;
+    const margin = revenue > 0 && hppUnit > 0 ? Math.max(0, (revenue - hppTotal) / revenue) : 0;
+    const marginPct = revenue > 0 && hppUnit > 0 ? Number(((estProfit / revenue) * 100).toFixed(1)) : 0;
+    const rawPosStock = lookupMappedValue(posStockMap, { id, sku, name });
+    const posStock = rawPosStock !== undefined ? Number(rawPosStock) : null;
+    const stockDiff = posStock !== null ? stock - posStock : null;
     return {
       id,
+      sku,
+      shopId,
+      shopName,
       name,
       productName: name,
-      category: 'Shopee',
+      category: shopName ? `Shopee · ${shopName}` : 'Shopee',
       title: name,
       attributes: [],
-      stock: extractStock(item),
-      orders7d: orderCounts.get(id) || 0,
+      stock,
+      posStock,
+      stockDiff,
+      orders7d: qty,
       ordersPrevious7d: previousOrderCounts.get(id) || 0,
-      margin: 0,
+      revenue,
+      hppUnit,
+      hppTotal,
+      estProfit,
+      margin,
+      marginPct,
       keywords: [],
     };
   });
@@ -137,31 +180,266 @@ export async function refreshAccessToken({ partnerId, partnerKey, refreshToken, 
   });
 }
 
-export async function fetchStoreOverview(client, now = Date.now()) {
-  const day = 24 * 60 * 60;
-  const currentTo = Math.floor(now / 1000);
-  const currentFrom = currentTo - 7 * day;
-  const previousFrom = currentFrom - 7 * day;
-  const itemListPayload = await client.getItemList();
-  const listedItems = responseList(itemListPayload, 'item');
-  const itemIds = listedItems.map((item) => item.item_id).filter(Boolean);
-  const detailPayload = itemIds.length ? await client.getItemBaseInfo(itemIds.slice(0, 50)) : { response: { item_list: [] } };
-  const items = responseList(detailPayload, 'item_list').length ? responseList(detailPayload, 'item_list') : listedItems;
+function chunkArray(list, size) {
+  const chunks = [];
+  for (let i = 0; i < list.length; i += size) chunks.push(list.slice(i, i + size));
+  return chunks;
+}
 
-  const [currentOrderPayload, previousOrderPayload] = await Promise.all([
-    client.getOrderList({ timeFrom: currentFrom, timeTo: currentTo }),
-    client.getOrderList({ timeFrom: previousFrom, timeTo: currentFrom }),
-  ]);
-  const currentSnList = responseList(currentOrderPayload, 'order_list').map((order) => order.order_sn).filter(Boolean).slice(0, 50);
-  const previousSnList = responseList(previousOrderPayload, 'order_list').map((order) => order.order_sn).filter(Boolean).slice(0, 50);
+function wibDateKey(unixSeconds) {
+  const ms = (Number(unixSeconds) + 7 * 3600) * 1000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
 
-  const [detailOrders, previousDetailOrders] = await Promise.all([
-    currentSnList.length ? client.getOrderDetail(currentSnList).then((payload) => responseList(payload, 'order_list')) : [],
-    previousSnList.length ? client.getOrderDetail(previousSnList).then((payload) => responseList(payload, 'order_list')) : [],
-  ]);
+async function fetchAllItems(client) {
+  const listed = [];
+  let offset = 0;
+  for (let page = 0; page < 20; page++) {
+    const payload = await client.getItemList({ offset, pageSize: 100 });
+    const batch = responseList(payload, 'item');
+    listed.push(...batch);
+    const hasNext = Boolean(payload?.response?.has_next_page);
+    const nextOffset = Number(payload?.response?.next_offset ?? offset + batch.length);
+    if (!hasNext || !batch.length || nextOffset <= offset) break;
+    offset = nextOffset;
+  }
+  const ids = listed.map((item) => item.item_id).filter(Boolean);
+  if (!ids.length) return [];
+  const detailed = [];
+  for (const group of chunkArray(ids, 50)) {
+    const payload = await client.getItemBaseInfo(group);
+    detailed.push(...responseList(payload, 'item_list'));
+  }
+  return detailed.length ? detailed : listed;
+}
+
+async function fetchOrdersInRange(client, timeFrom, timeTo) {
+  const maxWindow = 14 * 24 * 60 * 60;
+  const snSet = new Set();
+  for (let start = timeFrom; start < timeTo; start += maxWindow) {
+    const end = Math.min(timeTo, start + maxWindow);
+    let cursor = '';
+    for (let page = 0; page < 20; page++) {
+      const payload = await client.getOrderList({ timeFrom: start, timeTo: end, cursor, pageSize: 100 });
+      const list = responseList(payload, 'order_list');
+      for (const entry of list) {
+        if (entry?.order_sn) snSet.add(entry.order_sn);
+      }
+      const more = Boolean(payload?.response?.more);
+      const nextCursor = payload?.response?.next_cursor || '';
+      if (!more || !nextCursor || nextCursor === cursor) break;
+      cursor = nextCursor;
+    }
+  }
+  const allSn = [...snSet];
+  const detailed = [];
+  for (const group of chunkArray(allSn, 50)) {
+    const payload = await client.getOrderDetail(group);
+    detailed.push(...responseList(payload, 'order_list'));
+  }
+  return detailed;
+}
+
+async function fetchEscrowMap(client, orders) {
+  const eligible = orders
+    .filter((order) => !['UNPAID', 'CANCELLED'].includes(order.order_status))
+    .slice(0, 120);
+  const escrowBySn = new Map();
+  for (const group of chunkArray(eligible, 5)) {
+    const settled = await Promise.allSettled(group.map((order) => client.getEscrowDetail(order.order_sn)));
+    settled.forEach((result, idx) => {
+      if (result.status !== 'fulfilled') return;
+      const income = result.value?.response?.order_income;
+      if (!income) return;
+      const orderSn = group[idx].order_sn;
+      const commissionFee = Math.abs(Number(income.commission_fee || 0));
+      const serviceFee = Math.abs(Number(income.service_fee || 0));
+      const sellerVoucher = Math.abs(Number(income.voucher_from_seller || 0));
+      const otherFee = Math.abs(Number(income.seller_coin_cash_back || 0))
+        + Math.abs(Number(income.ams_commission_fee || 0))
+        + Math.abs(Number(income.seller_transaction_fee || 0));
+      const escrowAmount = Number(income.escrow_amount ?? income.final_escrow_amount ?? 0);
+      const buyerTotal = Number(income.buyer_total_amount ?? income.order_selling_price ?? group[idx].total_amount ?? 0);
+      escrowBySn.set(orderSn, {
+        buyerTotal,
+        escrowAmount,
+        commissionFee,
+        serviceFee,
+        sellerVoucher,
+        otherFee,
+        totalFees: commissionFee + serviceFee + sellerVoucher + otherFee,
+      });
+    });
+  }
+  return escrowBySn;
+}
+
+export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap = {}, adsEntries = [], fromDate = '', toDate = '', shopId = '', shopName = '' }) {
+  const daily = new Map();
+  const orderSummary = { all: orders.length, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 };
+  let grossRevenue = 0;
+  let escrowTotal = 0;
+  let commissionFee = 0;
+  let serviceFee = 0;
+  let sellerVoucher = 0;
+  let otherFee = 0;
+  let totalHpp = 0;
+
+  const ensureDay = (date) => {
+    if (!daily.has(date)) {
+      daily.set(date, { date, orders: 0, grossRevenue: 0, escrowTotal: 0, fees: 0, hpp: 0, adSpend: 0, adGmv: 0, netProfit: 0 });
+    }
+    return daily.get(date);
+  };
+
+  const recentOrders = [];
+  for (const order of [...orders].sort((a, b) => Number(b.create_time || 0) - Number(a.create_time || 0))) {
+    const status = order.order_status || 'UNKNOWN';
+    if (status === 'UNPAID') orderSummary.unpaid++;
+    else if (['READY_TO_SHIP', 'PROCESSED', 'RETRY_SHIP'].includes(status)) orderSummary.toShip++;
+    else if (['SHIPPED', 'TO_CONFIRM_RECEIVE'].includes(status)) orderSummary.shipped++;
+    else if (status === 'COMPLETED') orderSummary.completed++;
+    else if (['CANCELLED', 'IN_CANCEL'].includes(status)) orderSummary.cancelled++;
+    else if (status === 'TO_RETURN') orderSummary.toReturn++;
+
+    const isCancelledOrUnpaid = ['UNPAID', 'CANCELLED', 'IN_CANCEL'].includes(status);
+    const escrow = escrowBySn.get(order.order_sn);
+    const orderGross = Number(escrow?.buyerTotal ?? order.total_amount ?? 0);
+    const orderEscrow = escrow ? escrow.escrowAmount : orderGross;
+    const orderFees = escrow ? escrow.totalFees : 0;
+
+    let orderHpp = 0;
+    let itemCount = 0;
+    for (const item of order.item_list || []) {
+      const qty = Number(item.model_quantity_purchased || item.model_quantity || item.quantity || 0);
+      itemCount += qty;
+      const unitHpp = Number(lookupMappedValue(hppMap, { id: String(item.item_id), sku: item.item_sku || '', name: item.item_name || '' }) ?? 0) || 0;
+      orderHpp += unitHpp * qty;
+    }
+
+    if (!isCancelledOrUnpaid) {
+      grossRevenue += orderGross;
+      escrowTotal += orderEscrow;
+      commissionFee += escrow?.commissionFee || 0;
+      serviceFee += escrow?.serviceFee || 0;
+      sellerVoucher += escrow?.sellerVoucher || 0;
+      otherFee += escrow?.otherFee || 0;
+      totalHpp += orderHpp;
+
+      const dayRow = ensureDay(wibDateKey(order.create_time || Math.floor(Date.now() / 1000)));
+      dayRow.orders += 1;
+      dayRow.grossRevenue += Math.round(orderGross);
+      dayRow.escrowTotal += Math.round(orderEscrow);
+      dayRow.fees += Math.round(orderFees);
+      dayRow.hpp += Math.round(orderHpp);
+    }
+
+    if (recentOrders.length < 100) {
+      recentOrders.push({
+        orderSn: order.order_sn,
+        createTime: Number(order.create_time || 0),
+        status,
+        totalAmount: Math.round(orderGross),
+        escrowAmount: Math.round(orderEscrow),
+        fees: Math.round(orderFees),
+        hpp: Math.round(orderHpp),
+        itemCount,
+        shopId,
+        shopName,
+      });
+    }
+  }
+
+  let adSpend = 0;
+  let adGmv = 0;
+  for (const ad of adsEntries) {
+    if (shopId && shopId !== 'all' && ad.shopId !== 'all' && ad.shopId !== shopId) continue;
+    if (fromDate && ad.date < fromDate) continue;
+    if (toDate && ad.date > toDate) continue;
+    adSpend += Number(ad.spend || 0);
+    adGmv += Number(ad.gmv || 0);
+    const dayRow = ensureDay(ad.date);
+    dayRow.adSpend += Number(ad.spend || 0);
+    dayRow.adGmv += Number(ad.gmv || 0);
+  }
+
+  const dailyTrend = [...daily.values()]
+    .map((row) => ({ ...row, netProfit: Math.round(row.escrowTotal - row.hpp - row.adSpend) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const netProfit = Math.round(escrowTotal - totalHpp - adSpend);
+  const netMarginPct = grossRevenue > 0 ? Number(((netProfit / grossRevenue) * 100).toFixed(1)) : 0;
+  const marginBeforeAds = grossRevenue > 0 ? (escrowTotal - totalHpp) / grossRevenue : 0;
+  const bepRoas = marginBeforeAds > 0 ? Number((1 / marginBeforeAds).toFixed(2)) : 0;
+  const roas = adSpend > 0 ? Number((adGmv / adSpend).toFixed(2)) : 0;
+  const acos = adGmv > 0 ? Number(((adSpend / adGmv) * 100).toFixed(1)) : 0;
+  const adsStatus = adSpend <= 0 ? 'Belum ada iklan' : (bepRoas > 0 && roas < bepRoas ? 'Boncos (ROAS < BEP)' : 'Sehat');
 
   return {
-    products: normalizeOverview({ items, orders: detailOrders, previousOrders: previousDetailOrders }),
+    finance: {
+      grossRevenue: Math.round(grossRevenue),
+      escrowTotal: Math.round(escrowTotal),
+      commissionFee: Math.round(commissionFee),
+      serviceFee: Math.round(serviceFee),
+      sellerVoucher: Math.round(sellerVoucher),
+      otherFee: Math.round(otherFee),
+      totalFees: Math.round(commissionFee + serviceFee + sellerVoucher + otherFee),
+      totalHpp: Math.round(totalHpp),
+      adSpend: Math.round(adSpend),
+      adGmv: Math.round(adGmv),
+      roas,
+      bepRoas,
+      acos,
+      adsStatus,
+      netProfit,
+      netMarginPct,
+    },
+    dailyTrend,
+    orderSummary,
+    orders: recentOrders,
+  };
+}
+
+export async function fetchStoreOverview(client, options = {}) {
+  const now = options.now || Date.now();
+  const day = 24 * 60 * 60;
+  const currentTo = options.toSec || Math.floor(now / 1000);
+  const currentFrom = options.fromSec || (currentTo - 7 * day);
+  const span = Math.max(day, currentTo - currentFrom);
+  const previousFrom = currentFrom - span;
+
+  const [items, orders, previousOrders] = await Promise.all([
+    fetchAllItems(client),
+    fetchOrdersInRange(client, currentFrom, currentTo),
+    fetchOrdersInRange(client, previousFrom, currentFrom),
+  ]);
+  const escrowBySn = await fetchEscrowMap(client, orders);
+
+  const fromDate = wibDateKey(currentFrom);
+  const toDate = wibDateKey(currentTo);
+  const metrics = aggregateMetrics({
+    orders,
+    escrowBySn,
+    hppMap: options.hppMap || {},
+    adsEntries: options.adsEntries || [],
+    fromDate,
+    toDate,
+    shopId: options.shopId || '',
+    shopName: options.shopName || '',
+  });
+
+  return {
+    products: normalizeOverview({
+      items,
+      orders,
+      previousOrders,
+      hppMap: options.hppMap || {},
+      posStockMap: options.posStockMap || {},
+      shopId: options.shopId || '',
+      shopName: options.shopName || '',
+    }),
+    ...metrics,
+    period: { from: fromDate, to: toDate },
     fetchedAt: new Date(now).toISOString(),
     source: 'shopee',
   };

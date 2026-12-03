@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAuthUrl, createSignature, createShopeeClient, fetchStoreOverview, getShopeeApiBase, refreshAccessToken } from './src/shopee-api.js';
+import { createDataStore } from './src/data-store.js';
 import { createSessionAuth } from './src/session-auth.js';
 import { loadTokenState, saveTokenState } from './src/token-store.js';
 
@@ -26,16 +27,17 @@ const redirectUrl = configuredRedirectUrl.endsWith('/api/auth/callback')
   : `${configuredRedirectUrl.replace(/\/$/, '')}/api/auth/callback`;
 const appOrigin = new URL(redirectUrl).origin;
 const tokenFilePath = process.env.SHOPEE_TOKEN_FILE || path.join(root, 'data', 'tokens.enc');
+const dataDir = path.dirname(tokenFilePath);
+const authFilePath = path.join(dataDir, 'dashboard-auth.json');
 const tokenEncryptionKey = process.env.SHOPEE_TOKEN_ENCRYPTION_KEY;
 const tokenStore = { filePath: tokenFilePath, encryptionKey: tokenEncryptionKey };
+const dataStore = createDataStore(dataDir);
 const tokenState = await loadTokenState(tokenStore);
-const sessionAuth = createSessionAuth({
+const sessionAuth = await createSessionAuth({
   username: process.env.SHOPEE_DASHBOARD_USERNAME,
   password: process.env.SHOPEE_DASHBOARD_PASSWORD,
   secret: process.env.SHOPEE_SESSION_SECRET,
-  reviewerUsername: process.env.SHOPEE_REVIEW_USERNAME,
-  reviewerPassword: process.env.SHOPEE_REVIEW_PASSWORD,
-  reviewerExpiresAt: process.env.SHOPEE_REVIEW_EXPIRES_AT,
+  authFilePath,
 });
 const oauthCookieName = 'shopee_oauth_nonce';
 const failedLoginAttempts = new Map();
@@ -156,25 +158,89 @@ function clearOAuthCookie(res) {
   res.setHeader('set-cookie', `${oauthCookieName}=; Path=/api/auth/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
 }
 
-function client() {
-  return createShopeeClient({ accessToken: tokenState.accessToken, shopId: tokenState.shopId });
+function connectedShops() {
+  return Object.values(tokenState.shops || {}).map((shop) => ({
+    shopId: shop.shopId,
+    shopName: shop.shopName || `Toko ${shop.shopId}`,
+    connectedAt: shop.connectedAt || 0,
+  }));
 }
 
-async function ensureValidToken() {
-  if (!tokenState.accessToken || !tokenState.shopId) return false;
-  if (tokenState.expiresAt && Date.now() >= tokenState.expiresAt - 60_000 && tokenState.refreshToken) {
+function clientFor(shop) {
+  return createShopeeClient({ accessToken: shop.accessToken, shopId: shop.shopId });
+}
+
+async function ensureValidToken(shopId) {
+  const shop = tokenState.shops?.[shopId];
+  if (!shop?.accessToken || !shop?.shopId) return null;
+  if (shop.expiresAt && Date.now() >= shop.expiresAt - 60_000 && shop.refreshToken) {
     const refreshed = await refreshAccessToken({
       partnerId: process.env.SHOPEE_PARTNER_ID,
       partnerKey: process.env.SHOPEE_PARTNER_KEY,
-      refreshToken: tokenState.refreshToken,
-      shopId: tokenState.shopId,
+      refreshToken: shop.refreshToken,
+      shopId: shop.shopId,
     });
-    tokenState.accessToken = refreshed.access_token;
-    tokenState.refreshToken = refreshed.refresh_token || tokenState.refreshToken;
-    tokenState.expiresAt = Date.now() + Number(refreshed.expire_in || 4 * 60 * 60) * 1000;
+    shop.accessToken = refreshed.access_token;
+    shop.refreshToken = refreshed.refresh_token || shop.refreshToken;
+    shop.expiresAt = Date.now() + Number(refreshed.expire_in || 4 * 60 * 60) * 1000;
     await saveTokenState({ ...tokenStore, state: tokenState });
   }
-  return true;
+  return shop;
+}
+
+function parsePeriodRange(url) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const fromParam = url.searchParams.get('from');
+  const toParam = url.searchParams.get('to');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fromParam || '') && /^\d{4}-\d{2}-\d{2}$/.test(toParam || '')) {
+    const fromSec = Math.floor(new Date(`${fromParam}T00:00:00+07:00`).getTime() / 1000);
+    const toSec = Math.min(nowSec, Math.floor(new Date(`${toParam}T23:59:59+07:00`).getTime() / 1000));
+    if (Number.isFinite(fromSec) && Number.isFinite(toSec) && toSec >= fromSec) {
+      return { fromSec, toSec };
+    }
+  }
+  const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days') || 7) || 7));
+  return { fromSec: nowSec - days * 24 * 60 * 60, toSec: nowSec };
+}
+
+function mergeOverviews(overviews, period) {
+  const products = [];
+  const dailyMap = new Map();
+  const orders = [];
+  const orderSummary = { all: 0, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 };
+  const finance = {
+    grossRevenue: 0, escrowTotal: 0, commissionFee: 0, serviceFee: 0,
+    sellerVoucher: 0, otherFee: 0, totalFees: 0, totalHpp: 0,
+    adSpend: 0, adGmv: 0, roas: 0, acos: 0, netProfit: 0, netMarginPct: 0,
+  };
+  for (const ov of overviews) {
+    products.push(...(ov.products || []));
+    orders.push(...(ov.orders || []));
+    for (const key of Object.keys(orderSummary)) orderSummary[key] += Number(ov.orderSummary?.[key] || 0);
+    for (const key of ['grossRevenue', 'escrowTotal', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'totalFees', 'totalHpp', 'adSpend', 'adGmv', 'netProfit']) {
+      finance[key] += Number(ov.finance?.[key] || 0);
+    }
+    for (const day of ov.dailyTrend || []) {
+      const existing = dailyMap.get(day.date) || { date: day.date, orders: 0, grossRevenue: 0, escrowTotal: 0, fees: 0, hpp: 0, adSpend: 0, adGmv: 0, netProfit: 0 };
+      for (const k of ['orders', 'grossRevenue', 'escrowTotal', 'fees', 'hpp', 'adSpend', 'adGmv', 'netProfit']) {
+        existing[k] += Number(day[k] || 0);
+      }
+      dailyMap.set(day.date, existing);
+    }
+  }
+  finance.netMarginPct = finance.grossRevenue > 0 ? Number(((finance.netProfit / finance.grossRevenue) * 100).toFixed(1)) : 0;
+  finance.roas = finance.adSpend > 0 ? Number((finance.adGmv / finance.adSpend).toFixed(2)) : 0;
+  finance.acos = finance.adGmv > 0 ? Number(((finance.adSpend / finance.adGmv) * 100).toFixed(1)) : 0;
+  return {
+    products,
+    finance,
+    dailyTrend: [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    orderSummary,
+    orders: orders.sort((a, b) => b.createTime - a.createTime).slice(0, 100),
+    period,
+    fetchedAt: new Date().toISOString(),
+    source: 'shopee',
+  };
 }
 
 async function routeApi(req, res, url) {
@@ -197,13 +263,12 @@ async function routeApi(req, res, url) {
       || body.username.length > 128 || body.password.length > 1024) {
       return json(res, 400, { error: 'Username atau password tidak valid.' });
     }
-    const role = sessionAuth.authenticate(body.username, body.password);
-    if (!role) {
+    if (!sessionAuth.authenticate(body.username, body.password)) {
       recordFailedLogin(clientKey);
       return json(res, 401, { error: 'Username atau password salah.' });
     }
     failedLoginAttempts.delete(clientKey);
-    return json(res, 200, { authenticated: true }, { 'set-cookie': sessionAuth.issueCookie(body.username, role) });
+    return json(res, 200, { authenticated: true }, { 'set-cookie': sessionAuth.issueCookie(body.username) });
   }
   if (url.pathname === '/api/auth/logout') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -212,7 +277,6 @@ async function routeApi(req, res, url) {
   }
   if (url.pathname === '/api/auth/callback') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-    if (sessionAuth.getSession(req)?.role !== 'admin') return json(res, 403, { error: 'Otorisasi toko harus dimulai dari akun admin.' });
     const code = url.searchParams.get('code');
     const shopId = url.searchParams.get('shop_id');
     const mainAccountId = url.searchParams.get('main_account_id');
@@ -235,41 +299,170 @@ async function routeApi(req, res, url) {
     const response = await fetch(`${getShopeeApiBase()}${apiPath}?partner_id=${encodeURIComponent(process.env.SHOPEE_PARTNER_ID)}&timestamp=${timestamp}&sign=${encodeURIComponent(sign)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, shop_id: Number(shopId), partner_id: Number(process.env.SHOPEE_PARTNER_ID) }) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.error) {
-      const safeErrorCode = typeof payload.error === 'string'
-        && /^[a-zA-Z0-9_.-]{1,64}$/.test(payload.error)
-        ? payload.error
-        : 'unknown';
-      console.warn('[Shopee OAuth token exchange rejected]', {
-        httpStatus: response.status,
-        errorCode: safeErrorCode,
-      });
       if (payload.error === 'error_expire') return json(res, 410, { error: 'Kode otorisasi Shopee sudah kedaluwarsa. Mulai ulang dari tombol Hubungkan Shopee.' });
-      return json(res, 502, {
-        error: 'Gagal mengambil token Shopee. Periksa konfigurasi dan coba lagi.',
-        diagnostic: { httpStatus: response.status, errorCode: safeErrorCode },
-      });
+      return json(res, 502, { error: 'Gagal mengambil token Shopee. Periksa konfigurasi dan coba lagi.' });
     }
     if (!payload.access_token || !payload.refresh_token) return json(res, 502, { error: 'Respons token Shopee tidak lengkap.' });
-    tokenState.accessToken = payload.access_token;
-    tokenState.refreshToken = payload.refresh_token;
-    tokenState.shopId = String(shopId);
-    tokenState.expiresAt = Date.now() + Number(payload.expire_in || 4 * 60 * 60) * 1000;
+    const shopKey = String(shopId);
+    let shopName = tokenState.shops?.[shopKey]?.shopName || '';
+    try {
+      const shopInfo = await createShopeeClient({ accessToken: payload.access_token, shopId: shopKey }).getShopInfo();
+      shopName = shopInfo?.shop_name || shopInfo?.response?.shop_name || shopName;
+    } catch { /* nama toko opsional jika endpoint belum diizinkan */ }
+    tokenState.shops[shopKey] = {
+      shopId: shopKey,
+      shopName,
+      accessToken: payload.access_token,
+      refreshToken: payload.refresh_token,
+      expiresAt: Date.now() + Number(payload.expire_in || 4 * 60 * 60) * 1000,
+      connectedAt: Date.now(),
+    };
+    tokenState.activeShopId = shopKey;
     await saveTokenState({ ...tokenStore, state: tokenState });
     res.writeHead(302, { location: `${appOrigin}/#overview?connected=1` });
     return res.end();
   }
 
   if (!sessionAuth.isAuthenticated(req)) return json(res, 401, { error: 'Silakan masuk untuk melanjutkan.' });
+  if (url.pathname === '/api/auth/change-password') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req, 4096);
+    if (typeof body.currentPassword !== 'string' || typeof body.newPassword !== 'string'
+      || body.currentPassword.length > 1024 || body.newPassword.length > 1024) {
+      return json(res, 400, { error: 'Format password tidak valid.' });
+    }
+    const result = await sessionAuth.updatePassword(body.currentPassword, body.newPassword);
+    if (!result.ok) return json(res, result.status, { error: result.error });
+    return json(res, 200, { ok: true }, { 'set-cookie': sessionAuth.issueCookie() });
+  }
   if (url.pathname === '/api/status') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-    if (sessionAuth.getSession(req)?.role === 'reviewer') {
-      return json(res, 200, { configured: false, connected: false, shopId: null, reviewer: true });
+    const shops = connectedShops();
+    return json(res, 200, {
+      configured: configReady(),
+      connected: shops.length > 0,
+      shopId: tokenState.activeShopId || null,
+      activeShopId: tokenState.activeShopId || null,
+      shops,
+    });
+  }
+  if (url.pathname === '/api/shops') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    return json(res, 200, { activeShopId: tokenState.activeShopId || '', shops: connectedShops() });
+  }
+  if (url.pathname === '/api/shops/select') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req);
+    const target = String(body.shopId || '');
+    if (target !== 'all' && !tokenState.shops?.[target]) {
+      return json(res, 404, { error: 'Toko tidak ditemukan.' });
     }
-    return json(res, 200, { configured: configReady(), connected: Boolean(tokenState.accessToken && tokenState.shopId), shopId: tokenState.shopId || null });
+    tokenState.activeShopId = target;
+    await saveTokenState({ ...tokenStore, state: tokenState });
+    return json(res, 200, { activeShopId: tokenState.activeShopId });
+  }
+  if (url.pathname.startsWith('/api/shops/')) {
+    if (req.method !== 'DELETE') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const target = decodeURIComponent(url.pathname.slice('/api/shops/'.length));
+    if (!tokenState.shops?.[target]) return json(res, 404, { error: 'Toko tidak ditemukan.' });
+    delete tokenState.shops[target];
+    if (tokenState.activeShopId === target) {
+      tokenState.activeShopId = Object.keys(tokenState.shops)[0] || '';
+    }
+    await saveTokenState({ ...tokenStore, state: tokenState });
+    return json(res, 200, { activeShopId: tokenState.activeShopId, shops: connectedShops() });
+  }
+  if (url.pathname === '/api/hpp') {
+    if (req.method === 'GET') return json(res, 200, { items: await dataStore.loadHpp() });
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 262144);
+      const current = await dataStore.loadHpp();
+      const merged = body.replace ? (body.items || {}) : { ...current, ...(body.items || {}) };
+      const saved = await dataStore.saveHpp(merged);
+      return json(res, 200, { items: saved });
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
+  if (url.pathname === '/api/ads') {
+    if (req.method === 'GET') return json(res, 200, { entries: await dataStore.loadAds() });
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 262144);
+      const current = await dataStore.loadAds();
+      const incoming = Array.isArray(body.entries) ? body.entries : [body];
+      const saved = await dataStore.saveAds(body.replace ? incoming : [...current, ...incoming]);
+      return json(res, 200, { entries: saved });
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
+  if (url.pathname === '/api/pos/sync') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req, 4096);
+    const email = String(body.email || '').trim();
+    const password = String(body.password || '');
+    if (!email || !password) return json(res, 400, { error: 'Email/username dan password POS wajib diisi.' });
+    let posOrigin = 'https://anyostore.id';
+    if (body.posUrl) {
+      let parsed;
+      try { parsed = new URL(String(body.posUrl).trim()); }
+      catch { return json(res, 400, { error: 'URL POS tidak valid.' }); }
+      const isLocal = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+      if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) {
+        return json(res, 400, { error: 'URL POS harus menggunakan HTTPS.' });
+      }
+      posOrigin = parsed.origin;
+    }
+    const loginRes = await fetch(`${posOrigin}/api/auth/login?mobile=1`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const loginPayload = await loginRes.json().catch(() => ({}));
+    const token = loginPayload?.data?.accessToken;
+    if (!loginRes.ok || !token) {
+      return json(res, 401, { error: loginPayload?.message || 'Login ke POS gagal.' });
+    }
+    const currentHpp = await dataStore.loadHpp();
+    const posStock = {};
+    let syncedProducts = 0;
+    let hppUpdated = 0;
+    for (let page = 1; page <= 20; page++) {
+      const prodRes = await fetch(`${posOrigin}/api/products?limit=500&page=${page}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const prodPayload = await prodRes.json().catch(() => ({}));
+      if (!prodRes.ok || !Array.isArray(prodPayload?.data)) {
+        return json(res, 502, { error: 'Gagal mengambil daftar produk dari POS.' });
+      }
+      for (const item of prodPayload.data) {
+        syncedProducts++;
+        const sku = String(item.sku || '').trim();
+        const nameKey = String(item.name || '').trim().toLowerCase();
+        const cost = Number(item.cost || 0);
+        const stock = Number(item.stock ?? 0);
+        if (Number.isFinite(cost) && cost > 0) {
+          if (sku) currentHpp[sku] = Math.round(cost);
+          if (nameKey) currentHpp[nameKey] = Math.round(cost);
+          hppUpdated++;
+        }
+        if (Number.isFinite(stock)) {
+          if (sku) posStock[sku] = Math.round(stock);
+          if (nameKey) posStock[nameKey] = Math.round(stock);
+        }
+      }
+      const totalPages = Number(prodPayload?.pagination?.totalPages || 1);
+      if (page >= totalPages || !prodPayload.data.length) break;
+    }
+    const [savedHpp, savedStock] = await Promise.all([dataStore.saveHpp(currentHpp), dataStore.savePosStock(posStock)]);
+    return json(res, 200, { syncedProducts, hppUpdated, syncedAt: savedStock.syncedAt, hppCount: Object.keys(savedHpp).length });
   }
   if (url.pathname === '/api/auth/start') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-    if (sessionAuth.getSession(req)?.role !== 'admin') return json(res, 403, { error: 'Akun reviewer tidak dapat menghubungkan toko.' });
     if (!configReady()) return json(res, 503, { error: 'Partner ID dan Partner Key Shopee belum dikonfigurasi di server.' });
     const { state, nonce } = createOAuthState();
     res.writeHead(302, {
@@ -281,9 +474,41 @@ async function routeApi(req, res, url) {
   }
   if (url.pathname === '/api/shop/overview') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-    if (sessionAuth.getSession(req)?.role !== 'admin') return json(res, 403, { error: 'Akun reviewer hanya dapat melihat data demo.' });
-    if (!(await ensureValidToken())) return json(res, 401, { error: 'Toko belum terhubung.' });
-    return json(res, 200, await fetchStoreOverview(client()));
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const requestedShop = url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0];
+    const targetIds = requestedShop === 'all' ? allIds : [requestedShop];
+    const { fromSec, toSec } = parsePeriodRange(url);
+    const forceRefresh = url.searchParams.get('refresh') === '1';
+    const [hppMap, adsEntries, posStockData] = await Promise.all([dataStore.loadHpp(), dataStore.loadAds(), dataStore.loadPosStock()]);
+
+    const overviews = [];
+    for (const id of targetIds) {
+      const shop = await ensureValidToken(id);
+      if (!shop) continue;
+      const cacheKey = `${id}-${fromSec}-${toSec}`;
+      if (!forceRefresh) {
+        const cached = await dataStore.loadSnapshot(cacheKey);
+        if (cached && cached.fetchedAt && Date.now() - Date.parse(cached.fetchedAt) < 5 * 60_000) {
+          overviews.push(cached);
+          continue;
+        }
+      }
+      const fresh = await fetchStoreOverview(clientFor(shop), {
+        fromSec,
+        toSec,
+        hppMap,
+        posStockMap: posStockData.items,
+        adsEntries,
+        shopId: shop.shopId,
+        shopName: shop.shopName || `Toko ${shop.shopId}`,
+      });
+      await dataStore.saveSnapshot(cacheKey, fresh);
+      overviews.push(fresh);
+    }
+    if (!overviews.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (overviews.length === 1) return json(res, 200, overviews[0]);
+    return json(res, 200, mergeOverviews(overviews, overviews[0].period));
   }
   return json(res, 404, { error: 'Endpoint tidak ditemukan.' });
 }
