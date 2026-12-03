@@ -44,6 +44,8 @@ String? _offlineBusinessDate(Map<String, dynamic> payload, dynamic createdAt,
 String _fmtPercent(dynamic value) =>
     '${asNum(value).toStringAsFixed(2).replaceAll('.', ',')}%';
 
+String fmtNumber(dynamic value) => fmtNum(asNum(value));
+
 Map<String, dynamic> _previousSummary(Map<String, dynamic>? data) {
   final direct = data?['previous_summary'];
   if (direct is Map) return Map<String, dynamic>.from(direct);
@@ -83,12 +85,14 @@ class ReportsPage extends StatefulWidget {
 
 class _ReportsPageState extends State<ReportsPage> {
   String _section = 'penjualan';
+  String _reportView = 'sales';
   String _preset = '7d';
   String _closingDate = todayWib();
   DateTime? _from;
   DateTime? _to;
   Map<String, dynamic>? _data;
   bool _loading = true;
+  bool _showingCachedInsight = false;
   String? _error;
   bool get _isOwner => widget.role == 'owner';
   List<Map<String, dynamic>> _branches = [];
@@ -111,9 +115,17 @@ class _ReportsPageState extends State<ReportsPage> {
   @override
   void initState() {
     super.initState();
-    _section = widget.initialSection == 'ringkasan' && widget.role != 'kasir'
-        ? 'penjualan'
-        : widget.initialSection;
+    _section = switch (widget.initialSection) {
+      'ringkasan' when widget.role != 'kasir' => 'penjualan',
+      'payments' || 'expenses' || 'returns' => 'penjualan',
+      _ => widget.initialSection,
+    };
+    _reportView = switch (widget.initialSection) {
+      'penutupan' => 'penutupan',
+      'ppn' => 'ppn',
+      'payments' || 'expenses' || 'returns' => widget.initialSection,
+      _ => 'sales',
+    };
     if (_isOwner) {
       _branchId = BranchScope.active.value;
       widget.api.activeBranchId = _branchId;
@@ -161,9 +173,14 @@ class _ReportsPageState extends State<ReportsPage> {
       });
     }
     final (start, end) = _range;
+    final isInsight = !widget.dashboardMode &&
+        _section == 'penjualan' &&
+        !['sales', 'products', 'payments', 'expenses', 'returns']
+            .contains(_reportView);
+    final cacheSection = isInsight ? 'insight-$_reportView' : _section;
     final cacheKey = _section == 'penutupan'
         ? 'report-$_section-$_closingDate-$_branchId'
-        : 'report-$_section-${_range.$1}-${_range.$2}-$_branchId';
+        : 'report-$cacheSection-${_range.$1}-${_range.$2}-$_branchId';
     try {
       if (_isOwner && _branches.isEmpty) {
         try {
@@ -229,18 +246,31 @@ class _ReportsPageState extends State<ReportsPage> {
             }
             break;
           default:
-            data = await widget.api.reportOverview(
+            if (isInsight) {
+              data = await widget.api.reportInsights(
+                view: _reportView,
                 start: start,
                 end: end,
                 branchId: _branchId,
-                allBranches: _isOwner && _branchId == null);
+                allBranches: _isOwner && _branchId == null,
+              );
+            } else {
+              data = await widget.api.reportOverview(
+                  start: start,
+                  end: end,
+                  branchId: _branchId,
+                  allBranches: _isOwner && _branchId == null);
+            }
         }
       }
       if (!isCurrent()) return;
       // Transaksi & pengeluaran/pemasukan offline ikut masuk ringkasan/penutupan.
-      final merged = await _mergeOffline(data);
+      final merged = isInsight ? data : await _mergeOffline(data);
       if (!isCurrent()) return;
-      setState(() => _data = merged);
+      setState(() {
+        _data = merged;
+        _showingCachedInsight = false;
+      });
       // Simpan cache laporan (data server asli) untuk offline.
       try {
         await OfflineStore.cacheSet(cacheKey, jsonEncode(data));
@@ -253,12 +283,14 @@ class _ReportsPageState extends State<ReportsPage> {
         try {
           final cached = await OfflineStore.cacheGet(cacheKey);
           if (cached != null && isCurrent()) {
+            final cachedData = cached['payload'] as Map<String, dynamic>;
             final merged =
-                await _mergeOffline(cached['payload'] as Map<String, dynamic>);
+                isInsight ? cachedData : await _mergeOffline(cachedData);
             if (isCurrent()) {
               setState(() {
                 _data = merged;
                 _error = null;
+                _showingCachedInsight = isInsight;
               });
             }
             return;
@@ -566,29 +598,8 @@ class _ReportsPageState extends State<ReportsPage> {
             children: [
               if (!widget.dashboardMode)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                  child: PillTabs(
-                    tabs: [
-                      (
-                        value:
-                            widget.role == 'kasir' ? 'ringkasan' : 'penjualan',
-                        icon: Icons.point_of_sale,
-                        label: 'Penjualan'
-                      ),
-                      (
-                        value: 'penutupan',
-                        icon: Icons.event_available,
-                        label: 'Penutupan'
-                      ),
-                      if (widget.role != 'kasir')
-                        (value: 'ppn', icon: Icons.receipt, label: 'PPN'),
-                    ],
-                    selected: _section,
-                    onChanged: (v) {
-                      setState(() => _section = v);
-                      _load();
-                    },
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  child: _buildReportViewSelector(),
                 ),
               _buildFilterBar(context),
               Expanded(child: _buildBody()),
@@ -777,122 +788,264 @@ class _ReportsPageState extends State<ReportsPage> {
     final buf = StringBuffer();
     void row(List<String> cells) =>
         buf.writeln(cells.map((c) => '"${c.replaceAll('"', '""')}"').join(';'));
-    row(['Laporan', _section, 'Rentang', '${_range.$1} s.d. ${_range.$2}']);
+    final reportLabel = _section == 'penjualan' ? _reportView : _section;
+    row(['Laporan', reportLabel, 'Rentang', '${_range.$1} s.d. ${_range.$2}']);
     row([]);
     final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
     final productsSold = _totalProductsSold(_data);
-    switch (_section) {
-      case 'penutupan':
-        row(['Tanggal', (_data?['date'] ?? '').toString()]);
-        row(['Total struk', '${_data?['receipt_count'] ?? 0}']);
-        row(['Total penjualan', fmtRp(asNum(_data?['total_sales']))]);
-        row(['Retur', '${_data?['return_count'] ?? 0}']);
-        row(['Total kasir', fmtRp(asNum(_data?['expected_total']))]);
-        final methods = (_data?['methods'] as Map<String, dynamic>?) ?? {};
-        for (final e in methods.entries) {
-          final m = e.value as Map<String, dynamic>;
+    if (_section == 'penjualan' && _reportView != 'sales') {
+      row(['Tampilan', _reportView]);
+      switch (_reportView) {
+        case 'products':
+          final tierRows = _reportList('price_tiers');
+          final tierRevenue = tierRows.fold<double>(
+              0, (total, tier) => total + asNum(tier['revenue']));
+          final tierProfit = tierRows.fold<double>(
+              0, (total, tier) => total + asNum(tier['profit']));
+          row(['Laba kotor produk', fmtRp(tierProfit)]);
+          if (_isOwner) {
+            row([
+              'Margin keseluruhan',
+              _fmtPercent(tierRevenue > 0 ? tierProfit * 100 / tierRevenue : 0)
+            ]);
+          }
+          for (final tier in tierRows) {
+            final revenue = asNum(tier['revenue']);
+            final profit = asNum(tier['profit']);
+            final tierCells = <String>[
+              'Tier harga',
+              '${tier['price_tier'] ?? '-'}',
+              '${tier['transactions'] ?? 0} transaksi',
+              '${tier['products_sold'] ?? 0} pcs',
+              'Omzet ${fmtRp(revenue)}',
+              'Laba ${fmtRp(profit)}',
+            ];
+            if (_isOwner) {
+              tierCells.add(
+                  'Margin ${_fmtPercent(revenue > 0 ? profit * 100 / revenue : 0)}');
+            }
+            row(tierCells);
+          }
+          for (final product in _reportList('products')) {
+            row([
+              'Produk',
+              '${product['name'] ?? '-'}',
+              '${product['sku'] ?? '-'}',
+              '${product['quantity_sold'] ?? 0} pcs',
+              'Omzet ${fmtRp(asNum(product['revenue']))}',
+              'HPP ${fmtRp(asNum(product['cost_of_goods']))}',
+              'Laba ${fmtRp(asNum(product['profit']))}'
+            ]);
+          }
+        case 'inventory':
+          row(['Nilai stok estimasi', fmtRp(asNum(summary['stock_value']))]);
           row([
-            'Metode',
-            e.key.toUpperCase(),
-            'Penjualan',
-            fmtRp(asNum(m['sales'])),
-            'Total',
-            fmtRp(asNum(m['total']))
+            'Nilai stok lambat estimasi',
+            fmtRp(asNum(summary['slow_stock_value']))
           ]);
-        }
-      case 'ppn':
-        final kel = (_data?['ppn_keluaran'] as Map<String, dynamic>?) ?? {};
-        final mas = (_data?['ppn_masukan'] as Map<String, dynamic>?) ?? {};
-        row(['PPN Keluaran', fmtRp(asNum(kel['ppn_amount']))]);
-        row(['PPN Masukan', fmtRp(asNum(mas['ppn_amount']))]);
-        row(['PPN Bersih', fmtRp(asNum(_data?['net_ppn']))]);
-      default:
-        row(['Transaksi', '${summary['transactions'] ?? 0}']);
-        if (productsSold != null) {
-          row(['Produk terjual', '$productsSold pcs']);
-        }
-        row(['Pendapatan', fmtRp(asNum(summary['revenue']))]);
-        row(['HPP', fmtRp(asNum(summary['cost_of_goods']))]);
-        row(['Laba kotor', fmtRp(asNum(summary['gross_profit']))]);
-        row(['Pengeluaran', fmtRp(asNum(summary['expenses']))]);
-        if (_isOwner) {
+          for (final product in _reportList('products')) {
+            row([
+              'Produk',
+              '${product['name'] ?? '-'}',
+              '${product['sku'] ?? '-'}',
+              'Stok fisik total ${product['total_stock'] ?? 0}',
+              'Gudang aktif non-reject ${product['stock'] ?? 0}',
+              'Dicadangkan ${product['reserved_units'] ?? 0}',
+              'Tersedia ${product['available_stock'] ?? 0}',
+              'Minimum ${product['min_stock'] ?? 0}',
+              'Terjual 30 hari ${product['units_sold_30d'] ?? 0}',
+              'PO masuk ${product['incoming_units'] ?? 0}',
+              'Saran restok ${product['suggested_reorder'] ?? 0}'
+            ]);
+          }
+        case 'channels':
+          for (final channel in _reportList('channels')) {
+            row([
+              'Kanal',
+              '${channel['channel_name'] ?? 'Lainnya'}',
+              '${channel['units'] ?? 0} pcs',
+              '${channel['batches'] ?? 0} batch',
+              '${channel['products'] ?? 0} produk'
+            ]);
+          }
+        case 'customers':
+          row(['Pelanggan aktif', '${summary['active_customers'] ?? 0}']);
+          row(['Pelanggan baru', '${summary['new_customers'] ?? 0}']);
+          row(['Pembelian ulang', '${summary['repeat_customers'] ?? 0}']);
+          row(['Tidak aktif 90 hari', '${summary['lapsed_customers'] ?? 0}']);
+          for (final customer in _reportList('customers')) {
+            row([
+              'Pelanggan',
+              '${customer['name'] ?? '-'}',
+              '${customer['phone'] ?? '-'}',
+              '${customer['transactions'] ?? 0} transaksi',
+              fmtRp(asNum(customer['revenue']))
+            ]);
+          }
+        case 'suppliers':
+          row(['Total PO', '${summary['orders'] ?? 0}']);
+          row(['PO terbuka', '${summary['open_orders'] ?? 0}']);
+          row(['PO terlambat', '${summary['overdue_orders'] ?? 0}']);
+          for (final order in _reportList('orders')) {
+            row([
+              'PO',
+              '${order['po_number'] ?? order['id']}',
+              '${order['supplier_name'] ?? '-'}',
+              '${order['status'] ?? '-'}',
+              '${order['expected_date'] ?? '-'}',
+              '${order['received_units'] ?? 0}/${order['ordered_units'] ?? 0} pcs',
+              'Sisa ${order['pending_units'] ?? 0} pcs',
+              fmtRp(asNum(order['pending_value']))
+            ]);
+          }
+        case 'payments':
+          final methods = _reportList('payment_methods');
           row([
-            'Persentase keuntungan',
-            _fmtPercent(summary['profit_margin_percent'])
+            'Total pembayaran',
+            fmtRp(methods.fold<double>(
+                0, (sum, method) => sum + asNum(method['amount'])))
           ]);
-          row(['Laba bersih', fmtRp(asNum(summary['net_profit']))]);
-        }
-        for (final m in ((_data?['payment_methods'] as List?) ?? [])
-            .cast<Map<String, dynamic>>()) {
+          for (final method in methods) {
+            row([
+              'Metode ${(method['payment_method'] ?? '-').toString().toUpperCase()}',
+              fmtRp(asNum(method['amount'])),
+              '${method['transactions'] ?? 0} transaksi'
+            ]);
+          }
+        case 'expenses':
+          row(['Total pengeluaran', fmtRp(asNum(summary['expenses']))]);
+          for (final expense in _reportList('daily_expenses')) {
+            row([
+              'Pengeluaran ${_displayDate(expense['date'])}',
+              fmtRp(asNum(expense['amount'])),
+              'Total pada tanggal tersebut'
+            ]);
+          }
+        case 'returns':
           row([
-            'Metode',
-            (m['payment_method'] ?? '').toString().toUpperCase(),
-            fmtRp(asNum(m['amount']))
+            'Total refund',
+            fmtRp(asNum(summary['return_amount'] ?? summary['refund_amount']))
           ]);
-        }
-        for (final s in ((_data?['low_stock'] as List?) ?? [])
-            .cast<Map<String, dynamic>>()) {
           row([
-            'Stok rendah',
-            s['name'].toString(),
-            '${s['stock']} / min ${s['min_stock']}'
+            'Jumlah retur',
+            '${summary['returns'] ?? summary['return_count'] ?? 0}'
           ]);
-        }
-        for (final p in ((_data?['products'] as List?) ?? [])
-            .cast<Map<String, dynamic>>()) {
           row([
-            'Produk',
-            '${p['name']} (${p['sku'] ?? '-'})',
-            '${p['quantity_sold']} pcs',
-            'Omzet ${fmtRp(asNum(p['revenue']))}',
-            'Modal ${fmtRp(asNum(p['cost_of_goods']))}',
-            'Laba ${fmtRp(asNum(p['profit']))}',
+            'Barang dikembalikan',
+            '${summary['returned_quantity'] ?? 0} pcs'
           ]);
-        }
-        for (final s in ((_data?['daily_sales'] as List?) ?? [])
-            .cast<Map<String, dynamic>>()) {
+          for (final returned in _reportList('returns')) {
+            row([
+              'Retur ${returned['return_no'] ?? '-'}',
+              '${returned['quantity_returned'] ?? 0} pcs',
+              '${returned['invoice_no'] ?? '-'} · ${returned['status'] ?? '-'} · Refund ${fmtRp(asNum(returned['refund_amount']))}'
+            ]);
+          }
+      }
+    } else {
+      switch (_section) {
+        case 'penutupan':
+          row(['Tanggal', (_data?['date'] ?? '').toString()]);
+          row(['Total struk', '${_data?['receipt_count'] ?? 0}']);
+          row(['Total penjualan', fmtRp(asNum(_data?['total_sales']))]);
+          row(['Retur', '${_data?['return_count'] ?? 0}']);
+          row(['Total kasir', fmtRp(asNum(_data?['expected_total']))]);
+          final methods = (_data?['methods'] as Map<String, dynamic>?) ?? {};
+          for (final e in methods.entries) {
+            final m = e.value as Map<String, dynamic>;
+            row([
+              'Metode',
+              e.key.toUpperCase(),
+              'Penjualan',
+              fmtRp(asNum(m['sales'])),
+              'Total',
+              fmtRp(asNum(m['total']))
+            ]);
+          }
+        case 'ppn':
+          final kel = (_data?['ppn_keluaran'] as Map<String, dynamic>?) ?? {};
+          final mas = (_data?['ppn_masukan'] as Map<String, dynamic>?) ?? {};
+          row(['PPN Keluaran', fmtRp(asNum(kel['ppn_amount']))]);
+          row(['PPN Masukan', fmtRp(asNum(mas['ppn_amount']))]);
+          row(['PPN Bersih', fmtRp(asNum(_data?['net_ppn']))]);
+        default:
+          row(['Transaksi', '${summary['transactions'] ?? 0}']);
+          if (productsSold != null) {
+            row(['Produk terjual', '$productsSold pcs']);
+          }
           row([
-            'Penjualan harian',
-            '${s['date']}',
-            '${s['transactions']} transaksi',
-            fmtRp(asNum(s['revenue'])),
+            'Total penjualan',
+            fmtRp(asNum(summary['gross_sales'] ?? summary['revenue']))
           ]);
-        }
-        for (final c in ((_data?['cashiers'] as List?) ?? [])
-            .cast<Map<String, dynamic>>()) {
-          row([
-            'Kasir',
-            '${c['name']} (${c['role']})',
-            '${c['transactions']} transaksi',
-            fmtRp(asNum(c['revenue'])),
-            'Diskon ${fmtRp(asNum(c['discounts']))}',
-          ]);
-        }
-        for (final c in ((_data?['customers'] as List?) ?? [])
-            .cast<Map<String, dynamic>>()) {
-          row([
-            'Pelanggan',
-            '${c['name']} · ${c['phone'] ?? '-'}',
-            '${c['transactions']} transaksi',
-            fmtRp(asNum(c['revenue'])),
-          ]);
-        }
-        for (final t in ((_data?['transactions'] as List?) ?? [])
-            .cast<Map<String, dynamic>>()) {
-          row([
-            'Transaksi',
-            '${t['invoice_no']}',
-            '${t['transaction_date']} · ${t['cashier']} · ${t['branch_name']}',
-            (t['payment_method'] ?? '').toString(),
-            '${t['status']}',
-            fmtRp(asNum(t['grand_total'])),
-          ]);
-        }
+          row(['Total diskon', fmtRp(asNum(summary['discounts']))]);
+          row(['Pembatalan', fmtRp(asNum(summary['cancelled_amount']))]);
+          for (final s in ((_data?['daily_sales'] as List?) ?? [])
+              .cast<Map<String, dynamic>>()) {
+            row([
+              'Penjualan harian',
+              '${s['date']}',
+              '${s['transactions']} transaksi',
+              fmtRp(asNum(s['revenue'])),
+            ]);
+          }
+          for (final s in ((_data?['hourly_sales'] as List?) ?? [])
+              .cast<Map<String, dynamic>>()) {
+            row([
+              'Penjualan per jam',
+              '${s['hour']} WIB',
+              '${s['transactions']} transaksi',
+              fmtRp(asNum(s['revenue'])),
+            ]);
+          }
+          if (_isOwner && _branchId == null) {
+            for (final branch in _reportList('branch_comparison')) {
+              row([
+                'Toko',
+                '${branch['branch_name'] ?? '-'}',
+                '${branch['transactions'] ?? 0} transaksi',
+                fmtRp(asNum(branch['revenue'])),
+              ]);
+            }
+          }
+          for (final c in ((_data?['cashiers'] as List?) ?? [])
+              .cast<Map<String, dynamic>>()) {
+            row([
+              'Kasir',
+              '${c['name']} (${c['role']})',
+              '${c['transactions']} transaksi',
+              fmtRp(asNum(c['revenue'])),
+              'Diskon ${fmtRp(asNum(c['discounts']))}',
+            ]);
+          }
+          for (final c in ((_data?['customers'] as List?) ?? [])
+              .cast<Map<String, dynamic>>()) {
+            row([
+              'Pelanggan',
+              '${c['name']} · ${c['phone'] ?? '-'}',
+              '${c['transactions']} transaksi',
+              fmtRp(asNum(c['revenue'])),
+            ]);
+          }
+          for (final t in ((_data?['transactions'] as List?) ?? [])
+              .cast<Map<String, dynamic>>()) {
+            row([
+              'Transaksi',
+              '${t['invoice_no']}',
+              '${t['transaction_date']} · ${t['cashier']} · ${t['branch_name']}',
+              (t['payment_method'] ?? '').toString(),
+              '${t['status']}',
+              fmtRp(asNum(t['grand_total'])),
+            ]);
+          }
+      }
     }
-    final file = File('${Directory.systemTemp.path}/laporan_$_section.csv');
+    final exportSection = _section == 'penjualan' ? _reportView : _section;
+    final file =
+        File('${Directory.systemTemp.path}/laporan_$exportSection.csv');
     await file.writeAsString(buf.toString());
     if (!mounted) return;
-    await Share.shareXFiles([XFile(file.path)], subject: 'Laporan $_section');
+    await Share.shareXFiles([XFile(file.path)],
+        subject: 'Laporan $exportSection');
   }
 
   Future<void> _pickClosingDate() async {
@@ -914,6 +1067,89 @@ class _ReportsPageState extends State<ReportsPage> {
     _load();
   }
 
+  void _selectReportView(String value) {
+    final nextSection = switch (value) {
+      'penutupan' => 'penutupan',
+      'ppn' => 'ppn',
+      _ => widget.role == 'kasir' ? 'ringkasan' : 'penjualan',
+    };
+    if (_reportView == value && _section == nextSection) return;
+    setState(() {
+      _section = nextSection;
+      _reportView = value;
+      _showingCachedInsight = false;
+    });
+    _load();
+  }
+
+  Widget _buildReportViewSelector() {
+    final views = <(String, String, IconData)>[
+      ('sales', 'Penjualan', Icons.trending_up),
+      ('penutupan', 'Penutupan', Icons.event_available),
+      if (widget.role != 'kasir') ...[
+        ('payments', 'Pembayaran', Icons.credit_card_outlined),
+        ('expenses', 'Pengeluaran', Icons.receipt_long_outlined),
+        ('returns', 'Pengembalian', Icons.assignment_return_outlined),
+      ],
+      if (widget.role != 'kasir') ...[
+        (
+          'products',
+          _isOwner ? 'Produk & margin' : 'Produk',
+          Icons.sell_outlined
+        ),
+        ('inventory', 'Stok & restok', Icons.inventory_2_outlined),
+        ('channels', 'Kanal', Icons.hub_outlined),
+        ('customers', 'Pelanggan', Icons.people_alt_outlined),
+        ('suppliers', 'Supplier', Icons.local_shipping_outlined),
+        ('ppn', 'PPN Masukan', Icons.receipt),
+      ],
+    ];
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: views.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 7),
+        itemBuilder: (context, index) {
+          final (value, label, icon) = views[index];
+          final selected = _reportView == value;
+          final color = selected ? Colors.white : ink(context);
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: ValueKey('reports-view-$value'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _selectReportView(value),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: selected ? kTaskDark : taskSurface(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: selected ? kTaskDark : taskBorder(context),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 16, color: color),
+                    const SizedBox(width: 6),
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: TaskTypography.secondary,
+                            fontWeight: FontWeight.w700,
+                            color: color)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildBody() {
     if (_loading) {
       return const UiLoadingState(label: 'Memuat laporan…');
@@ -924,15 +1160,17 @@ class _ReportsPageState extends State<ReportsPage> {
     final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
     final emptySales = (widget.dashboardMode ||
             _section == 'ringkasan' ||
-            _section == 'penjualan') &&
+            (_section == 'penjualan' && _reportView == 'sales')) &&
         asNum(summary['transactions']) == 0 &&
         asNum(summary['gross_sales'] ?? summary['revenue']) == 0;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
+        key: const ValueKey('reports-body-scroll'),
         padding: EdgeInsets.fromLTRB(
             12, 12, 12, 16 + MediaQuery.of(context).padding.bottom),
         children: _spaced([
+          if (_showingCachedInsight) _ReportOfflineNotice(onRetry: _load),
           if (emptySales)
             GlassCard(
               child: Column(
@@ -988,7 +1226,17 @@ class _ReportsPageState extends State<ReportsPage> {
           ...(widget.dashboardMode
               ? _dashboard()
               : switch (_section) {
-                  'penjualan' || 'ringkasan' => _sales(),
+                  'penjualan' || 'ringkasan' => switch (_reportView) {
+                      'payments' => _paymentsReport(),
+                      'expenses' => _expensesReport(),
+                      'returns' => _returnsReport(),
+                      'products' => _productInsights(),
+                      'inventory' => _inventoryInsights(),
+                      'channels' => _channelInsights(),
+                      'customers' => _customerInsights(),
+                      'suppliers' => _supplierInsights(),
+                      _ => _sales(),
+                    },
                   'penutupan' => _closing(),
                   'ppn' => _ppn(),
                   _ => _sales(),
@@ -1192,14 +1440,53 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   List<Widget> _sales() {
-    final cashiers = _reportList('cashiers');
-    final customers = _reportList('customers');
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
     final transactions = _reportList('transactions');
+    final productsSold = _totalProductsSold(_data) ?? 0;
     return [
-      // Ringkasan toko + Penjualan sengaja TIDAK diulang di sini: keduanya
-      // sudah menjadi isi Dashboard dengan komponen dan endpoint yang sama.
-      // Laporan mulai langsung dari detail agar tidak menduplikasi Dashboard.
       _ReportDetailHeading(key: const ValueKey('reports-detail-heading')),
+      _ReportSection(
+        key: const ValueKey('reports-sales-summary'),
+        title: 'Ringkasan penjualan',
+        icon: Icons.trending_up,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+              'Total penjualan',
+              fmtRp(asNum(summary['gross_sales'] ?? summary['revenue'])),
+              Icons.account_balance_wallet_outlined,
+              kTaskDark,
+              animatedValue:
+                  asNum(summary['gross_sales'] ?? summary['revenue']),
+              money: true,
+            ),
+            _DashboardKpiData(
+              'Transaksi',
+              fmtNumber(summary['transactions']),
+              Icons.receipt_long_outlined,
+              kTaskAccent,
+              animatedValue: asNum(summary['transactions']),
+            ),
+            _DashboardKpiData(
+              'Produk terjual',
+              '$productsSold pcs',
+              Icons.inventory_2_outlined,
+              kTaskTeal,
+              animatedValue: productsSold.toDouble(),
+              suffix: ' pcs',
+            ),
+            _DashboardKpiData(
+              'Diskon',
+              fmtRp(asNum(summary['discounts'])),
+              Icons.local_offer_outlined,
+              kTaskPurple,
+              animatedValue: asNum(summary['discounts']),
+              money: true,
+            ),
+          ]),
+        ],
+      ),
       _ReportDetailAccordion(
         key: const ValueKey('reports-detail-transactions'),
         title: 'Transaksi',
@@ -1214,40 +1501,16 @@ class _ReportsPageState extends State<ReportsPage> {
         child: _transactionsDetail(),
       ),
       _ReportDetailAccordion(
-        key: const ValueKey('reports-detail-products'),
-        title: 'Produk',
-        description: 'Produk terjual, kategori, stok rendah, dan tier harga.',
-        icon: Icons.inventory_2_outlined,
+        key: const ValueKey('reports-detail-sales-performance'),
+        title: 'Performa penjualan',
+        description: 'Penjualan per kasir dan pelanggan terbaik.',
+        icon: Icons.groups_outlined,
         color: kTaskTeal,
         count:
-            '${_reportList('products').length + _reportList('categories').length + _reportList('low_stock').length + _reportList('price_tiers').length} data',
-        onPdf: () => _exportDetailPdf('products'),
-        onPrint: () => _printDetail('products'),
-        child: _productsDetail(),
-      ),
-      _ReportDetailAccordion(
-        key: const ValueKey('reports-detail-payments'),
-        title: 'Pembayaran',
-        description: 'Metode bayar, kasir, dan pelanggan terbaik.',
-        icon: Icons.credit_card_outlined,
-        color: kTaskAccent,
-        count:
-            '${_reportList('payment_methods').length + cashiers.length + customers.length} data',
-        onPdf: () => _exportDetailPdf('payments'),
-        onPrint: () => _printDetail('payments'),
-        child: _paymentsDetail(),
-      ),
-      _ReportDetailAccordion(
-        key: const ValueKey('reports-detail-returns'),
-        title: 'Retur',
-        description: 'Ringkasan dan rincian barang yang dikembalikan.',
-        icon: Icons.refresh_outlined,
-        color: kTaskPurple,
-        count:
-            '${_reportList('return_summary').length + _reportList('returns').length} data',
-        onPdf: () => _exportDetailPdf('returns'),
-        onPrint: () => _printDetail('returns'),
-        child: _returnsDetail(),
+            '${_reportList('cashiers').length + _reportList('customers').length} data',
+        onPdf: () => _exportDetailPdf('sales-performance'),
+        onPrint: () => _printDetail('sales-performance'),
+        child: _salesPerformanceDetail(),
       ),
       _ReportDetailAccordion(
         key: const ValueKey('reports-detail-analysis'),
@@ -1261,6 +1524,529 @@ class _ReportsPageState extends State<ReportsPage> {
         onPrint: () => _printDetail('analysis'),
         child: _analysisDetail(),
       ),
+    ];
+  }
+
+  List<Widget> _paymentsReport() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final methods = _reportList('payment_methods');
+    final total = methods.fold<double>(
+        0, (sum, row) => sum + asNum(row['amount'] ?? row['total']));
+    return [
+      const _InsightViewHeading(
+        title: 'Pembayaran',
+        description: 'Total pembayaran dan pembagiannya menurut metode.',
+        icon: Icons.credit_card_outlined,
+      ),
+      _ReportSection(
+        title: 'Ringkasan pembayaran',
+        icon: Icons.payments_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+              'Total pembayaran',
+              fmtRp(total),
+              Icons.account_balance_wallet_outlined,
+              kTaskDark,
+              animatedValue: total,
+              money: true,
+            ),
+            _DashboardKpiData(
+              'Transaksi',
+              fmtNumber(summary['transactions']),
+              Icons.receipt_long_outlined,
+              kTaskAccent,
+              animatedValue: asNum(summary['transactions']),
+            ),
+            _DashboardKpiData(
+              'Metode digunakan',
+              '${methods.length}',
+              Icons.credit_card_outlined,
+              kTaskTeal,
+              animatedValue: methods.length.toDouble(),
+            ),
+            _DashboardKpiData(
+              'Rata-rata transaksi',
+              fmtRp(asNum(summary['transactions']) > 0
+                  ? total / asNum(summary['transactions'])
+                  : 0),
+              Icons.calculate_outlined,
+              kTaskPurple,
+              animatedValue: asNum(summary['transactions']) > 0
+                  ? total / asNum(summary['transactions'])
+                  : 0,
+              money: true,
+            ),
+          ]),
+        ],
+      ),
+      _paymentsDetail(),
+      _ReportDataNote(text: _data?['note']?.toString() ?? ''),
+    ];
+  }
+
+  List<Widget> _expensesReport() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final daily = _reportList('daily_expenses');
+    final total = asNum(summary['expenses']);
+    final days = daily.length;
+    return [
+      const _InsightViewHeading(
+        title: 'Pengeluaran',
+        description: 'Total pengeluaran dan ringkasan per tanggal.',
+        icon: Icons.receipt_long_outlined,
+      ),
+      _ReportSection(
+        title: 'Ringkasan pengeluaran',
+        icon: Icons.account_balance_wallet_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+              'Total pengeluaran',
+              fmtRp(total),
+              Icons.payments_outlined,
+              kTaskTerracotta,
+              animatedValue: total,
+              money: true,
+            ),
+            _DashboardKpiData(
+              'Tanggal tercatat',
+              '$days hari',
+              Icons.calendar_today_outlined,
+              kTaskAccent,
+              animatedValue: days.toDouble(),
+              suffix: ' hari',
+            ),
+            _DashboardKpiData(
+              'Rata-rata per tanggal',
+              fmtRp(days > 0 ? total / days : 0),
+              Icons.show_chart_outlined,
+              kTaskPurple,
+              animatedValue: days > 0 ? total / days : 0,
+              money: true,
+            ),
+          ]),
+        ],
+      ),
+      _expensesDetail(),
+      _ReportDataNote(text: _data?['note']?.toString() ?? ''),
+    ];
+  }
+
+  List<Widget> _returnsReport() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final returnSummary = _reportList('return_summary');
+    final returns = _reportList('returns');
+    final count = asNum(summary['returns'] ?? summary['return_count']);
+    final quantity = asNum(summary['returned_quantity']);
+    final refund = asNum(summary['return_amount'] ?? summary['refund_amount']);
+    return [
+      const _InsightViewHeading(
+        title: 'Pengembalian',
+        description: 'Jumlah barang kembali dan nilai refund pada periode ini.',
+        icon: Icons.assignment_return_outlined,
+      ),
+      _ReportSection(
+        title: 'Ringkasan pengembalian',
+        icon: Icons.refresh_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+              'Total refund',
+              fmtRp(refund),
+              Icons.payments_outlined,
+              kTaskPurple,
+              animatedValue: refund,
+              money: true,
+            ),
+            _DashboardKpiData(
+              'Jumlah retur',
+              '${count.toInt()}',
+              Icons.assignment_return_outlined,
+              kTaskAccent,
+              animatedValue: count,
+            ),
+            _DashboardKpiData(
+              'Barang dikembalikan',
+              '${quantity.toInt()} pcs',
+              Icons.inventory_2_outlined,
+              kTaskTeal,
+              animatedValue: quantity,
+              suffix: ' pcs',
+            ),
+          ]),
+        ],
+      ),
+      _returnsDetail(),
+      _ReportDataNote(text: _data?['note']?.toString() ?? ''),
+    ];
+  }
+
+  Widget _salesPerformanceDetail() {
+    final cashiers = _reportList('cashiers');
+    final customers = _reportList('customers');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _detailSpaced([
+        _ReportDetailTable(
+          title: 'Penjualan per kasir',
+          subtitle: 'Omzet dan jumlah transaksi yang dicatat tiap kasir.',
+          rows: [
+            for (final row in cashiers)
+              _ReportDetailRow(
+                '${row['name'] ?? '-'} · ${row['role'] ?? ''}',
+                fmtRp(asNum(row['revenue'])),
+                '${row['transactions'] ?? 0} transaksi',
+              ),
+          ],
+        ),
+        _ReportDetailTable(
+          title: 'Pelanggan terbaik',
+          subtitle: 'Pelanggan dengan nilai belanja tertinggi.',
+          rows: [
+            for (final row in customers)
+              _ReportDetailRow(
+                '${row['name'] ?? '-'} · ${row['phone'] ?? 'Tanpa nomor'}',
+                fmtRp(asNum(row['revenue'])),
+                '${row['transactions'] ?? 0} transaksi',
+              ),
+          ],
+        ),
+      ]),
+    );
+  }
+
+  List<Widget> _productInsights() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final products = _reportList('products');
+    final categories = _reportList('categories');
+    final tiers = _reportList('price_tiers');
+    final tierRevenue =
+        tiers.fold<double>(0, (total, row) => total + asNum(row['revenue']));
+    final tierProfit =
+        tiers.fold<double>(0, (total, row) => total + asNum(row['profit']));
+    final tierMargin = tierRevenue > 0 ? tierProfit * 100 / tierRevenue : 0;
+    return [
+      _InsightViewHeading(
+        title: _isOwner ? 'Produk & margin' : 'Produk',
+        description: _isOwner
+            ? 'Margin memakai harga dan biaya yang tersimpan pada transaksi.'
+            : 'Laba produk memakai harga dan biaya yang tersimpan pada transaksi.',
+        icon: Icons.sell_outlined,
+      ),
+      _ReportSection(
+        title: 'Ringkasan produk',
+        icon: Icons.insights_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+                'Produk terjual',
+                '${fmtNumber(summary['products_sold'])} pcs',
+                Icons.inventory_2_outlined,
+                kTaskTeal),
+            _DashboardKpiData('Laba kotor produk', fmtRp(tierProfit),
+                Icons.savings_outlined, kTaskDark),
+            _DashboardKpiData(
+                _isOwner ? 'Margin rata-rata' : 'Kategori tercatat',
+                _isOwner ? _fmtPercent(tierMargin) : '${categories.length}',
+                _isOwner ? Icons.percent : Icons.category_outlined,
+                kTaskAccent),
+            _DashboardKpiData('Produk tercatat', '${products.length}',
+                Icons.sell_outlined, kTaskPurple),
+          ]),
+        ],
+      ),
+      _ReportDetailTable(
+        title: _isOwner ? 'Margin per tier harga' : 'Laba per tier harga',
+        subtitle: _isOwner
+            ? 'HPP transaksi dan retur ikut diperhitungkan.'
+            : 'Laba produk dari transaksi yang tercatat.',
+        rows: [
+          for (final row in tiers)
+            _ReportDetailRow(
+              '${row['price_tier'] ?? 'Tidak ditentukan'}',
+              fmtRp(asNum(row['profit'])),
+              '${row['transactions'] ?? 0} transaksi · ${row['products_sold'] ?? 0} pcs${_isOwner ? ' · margin ${_fmtPercent(asNum(row['revenue']) > 0 ? asNum(row['profit']) * 100 / asNum(row['revenue']) : 0)}' : ''}',
+            ),
+        ],
+      ),
+      _ReportDetailTable(
+        title: 'Penjualan per kategori',
+        subtitle: 'Kategori mengikuti katalog produk saat ini.',
+        rows: [
+          for (final row in categories)
+            _ReportDetailRow(
+              '${row['category_name'] ?? 'Tanpa kategori'}',
+              fmtRp(asNum(row['profit'])),
+              '${row['quantity_sold'] ?? 0} pcs · omzet ${fmtRp(asNum(row['revenue']))}',
+            ),
+        ],
+      ),
+      _ReportDetailTable(
+        title: 'Produk teratas',
+        subtitle: 'Diurutkan berdasarkan omzet pada periode terpilih.',
+        rows: [
+          for (final row in products.take(50))
+            _ReportDetailRow(
+              '${row['name'] ?? '-'} · ${row['sku'] ?? 'Tanpa SKU'}',
+              fmtRp(asNum(row['profit'])),
+              '${row['quantity_sold'] ?? 0} pcs · omzet ${fmtRp(asNum(row['revenue']))}${_isOwner ? ' · margin ${_fmtPercent(asNum(row['revenue']) > 0 ? asNum(row['profit']) * 100 / asNum(row['revenue']) : 0)}' : ''}',
+            ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _inventoryInsights() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final products = _reportList('products');
+    final restock = products
+        .where((row) =>
+            asNum(row['suggested_reorder']) > 0 ||
+            asNum(row['available_stock']) <= asNum(row['min_stock']))
+        .toList();
+    final slow = _reportList('slow_products');
+    return [
+      _InsightViewHeading(
+        title: 'Stok & restok',
+        description:
+            'Kondisi stok saat ini, barang lambat bergerak, dan saran pengadaan.',
+        icon: Icons.inventory_2_outlined,
+      ),
+      _ReportSection(
+        title: 'Kondisi stok saat ini',
+        icon: Icons.warehouse_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+                'Nilai stok',
+                fmtRp(asNum(summary['stock_value'])),
+                Icons.payments_outlined,
+                kTaskDark),
+            _DashboardKpiData(
+                'Stok tersedia',
+                '${fmtNumber(summary['available_units'])} pcs',
+                Icons.inventory_2_outlined,
+                kTaskTeal),
+            _DashboardKpiData(
+                'Stok rendah',
+                '${fmtNumber(summary['low_stock_products'])} produk',
+                Icons.warning_amber_outlined,
+                kTaskTerracotta),
+            _DashboardKpiData(
+                'Lambat ≥60 hari',
+                '${fmtNumber(summary['slow_products'])} produk',
+                Icons.hourglass_bottom,
+                kTaskPurple),
+          ]),
+          _ReportDetailTable(
+            title: 'Saran restok',
+            subtitle:
+                'Kecepatan 30 hari dikurangi stok tersedia dan PO terbuka.',
+            rows: [
+              for (final row in restock.take(60))
+                _ReportDetailRow(
+                  '${row['name'] ?? '-'} · ${row['sku'] ?? 'Tanpa SKU'}',
+                  '${fmtNumber(row['suggested_reorder'])} pcs',
+                  'Tersedia ${row['available_stock'] ?? 0} / minimum ${row['min_stock'] ?? 0} · dicadangkan ${row['reserved_units'] ?? 0} · terjual 30 hari ${row['units_sold_30d'] ?? 0} · PO masuk ${row['incoming_units'] ?? 0}',
+                ),
+            ],
+          ),
+        ],
+      ),
+      _ReportDetailTable(
+        title: 'Stok lambat bergerak',
+        subtitle:
+            '${fmtRp(asNum(summary['slow_stock_value']))} estimasi nilai stok lambat.',
+        rows: [
+          for (final row in slow.take(60))
+            _ReportDetailRow(
+              '${row['name'] ?? '-'} · ${row['sku'] ?? 'Tanpa SKU'}',
+              '${fmtNumber(row['stock'])} pcs',
+              row['days_since_last_sale'] == null
+                  ? 'Belum pernah tercatat terjual'
+                  : 'Terakhir terjual ${fmtNumber(row['days_since_last_sale'])} hari lalu',
+            ),
+        ],
+      ),
+      _ReportDataNote(text: _data?['note']?.toString() ?? ''),
+    ];
+  }
+
+  List<Widget> _channelInsights() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final channels = _reportList('channels');
+    return [
+      _InsightViewHeading(
+        title: 'Kanal penjualan',
+        description:
+            'Jumlah barang keluar berdasarkan catatan kanal stok manual.',
+        icon: Icons.hub_outlined,
+      ),
+      _ReportSection(
+        title: 'Distribusi kanal',
+        icon: Icons.local_shipping_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+                'Barang keluar',
+                '${fmtNumber(summary['units'])} pcs',
+                Icons.inventory_2_outlined,
+                kTaskDark),
+            _DashboardKpiData('Batch', fmtNumber(summary['batches']),
+                Icons.receipt_long_outlined, kTaskAccent),
+            _DashboardKpiData('Kanal aktif', fmtNumber(summary['channels']),
+                Icons.hub_outlined, kTaskTeal),
+            _DashboardKpiData(
+                'Produk tercatat',
+                '${channels.fold<int>(0, (sum, row) => sum + asNum(row['products']).round())}',
+                Icons.sell_outlined,
+                kTaskPurple),
+          ]),
+          _ReportDetailTable(
+            title: 'Barang keluar per kanal',
+            subtitle:
+                'Nilai omzet dan laba tidak tersedia dari mutasi stok ini.',
+            rows: [
+              for (final row in channels)
+                _ReportDetailRow(
+                  '${row['channel_name'] ?? 'Lainnya'}',
+                  '${fmtNumber(row['units'])} pcs',
+                  '${fmtNumber(row['batches'])} batch · ${fmtNumber(row['products'])} produk',
+                ),
+            ],
+          ),
+        ],
+      ),
+      _ReportDataNote(text: _data?['note']?.toString() ?? ''),
+    ];
+  }
+
+  List<Widget> _customerInsights() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final customers = _reportList('customers');
+    return [
+      _InsightViewHeading(
+        title: 'Pelanggan',
+        description:
+            'Pertumbuhan pelanggan, pembelian ulang, dan pelanggan tidak aktif.',
+        icon: Icons.people_alt_outlined,
+      ),
+      _ReportSection(
+        title: 'Ringkasan pelanggan',
+        icon: Icons.groups_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData(
+                'Pelanggan aktif',
+                fmtNumber(summary['active_customers']),
+                Icons.person_outline,
+                kTaskDark),
+            _DashboardKpiData(
+                'Pelanggan baru',
+                fmtNumber(summary['new_customers']),
+                Icons.person_add_alt,
+                kTaskAccent),
+            _DashboardKpiData(
+                'Pembelian ulang',
+                fmtNumber(summary['repeat_customers']),
+                Icons.repeat,
+                kTaskTeal),
+            _DashboardKpiData(
+                'Tidak aktif 90 hari',
+                fmtNumber(summary['lapsed_customers']),
+                Icons.hourglass_bottom,
+                kTaskTerracotta),
+          ]),
+        ],
+      ),
+      _ReportDetailTable(
+        title: 'Pelanggan teratas',
+        subtitle:
+            'Omzet pelanggan pada periode: ${fmtRp(asNum(summary['customer_revenue']))}.',
+        rows: [
+          for (final row in customers.take(50))
+            _ReportDetailRow(
+              '${row['name'] ?? '-'} · ${row['phone'] ?? 'Tanpa nomor'}',
+              fmtRp(asNum(row['revenue'])),
+              '${row['transactions'] ?? 0} transaksi · terakhir ${_displayDate(row['last_purchase'])}${row['is_new'] == true ? ' · pelanggan baru' : ''}',
+            ),
+        ],
+      ),
+      _ReportDataNote(text: _data?['note']?.toString() ?? ''),
+    ];
+  }
+
+  List<Widget> _supplierInsights() {
+    final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final suppliers = _reportList('suppliers');
+    final orders = _reportList('orders');
+    return [
+      _InsightViewHeading(
+        title: 'Supplier',
+        description:
+            'Purchase order, barang belum diterima, keterlambatan, dan waktu penerimaan.',
+        icon: Icons.local_shipping_outlined,
+      ),
+      _ReportSection(
+        title: 'Ringkasan pengadaan',
+        icon: Icons.inventory_outlined,
+        color: kTaskDark,
+        children: [
+          _DashboardKpiGrid(items: [
+            _DashboardKpiData('Total PO', fmtNumber(summary['orders']),
+                Icons.receipt_long_outlined, kTaskDark),
+            _DashboardKpiData(
+                'Masih terbuka',
+                fmtNumber(summary['open_orders']),
+                Icons.pending_actions,
+                kTaskAccent),
+            _DashboardKpiData('Terlambat', fmtNumber(summary['overdue_orders']),
+                Icons.warning_amber_outlined, kTaskTerracotta),
+            _DashboardKpiData(
+              'Ke penerimaan pertama',
+              summary['avg_first_receipt_days'] == null
+                  ? '—'
+                  : '${asNum(summary['avg_first_receipt_days']).toStringAsFixed(1).replaceAll('.', ',')} hari',
+              Icons.timer_outlined,
+              kTaskTeal,
+            ),
+          ]),
+          _ReportDetailTable(
+            title: 'Supplier',
+            subtitle: 'Nilai PO dalam periode dan PO terbuka yang terlambat.',
+            rows: [
+              for (final row in suppliers)
+                _ReportDetailRow(
+                  '${row['supplier_name'] ?? '-'}',
+                  fmtRp(asNum(row['pending_value'])),
+                  '${row['orders'] ?? 0} PO · ${row['pending_units'] ?? 0} pcs belum diterima · ${row['overdue_orders'] ?? 0} terlambat',
+                ),
+            ],
+          ),
+        ],
+      ),
+      _ReportDetailTable(
+        title: 'Purchase order',
+        subtitle:
+            'Keterlambatan didahulukan; waktu dihitung sampai penerimaan pertama.',
+        rows: [
+          for (final row in orders.take(80))
+            _ReportDetailRow(
+              '${row['po_number'] ?? 'PO #${row['id']}'} · ${row['supplier_name'] ?? '-'}',
+              fmtRp(asNum(row['pending_value'])),
+              '${row['status'] ?? '-'} · target ${_displayDate(row['expected_date'])} · ${row['received_units'] ?? 0}/${row['ordered_units'] ?? 0} pcs${row['overdue'] == true ? ' · terlambat' : ''}',
+            ),
+        ],
+      ),
+      _ReportDataNote(text: _data?['note']?.toString() ?? ''),
     ];
   }
 
@@ -1282,8 +2068,8 @@ class _ReportsPageState extends State<ReportsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: _detailSpaced([
         _ReportDetailTable(
-          title: 'Diskon, pembatalan, dan retur',
-          subtitle: 'Nilai ringkasan pada periode yang dipilih.',
+          title: 'Diskon dan pembatalan',
+          subtitle: 'Nilai transaksi dan pembatalan pada periode ini.',
           rows: [
             _ReportDetailRow(
                 'Total diskon', fmtRp(asNum(summary['discounts']))),
@@ -1294,8 +2080,6 @@ class _ReportsPageState extends State<ReportsPage> {
             _ReportDetailRow(
                 'Pembatalan (${summary['cancelled_transactions'] ?? 0} transaksi)',
                 fmtRp(asNum(summary['cancelled_amount']))),
-            _ReportDetailRow('Refund retur (${summary['returns'] ?? 0} retur)',
-                fmtRp(asNum(summary['refund_amount']))),
           ],
         ),
         _ReportDetailTable(
@@ -1389,8 +2173,6 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Widget _paymentsDetail() {
     final methods = _reportList('payment_methods');
-    final cashiers = _reportList('cashiers');
-    final customers = _reportList('customers');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: _detailSpaced([
@@ -1402,28 +2184,6 @@ class _ReportsPageState extends State<ReportsPage> {
               _ReportDetailRow(
                   '${row['payment_method'] ?? '-'}'.toUpperCase(),
                   fmtRp(asNum(row['amount'])),
-                  '${row['transactions'] ?? 0} transaksi'),
-          ],
-        ),
-        _ReportDetailTable(
-          title: 'Laporan kasir',
-          subtitle: 'Penjualan per staf.',
-          rows: [
-            for (final row in cashiers)
-              _ReportDetailRow(
-                  '${row['name'] ?? '-'} · ${row['role'] ?? ''}',
-                  fmtRp(asNum(row['revenue'])),
-                  '${row['transactions'] ?? 0} transaksi'),
-          ],
-        ),
-        _ReportDetailTable(
-          title: 'Pelanggan terbaik',
-          subtitle: 'Pelanggan dengan nilai belanja tertinggi.',
-          rows: [
-            for (final row in customers)
-              _ReportDetailRow(
-                  '${row['name'] ?? '-'} · ${row['phone'] ?? 'Tanpa telepon'}',
-                  fmtRp(asNum(row['revenue'])),
                   '${row['transactions'] ?? 0} transaksi'),
           ],
         ),
@@ -1534,27 +2294,10 @@ class _ReportsPageState extends State<ReportsPage> {
             _ReportDetailRow(
                 '${row['branch_name'] ?? '-'}',
                 fmtRp(asNum(row['revenue'])),
-                '${row['transactions'] ?? 0} transaksi · Laba ${fmtRp(asNum(row['net_profit']))}'),
+                '${row['transactions'] ?? 0} transaksi'),
         ],
       ));
     }
-    widgets.add(GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Laporan stok',
-              style: TextStyle(
-                  fontSize: TaskTypography.label,
-                  fontWeight: FontWeight.w800,
-                  color: ink(context))),
-          const SizedBox(height: 6),
-          Text('Stok saat ini, mutasi, dan tren tersedia di halaman inventori.',
-              style: TextStyle(
-                  fontSize: TaskTypography.secondary,
-                  color: taskMuted(context))),
-        ],
-      ),
-    ));
     return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: _detailSpaced(widgets));
@@ -1609,7 +2352,9 @@ class _ReportsPageState extends State<ReportsPage> {
         'transactions' => 'Transaksi',
         'products' => 'Produk',
         'payments' => 'Pembayaran',
-        'returns' => 'Retur',
+        'expenses' => 'Pengeluaran',
+        'returns' => 'Pengembalian',
+        'sales-performance' => 'Performa penjualan',
         _ => 'Analisis periode',
       };
 
@@ -1627,8 +2372,6 @@ class _ReportsPageState extends State<ReportsPage> {
       add('Diskon transaksi', fmtRp(asNum(summary['transaction_discounts'])));
       add('Pembatalan', fmtRp(asNum(summary['cancelled_amount'])),
           '${summary['cancelled_transactions'] ?? 0} transaksi');
-      add('Refund retur', fmtRp(asNum(summary['refund_amount'])),
-          '${summary['returns'] ?? 0} retur');
       for (final row in _reportList('transactions')) {
         add(
             'Transaksi ${row['invoice_no'] ?? '-'}',
@@ -1665,12 +2408,25 @@ class _ReportsPageState extends State<ReportsPage> {
             '${row['transactions'] ?? 0} transaksi · ${fmtRp(asNum(row['revenue']))}');
       }
     } else if (detail == 'payments') {
+      final methods = _reportList('payment_methods');
+      add(
+        'Total pembayaran',
+        fmtRp(
+            methods.fold<double>(0, (sum, row) => sum + asNum(row['amount']))),
+      );
       for (final row in _reportList('payment_methods')) {
         add(
             'Metode ${(row['payment_method'] ?? '-').toString().toUpperCase()}',
             fmtRp(asNum(row['amount'])),
             '${row['transactions'] ?? 0} transaksi');
       }
+    } else if (detail == 'expenses') {
+      add('Total pengeluaran', fmtRp(asNum(summary['expenses'])));
+      for (final row in _reportList('daily_expenses')) {
+        add('Pengeluaran ${_displayDate(row['date'])}',
+            fmtRp(asNum(row['amount'])), 'Total pada tanggal tersebut');
+      }
+    } else if (detail == 'sales-performance') {
       for (final row in _reportList('cashiers')) {
         add('Kasir ${row['name'] ?? '-'}', fmtRp(asNum(row['revenue'])),
             '${row['transactions'] ?? 0} transaksi · ${row['role'] ?? '-'}');
@@ -1831,6 +2587,106 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 }
 
+class _InsightViewHeading extends StatelessWidget {
+  const _InsightViewHeading({
+    required this.title,
+    required this.description,
+    required this.icon,
+  });
+
+  final String title;
+  final String description;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => GlassCard(
+        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: kTaskDark.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, size: 19, color: kTaskDark),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: TaskTypography.sectionTitle,
+                          fontWeight: FontWeight.w800,
+                          color: ink(context))),
+                  const SizedBox(height: 3),
+                  Text(description,
+                      style: TextStyle(
+                          fontSize: TaskTypography.secondary,
+                          height: 1.35,
+                          color: taskMuted(context))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _ReportDataNote extends StatelessWidget {
+  const _ReportDataNote({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.trim().isEmpty) return const SizedBox.shrink();
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 16, color: taskMuted(context)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    fontSize: TaskTypography.secondary,
+                    height: 1.4,
+                    color: taskMuted(context))),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportOfflineNotice extends StatelessWidget {
+  const _ReportOfflineNotice({required this.onRetry});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => GlassCard(
+        padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_off_outlined,
+                size: 17, color: kTaskTerracotta),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Menampilkan data terakhir yang tersimpan.',
+                  style: TextStyle(
+                      fontSize: TaskTypography.secondary,
+                      color: taskMuted(context))),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Muat ulang')),
+          ],
+        ),
+      );
+}
+
 class _ReportDetailHeading extends StatelessWidget {
   const _ReportDetailHeading({super.key});
 
@@ -1851,7 +2707,7 @@ class _ReportDetailHeading extends StatelessWidget {
                           color: ink(context))),
                   const SizedBox(height: 3),
                   Text(
-                      'Rincian transaksi, produk, pembayaran, retur, dan analisis periode.',
+                      'Ringkasan penjualan, transaksi, performa kasir, dan tren periode.',
                       style: TextStyle(
                           fontSize: TaskTypography.secondary,
                           color: taskMuted(context))),
@@ -2168,13 +3024,16 @@ class _ReportSection extends StatelessWidget {
 
 class _DashboardKpiData {
   const _DashboardKpiData(this.label, this.value, this.icon, this.color,
-      {this.change});
+      {this.change, this.animatedValue, this.money = false, this.suffix = ''});
 
   final String label;
   final String value;
   final IconData icon;
   final Color color;
   final String? change;
+  final double? animatedValue;
+  final bool money;
+  final String suffix;
 }
 
 class _DashboardKpiGrid extends StatelessWidget {
@@ -2257,13 +3116,25 @@ class _DashboardKpiGrid extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: taskMuted(context))),
                 const SizedBox(height: 3),
-                Text(item.value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                if (item.animatedValue == null)
+                  Text(item.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: ink(context)))
+                else
+                  DashboardCountUp(
+                    value: item.animatedValue!,
+                    format: (value) => item.money
+                        ? fmtRp(value)
+                        : '${fmtNumber(value)}${item.suffix}',
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
-                        color: ink(context))),
+                        color: ink(context)),
+                  ),
               ],
             ),
           );

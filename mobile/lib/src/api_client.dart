@@ -946,6 +946,25 @@ class ApiClient {
     return (res['data'] as Map<String, dynamic>?) ?? {};
   }
 
+  Future<Map<String, dynamic>> reportInsights({
+    required String view,
+    required String start,
+    required String end,
+    int? branchId,
+    bool allBranches = false,
+  }) async {
+    final res = await get('/reports/insights', {
+      'view': view,
+      'start': start,
+      'end': end,
+      if (allBranches)
+        'branch_id': 'all'
+      else if (branchId != null)
+        'branch_id': '$branchId',
+    });
+    return (res['data'] as Map<String, dynamic>?) ?? {};
+  }
+
   Future<Map<String, dynamic>> reportDailyClosing({
     required String date,
     int? branchId,

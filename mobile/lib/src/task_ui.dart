@@ -135,6 +135,40 @@ class Entrance extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
+class DashboardCountUp extends StatelessWidget {
+  const DashboardCountUp({
+    super.key,
+    required this.value,
+    required this.format,
+    this.style,
+    this.maxLines = 1,
+    this.overflow = TextOverflow.ellipsis,
+  });
+
+  final double value;
+  final String Function(double) format;
+  final TextStyle? style;
+  final int maxLines;
+  final TextOverflow overflow;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value),
+      duration: MediaQuery.of(context).disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 520),
+      curve: Curves.easeOutCubic,
+      builder: (context, current, _) => Text(
+        format(current),
+        style: style,
+        maxLines: maxLines,
+        overflow: overflow,
+      ),
+    );
+  }
+}
+
 /// Tab pil: aktif denim, nonaktif surface netral.
 class PillTabs extends StatelessWidget {
   const PillTabs(

@@ -47,6 +47,28 @@ class ReportsApi extends ApiClient {
             'products': <Object>[],
           },
         };
+      case '/reports/insights':
+        return {
+          'success': true,
+          'data': {
+            'summary': {
+              'stock_value': 120000,
+              'available_units': 3,
+              'low_stock_products': 1,
+              'slow_products': 0,
+            },
+            'products': [
+              {
+                'name': 'Celana Denim',
+                'sku': 'D-1',
+                'suggested_reorder': 12,
+                'available_stock': 3,
+                'min_stock': 5,
+              },
+            ],
+            'slow_products': <Object>[],
+          },
+        };
       case '/dashboard':
         return {
           'success': true,
@@ -111,6 +133,51 @@ class ReportsApi extends ApiClient {
 }
 
 void main() {
+  testWidgets('stock insights use the selected period and all-store scope',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = ReportsApi();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ReportsPage(api: api, role: 'owner')),
+    ));
+    await tester.pumpAndSettle();
+
+    final period =
+        api.requests.lastWhere((row) => row.$1 == '/reports/overview').$2;
+    final inventory = find.byKey(const ValueKey('reports-view-inventory'));
+    final reportViews = find.byWidgetPredicate((widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.right);
+    await tester.scrollUntilVisible(inventory, 220, scrollable: reportViews);
+    await tester.ensureVisible(inventory);
+    await tester.pumpAndSettle();
+    await tester.tap(inventory);
+    await tester.pumpAndSettle();
+
+    final query =
+        api.requests.lastWhere((row) => row.$1 == '/reports/insights').$2;
+    expect(query, {
+      'view': 'inventory',
+      'start': period['start'],
+      'end': period['end'],
+      'branch_id': 'all',
+    });
+    expect(find.text('Kondisi stok saat ini'), findsOneWidget);
+    final suggestion = find.text('Celana Denim · D-1');
+    final scrollableReport = find
+        .descendant(
+            of: find.byKey(const ValueKey('reports-body-scroll')),
+            matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(suggestion, 350,
+        scrollable: scrollableReport);
+    expect(suggestion, findsOneWidget);
+    expect(find.text('12 pcs'), findsOneWidget);
+  });
+
   test('offline report records are scoped to the selected business date', () {
     expect(reportDateInRange('2026-11-07', '2026-11-07', '2026-11-07'), isTrue);
     expect(
@@ -204,9 +271,8 @@ void main() {
 
     expect(find.text('Penjualan'), findsWidgets);
     expect(find.text('Ringkasan'), findsNothing);
-    // Isi ringkasan (Produk terjual/Laba kotor/margin/Laba bersih) hanya di
-    // Dashboard; Laporan mulai dari "Laporan detail".
-    expect(find.text('Produk terjual'), findsNothing);
+    expect(find.text('Ringkasan penjualan'), findsOneWidget);
+    expect(find.text('Produk terjual'), findsOneWidget);
     expect(find.text('Laba kotor'), findsNothing);
     expect(find.text('Persentase keuntungan'), findsNothing);
     expect(find.text('Laba bersih'), findsNothing);
@@ -252,7 +318,7 @@ void main() {
     expect(find.text('Transaksi hari ini'), findsNothing);
   });
 
-  testWidgets('report details expose five icon-led groups and actions',
+  testWidgets('sales report has a focused summary and detail groups',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -265,32 +331,35 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Laporan TIDAK mengulang ringkasan yang sudah ada di Dashboard: halaman
-    // dimulai dari "Laporan detail", sementara Dashboard tetap memilikinya.
+    // Penjualan hanya memuat ringkasan dan detail yang terkait penjualan.
     expect(find.text('Ringkasan toko'), findsNothing);
     expect(find.byKey(const ValueKey('reports-merged-summary')), findsNothing);
     expect(find.byKey(const ValueKey('reports-merged-sales')), findsNothing);
+    expect(find.byKey(const ValueKey('reports-sales-summary')), findsOneWidget);
     final detailHeading = find.byKey(const ValueKey('reports-detail-heading'));
-    final reportScroll = find.byType(Scrollable).first;
+    final reportScroll = find
+        .descendant(
+            of: find.byKey(const ValueKey('reports-body-scroll')),
+            matching: find.byType(Scrollable))
+        .first;
     await tester.scrollUntilVisible(detailHeading, 600,
         scrollable: reportScroll);
     expect(find.text('Laporan detail'), findsOneWidget);
     for (final entry in {
       'Transaksi': 'reports-detail-transactions',
-      'Produk': 'reports-detail-products',
-      'Pembayaran': 'reports-detail-payments',
-      'Retur': 'reports-detail-returns',
+      'Performa penjualan': 'reports-detail-sales-performance',
       'Analisis periode': 'reports-detail-analysis',
     }.entries) {
       final group = find.byKey(ValueKey(entry.value));
       await tester.scrollUntilVisible(group, 600, scrollable: reportScroll);
       expect(find.descendant(of: group, matching: find.text(entry.key)),
           findsOneWidget);
+      if (entry.key == 'Transaksi') {
+        expect(find.descendant(of: group, matching: find.text('Lihat PDF')),
+            findsOneWidget);
+        expect(find.descendant(of: group, matching: find.text('Cetak')),
+            findsOneWidget);
+      }
     }
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('reports-detail-transactions')), 600,
-        scrollable: reportScroll);
-    expect(find.text('Lihat PDF'), findsOneWidget);
-    expect(find.text('Cetak'), findsOneWidget);
   });
 }
