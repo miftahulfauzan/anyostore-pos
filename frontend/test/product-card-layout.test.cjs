@@ -56,4 +56,6 @@ test('touch layouts restore full-size action targets and avoid card overflow', (
   assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.product-list\.grid-view\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.product-list\.grid-view \.product-card \.icon-action\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px/);
   assert.match(css, /@media \(pointer: coarse\) and \(min-width: 701px\)[\s\S]*?\.product-list\.grid-view\s*\{\s*grid-template-columns:\s*repeat\(auto-fill,\s*260px\)/);
+  assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.product-list\.grid-view \.product-card__inventory\s*\{[^}]*display:\s*grid !important;/);
+  assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.product-list\.grid-view \.product-card__inventory > strong\s*\{[^}]*white-space:\s*nowrap;/);
 });

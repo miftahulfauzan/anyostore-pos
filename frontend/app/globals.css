@@ -7039,9 +7039,9 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
     border-radius: 6px !important;
   }
   .product-list.grid-view .product-card .icon-action svg { width: 13px; height: 13px; }
-  .product-list.grid-view .product-card__inventory { padding-top: 6px !important; gap: 2px !important; }
-  .product-list.grid-view .product-card__inventory > strong { font-size: var(--fs-md) !important; }
-  .product-list.grid-view .product-card__inventory > span { font-size: var(--fs-2xs) !important; }
+  .product-list.grid-view .product-card__inventory { display: grid !important; padding-top: 6px !important; gap: 2px !important; }
+  .product-list.grid-view .product-card__inventory > strong { font-size: var(--fs-sm) !important; white-space: nowrap; }
+  .product-list.grid-view .product-card__inventory > span { font-size: var(--fs-2xs) !important; white-space: nowrap; }
 }
 
 /* ========================================================================
