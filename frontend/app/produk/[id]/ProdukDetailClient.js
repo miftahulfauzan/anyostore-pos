@@ -39,7 +39,7 @@ function waLink(phone, text) {
   return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
 }
 
-export default function ProdukDetail() {
+export default function ProdukDetail({ brandName: initialBrandName }) {
   // Di subdomain grosir/reseller, "/" adalah katalog host tersebut (rewrite
   // middleware). Di domain utama, katalog buyer ada di /reseller. Jangan arahkan
   // host grosir ke /reseller — middleware me-redirect path itu ke subdomain
@@ -70,6 +70,8 @@ export default function ProdukDetail() {
   const selectedAvailableStock = selectedVariant ? Number(selectedVariant.available_stock || 0) : modelAvailableStock;
   // Minimum pembelian memakai aturan kanal di cabang produk ini.
   const isResellerHost = mounted && typeof window !== 'undefined' && window.location.hostname.startsWith('reseller.');
+  const isGrosirHost = mounted && typeof window !== 'undefined' && window.location.hostname.startsWith('grosir.');
+  const brandName = initialBrandName || (isGrosirHost ? 'BASIK' : 'Anyostore');
   const configuredMin = Number(settings?.min_order_qty);
   const minOrderQty = isResellerHost
     ? Number(settings?.reseller_min_order_qty) || 1
@@ -219,7 +221,7 @@ export default function ProdukDetail() {
 
   return (
     <div className={`${catalogStyles.page} product-detail-page`}>
-      <CatalogHeader brandHref={catalogHref}>
+      <CatalogHeader brandHref={catalogHref} brandName={brandName}>
         {product.branch_name && <span className={`${catalogStyles.detailMeta} ${catalogStyles.desktopTool}`}>{product.branch_name}</span>}
         <a href={catalogHref} className={catalogStyles.textAction}>← Katalog</a>
         <a href={catalogHref} className={catalogStyles.cartButton} aria-label={`Buka katalog, ${cartCount} pcs di keranjang`}>
@@ -235,7 +237,7 @@ export default function ProdukDetail() {
         <strong aria-current="page">{product.name}</strong>
       </nav>
 
-      <main className="product-detail-layout" style={{ maxWidth: 1600, width: 'calc(100% - 48px)', margin: '0 auto', padding: '22px 0 42px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 'clamp(24px, 4vw, 56px)', alignItems: 'start' }}>
+      <main className="product-detail-layout" style={{ width: 'min(calc(100% - 32px), 1200px)', margin: '0 auto', padding: '22px 0 42px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 'clamp(24px, 4vw, 56px)', alignItems: 'start' }}>
         {/* gallery */}
         <div className="product-detail-gallery m-fade-up" style={{ display: 'grid', gap: 10 }}>
           <div className="product-detail-main-image" style={{ position: 'relative', width: isPortraitVideo ? `${videoAspectRatio * 100}%` : '100%', marginInline: 'auto', borderRadius: 8, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? videoAspectRatio : '1 / 1' }}>
@@ -400,7 +402,7 @@ export default function ProdukDetail() {
       </main>
 
       {product.description && (
-        <section className="product-description-section" style={{ maxWidth: 1600, width: 'calc(100% - 48px)', margin: '0 auto', padding: '0 0 40px' }}>
+        <section className="product-description-section" style={{ width: 'min(calc(100% - 32px), 1200px)', margin: '0 auto', padding: '0 0 40px' }}>
           <div style={{ padding: 20, borderRadius: 10, background: C.white, border: `1px solid ${C.border}` }}>
             <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700 }}>Deskripsi Produk</h2>
             <div style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.7, color: C.ink, whiteSpace: 'pre-wrap' }}>{product.description}</div>
@@ -411,7 +413,7 @@ export default function ProdukDetail() {
       <FloatingWA phones={waPhones} message={`Saya tertarik dengan ${product.name}. Harga grosir, stok, warna ready?`} />
 
       <style>{`
-        .product-breadcrumbs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:min(calc(100% - 48px),1600px); margin:0 auto; padding-top:16px; color:${C.muted}; font-size:var(--fs-sm); }
+        .product-breadcrumbs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:min(calc(100% - 32px),1200px); margin:0 auto; padding-top:16px; color:${C.muted}; font-size:var(--fs-sm); }
         .product-breadcrumbs a { color:inherit; text-decoration:none; }
         .product-breadcrumbs a:hover { color:${C.accent}; text-decoration:underline; }
         .product-breadcrumbs strong { overflow:hidden; color:${C.ink}; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
@@ -446,7 +448,7 @@ export default function ProdukDetail() {
         .product-admin-cta { display:flex; min-height:50px; align-items:center; justify-content:center; gap:9px; border-radius:9px; background:${C.accent}; color:#fff; font-size:var(--fs-md); font-weight:700; text-decoration:none; }
         .product-trust-item { min-height:56px; border-radius:8px !important; }
         .product-trust-item span { font-size:var(--fs-sm) !important; }
-        .product-description-section { width:min(calc(100% - 32px),520px) !important; }
+        .product-description-section { width:min(calc(100% - 32px),1200px) !important; }
         .product-description-section > div { padding:18px !important; border-radius:12px !important; }
         @media(max-width:900px){ .product-detail-layout { gap:24px !important; } }
         @media(max-width:720px){
@@ -457,7 +459,7 @@ export default function ProdukDetail() {
           .product-detail-heading h1 { font-size:26px !important; }
           .product-detail-price { font-size:26px !important; }
           .product-detail-selection { padding:16px !important; }
-          .product-description-section { margin-bottom:10px !important; }
+          .product-description-section { width:min(calc(100% - 28px),480px) !important; margin-bottom:10px !important; }
         }
         @media(max-width:420px){
           .product-detail-layout { width:calc(100% - 24px) !important; }
