@@ -25,6 +25,8 @@ export default function ExpensesPage() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 0, limit: 20 });
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [message, setMessage] = useState('');
   const [currentType, setCurrentType] = useState('expense');
   const requestSequence = useRef(0);
@@ -79,7 +81,7 @@ export default function ExpensesPage() {
       .catch((error) => { if (requestId === requestSequence.current) setMessage(error.message); })
       .finally(() => { if (requestId === requestSequence.current) setLoading(false); });
     return () => { requestSequence.current += 1; };
-  }, [user, activeBranchId, currentType, filters, page]);
+  }, [user, activeBranchId, currentType, filters, page, reloadKey]);
 
   function setDraft(key, value) {
     setDraftFilters((current) => ({ ...current, [key]: value }));
@@ -114,7 +116,31 @@ export default function ExpensesPage() {
   }
 
   const showBranch = user?.role === 'owner' && activeBranchId === 'all';
+  const canDelete = ['owner', 'manager', 'admin'].includes(user?.role);
   const typeLabel = currentType === 'income' ? 'pemasukan' : 'pengeluaran';
+
+  async function removeExpense(row) {
+    const label = row.name || row.category || '-';
+    if (!window.confirm(`Hapus ${typeLabel} "${label}" sebesar ${rupiah(row.amount)}?`)) return;
+    setDeletingId(row.id);
+    setMessage('');
+    try {
+      const query = user?.role === 'owner' && activeBranchId ? `?branch_id=${encodeURIComponent(activeBranchId)}` : '';
+      const response = await fetch(`${api}/finance/expenses/${row.id}${query}`, { method: 'DELETE' });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || `Gagal menghapus ${typeLabel}.`);
+      setMessage(`${currentType === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil dihapus.`);
+      if (rows.length === 1 && page > 1) {
+        setPage((current) => current - 1);
+      } else {
+        setReloadKey((current) => current + 1);
+      }
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <AppShell
@@ -150,7 +176,7 @@ export default function ExpensesPage() {
       <section className="panel expense-history-results" aria-busy={loading}>
         <div className="section-heading"><div><h2>Daftar {typeLabel}</h2><p className="muted">{filters.start ? `${dateLabel(filters.start)} – ${dateLabel(filters.end)}` : 'Memuat periode…'}</p></div>{loading && <span className="muted">Memuat…</span>}</div>
         {rows.length ? <div className="table-wrap"><table>
-          <thead><tr><th>Tanggal</th>{showBranch && <th>Toko</th>}<th>Kategori</th><th>Keterangan</th><th>Metode</th><th>Jumlah</th><th>Status</th></tr></thead>
+          <thead><tr><th>Tanggal</th>{showBranch && <th>Toko</th>}<th>Kategori</th><th>Keterangan</th><th>Metode</th><th>Jumlah</th><th>Status</th>{canDelete && <th>Aksi</th>}</tr></thead>
           <tbody>{rows.map((row) => <tr key={row.id}>
             <td>{dateLabel(row.expense_date)}</td>
             {showBranch && <td>{row.branch_name || '-'}</td>}
@@ -159,6 +185,7 @@ export default function ExpensesPage() {
             <td>{labelFor(paymentLabels, row.payment_method)}</td>
             <td><strong>{rupiah(row.amount)}</strong></td>
             <td><span className={`status ${row.status || ''}`}>{labelFor(statusLabels, row.status)}</span></td>
+            {canDelete && <td><button type="button" className="danger" disabled={deletingId === row.id} onClick={() => removeExpense(row)}>{deletingId === row.id ? 'Menghapus…' : 'Hapus'}</button></td>}
           </tr>)}</tbody>
         </table></div> : <div className="empty-state"><strong>{loading ? 'Memuat data…' : `Belum ada ${typeLabel}`}</strong><span>{loading ? 'Mohon tunggu sebentar.' : 'Coba ubah periode atau filter pencarian.'}</span></div>}
         {pagination.totalPages > 1 && <div className="expense-history-pagination"><button type="button" className="secondary" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Sebelumnya</button><span>Halaman {page} dari {pagination.totalPages}</span><button type="button" className="secondary" disabled={page >= pagination.totalPages || loading} onClick={() => setPage((current) => current + 1)}>Berikutnya</button></div>}
