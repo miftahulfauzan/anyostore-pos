@@ -207,9 +207,10 @@ function mergeOverviews(overviews, period) {
   const products = [];
   const dailyMap = new Map();
   const orders = [];
-  const orderSummary = { all: 0, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 };
+  const orderSummary = { all: 0, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0, urgentShip: 0 };
   const finance = {
-    grossRevenue: 0, escrowTotal: 0, commissionFee: 0, serviceFee: 0,
+    grossRevenue: 0, prevGrossRevenue: 0, grossChangePct: null, ordersChangePct: null,
+    escrowTotal: 0, commissionFee: 0, serviceFee: 0,
     sellerVoucher: 0, otherFee: 0, totalFees: 0, totalHpp: 0, opexTotal: 0,
     adSpend: 0, adGmv: 0, roas: 0, bepRoas: 0, acos: 0, adsStatus: 'Belum ada iklan', netProfit: 0, netMarginPct: 0,
   };
@@ -217,7 +218,7 @@ function mergeOverviews(overviews, period) {
     products.push(...(ov.products || []));
     orders.push(...(ov.orders || []));
     for (const key of Object.keys(orderSummary)) orderSummary[key] += Number(ov.orderSummary?.[key] || 0);
-    for (const key of ['grossRevenue', 'escrowTotal', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'totalFees', 'totalHpp', 'opexTotal', 'adSpend', 'adGmv', 'netProfit']) {
+    for (const key of ['grossRevenue', 'prevGrossRevenue', 'escrowTotal', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'totalFees', 'totalHpp', 'opexTotal', 'adSpend', 'adGmv', 'netProfit']) {
       finance[key] += Number(ov.finance?.[key] || 0);
     }
     for (const day of ov.dailyTrend || []) {
@@ -229,6 +230,7 @@ function mergeOverviews(overviews, period) {
     }
   }
   finance.netMarginPct = finance.grossRevenue > 0 ? Number(((finance.netProfit / finance.grossRevenue) * 100).toFixed(1)) : 0;
+  finance.grossChangePct = finance.prevGrossRevenue > 0 ? Number((((finance.grossRevenue - finance.prevGrossRevenue) / finance.prevGrossRevenue) * 100).toFixed(1)) : null;
   const marginBeforeAds = finance.grossRevenue > 0 ? (finance.escrowTotal - finance.totalHpp - finance.opexTotal) / finance.grossRevenue : 0;
   finance.bepRoas = marginBeforeAds > 0 ? Number((1 / marginBeforeAds).toFixed(2)) : 0;
   finance.roas = finance.adSpend > 0 ? Number((finance.adGmv / finance.adSpend).toFixed(2)) : 0;
@@ -585,6 +587,71 @@ async function routeApi(req, res, url) {
     });
     return res.end();
   }
+  if (url.pathname.startsWith('/api/products/')) {
+    const rest = url.pathname.slice('/api/products/'.length);
+    const [itemIdStr, action] = rest.split('/');
+    const itemId = Number(itemIdStr);
+    if (!Number.isInteger(itemId) || itemId <= 0) return json(res, 400, { error: 'ID produk tidak valid.' });
+    const shopId = url.searchParams.get('shopId') || (tokenState.activeShopId !== 'all' ? tokenState.activeShopId : Object.keys(tokenState.shops || {})[0]);
+    const shop = await ensureValidToken(shopId);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (action === 'models' && req.method === 'GET') {
+      const payload = await clientFor(shop).getModelList(itemId);
+      const models = (payload?.response?.model || []).map((m) => ({
+        modelId: m.model_id,
+        name: m.model_name || '-',
+        sku: m.model_sku || '',
+        stock: m.stock_info_v2?.summary_info?.total_available_stock ?? m.stock_info?.[0]?.current_stock ?? 0,
+        price: m.price_info?.[0]?.current_price ?? m.price_info?.[0]?.original_price ?? 0,
+      }));
+      return json(res, 200, { models });
+    }
+    if (action === 'comments' && req.method === 'GET') {
+      const payload = await clientFor(shop).getItemComments(itemId);
+      const comments = (payload?.response?.item_comment_list || []).map((c) => ({
+        user: c.buyer_username || 'Pembeli',
+        rating: Number(c.rating_star || 0),
+        comment: c.comment || '',
+        createTime: Number(c.create_time || 0),
+      }));
+      return json(res, 200, { comments });
+    }
+    return json(res, 404, { error: 'Endpoint produk tidak ditemukan.' });
+  }
+  if (url.pathname.startsWith('/api/orders/')) {
+    const rest = url.pathname.slice('/api/orders/'.length);
+    const [orderSn, action] = rest.split('/');
+    if (!orderSn) return json(res, 400, { error: 'Nomor pesanan tidak valid.' });
+    const body = req.method === 'POST' ? await readJsonBody(req, 4096).catch(() => ({})) : {};
+    const shopId = url.searchParams.get('shopId') || body.shopId || (tokenState.activeShopId !== 'all' ? tokenState.activeShopId : Object.keys(tokenState.shops || {})[0]);
+    const shop = await ensureValidToken(shopId);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (action === 'tracking' && req.method === 'GET') {
+      const payload = await clientFor(shop).getTrackingNumber(orderSn);
+      return json(res, 200, { trackingNumber: payload?.response?.tracking_number || '' });
+    }
+    if (action === 'ship' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const paramRes = await clientFor(shop).getShippingParameter(orderSn);
+      const infoNeeded = paramRes?.response?.info_needed || {};
+      const pickupParam = paramRes?.response?.pickup;
+      const dropoffParam = paramRes?.response?.dropoff;
+      let pickup;
+      let dropoff;
+      if (Array.isArray(infoNeeded.dropoff) && dropoffParam) {
+        dropoff = {};
+      } else if (Array.isArray(infoNeeded.pickup) && pickupParam?.address_list?.length) {
+        const addr = pickupParam.address_list[0];
+        const slot = addr.time_slot_list?.[0];
+        pickup = { address_id: addr.address_id, ...(slot ? { pickup_time_id: slot.pickup_time_id } : {}) };
+      } else {
+        dropoff = {};
+      }
+      await clientFor(shop).shipOrder({ orderSn, pickup, dropoff });
+      return json(res, 200, { ok: true, orderSn });
+    }
+    return json(res, 404, { error: 'Endpoint pesanan tidak ditemukan.' });
+  }
   if (url.pathname === '/api/shop/overview') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
     const allIds = Object.keys(tokenState.shops || {});
@@ -699,15 +766,16 @@ async function sendDailyTelegramReport({ force = false } = {}) {
   const summary = overviews.length === 1 ? overviews[0] : mergeOverviews(overviews, overviews[0].period);
   const f = summary.finance || {};
   const emptyStock = (summary.products || []).filter((p) => p.stock <= 0).length;
+  const oversellRisk = (summary.products || []).filter((p) => p.posStock !== null && p.posStock !== undefined && p.stock > p.posStock).length;
   const fmt = (v) => `Rp${Number(v || 0).toLocaleString('id-ID')}`;
   const text = [
     `Laporan Harian Shopee (${todayWib})`,
-    `Order: ${summary.orderSummary?.all || 0} (Selesai: ${summary.orderSummary?.completed || 0}, Retur: ${summary.orderSummary?.toReturn || 0})`,
+    `Order: ${summary.orderSummary?.all || 0} (Selesai: ${summary.orderSummary?.completed || 0}, Mendesak <24j: ${summary.orderSummary?.urgentShip || 0}, Retur: ${summary.orderSummary?.toReturn || 0})`,
     `Omzet Kotor: ${fmt(f.grossRevenue)}`,
     `Escrow Bersih: ${fmt(f.escrowTotal)} (Potongan: ${fmt(f.totalFees)})`,
     `HPP: ${fmt(f.totalHpp)} | Opex: ${fmt(f.opexTotal)} | Iklan: ${fmt(f.adSpend)}`,
     `Laba Bersih: ${fmt(f.netProfit)} (${f.netMarginPct || 0}%)`,
-    `Produk Stok Kosong: ${emptyStock}`,
+    `Stok Kosong: ${emptyStock} | Rawan Oversell (Shopee > POS): ${oversellRisk}`,
   ].join('\n');
 
   const tgRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.telegramBotToken)}/sendMessage`, {

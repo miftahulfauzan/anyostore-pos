@@ -77,9 +77,31 @@ function filteredProducts() {
     if (q && !`${product.name} ${product.sku || ''} ${product.id}`.toLowerCase().includes(q)) return false;
     if (filter === 'empty') return product.stock <= 0;
     if (filter === 'low') return product.stock > 0 && product.stock <= 5;
+    if (filter === 'slow') return Boolean(product.slowMoving);
+    if (filter === 'abc-a') return product.abcClass === 'A';
     if (filter === 'diff') return product.stockDiff !== null && product.stockDiff !== undefined && product.stockDiff !== 0;
     return true;
   });
+}
+
+async function openProductDetailModal(product) {
+  $('#detail-modal-title').textContent = product.name;
+  $('#detail-modal-body').innerHTML = '<p class="empty-state">Memuat variasi &amp; ulasan dari Shopee...</p>';
+  $('#product-detail-modal').hidden = false;
+  const shopQuery = product.shopId ? `?shopId=${encodeURIComponent(product.shopId)}` : '';
+  const [modelsRes, commentsRes] = await Promise.all([
+    fetch(`/api/products/${encodeURIComponent(product.id)}/models${shopQuery}`),
+    fetch(`/api/products/${encodeURIComponent(product.id)}/comments${shopQuery}`),
+  ]);
+  const modelsData = modelsRes.ok ? await modelsRes.json().catch(() => ({})) : { models: [] };
+  const commentsData = commentsRes.ok ? await commentsRes.json().catch(() => ({})) : { comments: [] };
+  const modelsHtml = modelsData.models?.length
+    ? `<table><thead><tr><th>Variasi</th><th>SKU</th><th>Stok</th><th>Harga</th></tr></thead><tbody>${modelsData.models.map((m) => `<tr><td>${escapeHtml(m.name)}</td><td>${escapeHtml(m.sku || '—')}</td><td>${format(m.stock)}</td><td>${rupiah(m.price)}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="empty-state">Tidak ada variasi atau toko belum terhubung.</p>';
+  const commentsHtml = commentsData.comments?.length
+    ? `<ul class="signal-list">${commentsData.comments.slice(0, 10).map((c) => `<li><div><strong>${escapeHtml(c.user)} · ★${c.rating}</strong><small>${escapeHtml(c.comment || '(Tanpa komentar)')}</small></div></li>`).join('')}</ul>`
+    : '<p class="empty-state">Belum ada ulasan pembeli.</p>';
+  $('#detail-modal-body').innerHTML = `<h3>Variasi (Warna / Ukuran)</h3><div class="table-wrap">${modelsHtml}</div><h3 style="margin-top:16px">Ulasan Terbaru</h3>${commentsHtml}`;
 }
 
 function renderProductTable() {
@@ -93,8 +115,13 @@ function renderProductTable() {
       : 'POS: —';
     const estProfit = Number(product.estProfit || 0);
     const profitClass = estProfit >= 0 ? 'profit-pos' : 'profit-neg';
-    return `<tr><td><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.category)}${product.sku ? ` · ${escapeHtml(product.sku)}` : ''}</small></td><td><strong>${product.stock}</strong><small>${escapeHtml(posNote)}</small></td><td>${product.orders7d}</td>${isOwner ? `<td>${rupiah(product.revenue)}</td><td><input class="hpp-input" type="number" min="0" step="100" data-hpp-id="${escapeHtml(product.id)}" value="${escapeHtml(hppValue)}" placeholder="0" /></td><td><strong class="${profitClass}">${rupiah(estProfit)}</strong><small>${product.marginPct || 0}%</small></td>` : ''}<td><span class="status status-${recommendation.priority.toLowerCase()}">${escapeHtml(recommendation.priority)}</span></td><td><button class="link-button" data-product="${escapeHtml(product.id)}">Optimalkan</button></td></tr>`;
+    const badgeTag = product.slowMoving ? ' · Slow' : (product.abcClass === 'A' ? ' · Top A' : '');
+    return `<tr><td><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.category)}${product.sku ? ` · ${escapeHtml(product.sku)}` : ''}${badgeTag}</small></td><td><strong>${product.stock}</strong><small>${escapeHtml(posNote)}</small></td><td>${product.orders7d}</td>${isOwner ? `<td>${rupiah(product.revenue)}</td><td><input class="hpp-input" type="number" min="0" step="100" data-hpp-id="${escapeHtml(product.id)}" value="${escapeHtml(hppValue)}" placeholder="0" /></td><td><strong class="${profitClass}">${rupiah(estProfit)}</strong><small>${product.marginPct || 0}%</small></td>` : ''}<td><span class="status status-${recommendation.priority.toLowerCase()}">${escapeHtml(recommendation.priority)}</span></td><td><div class="inline-actions"><button class="link-button" data-detail-id="${escapeHtml(product.id)}">Variasi</button><button class="link-button" data-product="${escapeHtml(product.id)}">Optimalkan</button></div></td></tr>`;
   }).join('') : '<tr><td colspan="8" class="empty-state">Tidak ada produk yang cocok.</td></tr>';
+  document.querySelectorAll('[data-detail-id]').forEach((button) => button.addEventListener('click', () => {
+    const target = state.products.find((p) => p.id === button.dataset.detailId);
+    if (target) openProductDetailModal(target);
+  }));
   document.querySelectorAll('[data-product]').forEach((button) => button.addEventListener('click', () => {
     state.selectedProduct = button.dataset.product;
     renderTitleSuggestions();
@@ -123,6 +150,14 @@ function renderFinance() {
   if (state.role !== 'owner' || !state.finance) return;
   const fin = state.finance || {};
   $('#fin-gross').textContent = rupiah(fin.grossRevenue);
+  const grossChangeEl = $('#fin-gross-change');
+  if (fin.grossChangePct !== null && fin.grossChangePct !== undefined) {
+    grossChangeEl.textContent = `${fin.grossChangePct > 0 ? '+' : ''}${fin.grossChangePct}% vs periode lalu`;
+    grossChangeEl.className = fin.grossChangePct >= 0 ? 'profit-pos' : 'profit-neg';
+  } else {
+    grossChangeEl.textContent = 'Total belanja pembeli';
+    grossChangeEl.className = '';
+  }
   $('#fin-escrow').textContent = rupiah(fin.escrowTotal);
   $('#fin-fees').textContent = `Potongan: ${rupiah(fin.totalFees)}`;
   $('#fin-cost').textContent = rupiah((fin.totalHpp || 0) + (fin.opexTotal || 0) + (fin.adSpend || 0));
@@ -183,8 +218,41 @@ function renderOrders() {
     return true;
   });
   $('#orders-table-body').innerHTML = list.length
-    ? list.map((o) => `<tr><td><strong>${escapeHtml(o.orderSn)}</strong><small>${escapeHtml(o.shopName || '')}</small></td><td>${escapeHtml(o.status)}</td><td>${format(o.itemCount)}</td><td>${rupiah(o.totalAmount)}</td>${isOwner ? `<td>${rupiah(o.escrowAmount)}</td><td>${rupiah(o.fees)}</td><td>${rupiah(o.hpp)}</td>` : ''}</tr>`).join('')
-    : '<tr><td colspan="7" class="empty-state">Belum ada pesanan yang cocok.</td></tr>';
+    ? list.map((o) => {
+        const dueLabel = o.shipByDate ? new Date(o.shipByDate * 1000).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+        const dueCls = o.isUrgentShip ? 'profit-neg' : '';
+        const canShip = o.status === 'READY_TO_SHIP';
+        const canTrack = ['PROCESSED', 'SHIPPED', 'TO_CONFIRM_RECEIVE', 'COMPLETED'].includes(o.status);
+        const actions = [
+          canShip ? `<button type="button" class="link-button" data-ship-order="${escapeHtml(o.orderSn)}" data-shop-id="${escapeHtml(o.shopId || '')}">Atur Kirim</button>` : '',
+          canTrack ? `<button type="button" class="link-button" data-track-order="${escapeHtml(o.orderSn)}" data-shop-id="${escapeHtml(o.shopId || '')}">Resi</button>` : '',
+        ].filter(Boolean).join(' · ') || '—';
+        return `<tr><td><strong>${escapeHtml(o.orderSn)}</strong><small>${escapeHtml(o.shopName || '')}</small></td><td>${escapeHtml(o.status)}</td><td class="${dueCls}">${escapeHtml(dueLabel)}${o.isUrgentShip ? ' (!)' : ''}</td><td>${format(o.itemCount)}</td><td>${rupiah(o.totalAmount)}</td>${isOwner ? `<td>${rupiah(o.escrowAmount)}</td><td>${rupiah(o.fees)}</td><td>${rupiah(o.hpp)}</td>` : ''}<td>${actions}</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="9" class="empty-state">Belum ada pesanan yang cocok.</td></tr>';
+  document.querySelectorAll('[data-ship-order]').forEach((btn) => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'Memproses...';
+    const res = await fetch(`/api/orders/${encodeURIComponent(btn.dataset.shipOrder)}/ship`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ shopId: btn.dataset.shopId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      btn.textContent = 'Terkirim';
+      if (state.connected) await loadShopData({ refresh: true });
+    } else {
+      btn.textContent = data.error || 'Gagal';
+      btn.disabled = false;
+    }
+  }));
+  document.querySelectorAll('[data-track-order]').forEach((btn) => btn.addEventListener('click', async () => {
+    const q = btn.dataset.shopId ? `?shopId=${encodeURIComponent(btn.dataset.shopId)}` : '';
+    const res = await fetch(`/api/orders/${encodeURIComponent(btn.dataset.trackOrder)}/tracking${q}`);
+    const data = await res.json().catch(() => ({}));
+    btn.textContent = res.ok ? (data.trackingNumber || 'Belum terbit') : 'Gagal';
+  }));
 }
 
 function renderShopSelect() {
@@ -540,6 +608,9 @@ $('#sync-ads-button').addEventListener('click', async () => {
     button.disabled = false;
   }
 });
+
+$('#detail-modal-close').addEventListener('click', () => { $('#product-detail-modal').hidden = true; });
+$('#product-detail-modal').addEventListener('click', (e) => { if (e.target === $('#product-detail-modal')) $('#product-detail-modal').hidden = true; });
 
 function renderUsersTable(users) {
   $('#users-table-body').innerHTML = users.map((u) => `<tr><td><strong>${escapeHtml(u.username)}</strong>${u.primary ? '<small>Akun utama</small>' : ''}</td><td>${escapeHtml(u.role)}</td><td>${u.primary ? '—' : `<button type="button" class="link-button" data-del-user="${escapeHtml(u.username)}">Hapus</button>`}</td></tr>`).join('');

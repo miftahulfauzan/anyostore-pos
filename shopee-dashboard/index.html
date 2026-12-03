@@ -65,7 +65,7 @@
         <section id="finance" class="section-block owner-only" data-views="overview finance">
           <div class="section-heading"><div><p class="eyebrow">LAPORAN KEUANGAN</p><h2>Omzet, Potongan Shopee, HPP &amp; Laba Bersih</h2></div><span class="section-note" id="finance-period-note">Berdasarkan data escrow &amp; HPP produk</span></div>
           <div class="finance-grid">
-            <article class="stat-card"><span>Omzet Kotor</span><strong id="fin-gross">Rp0</strong><small>Total belanja pembeli</small></article>
+            <article class="stat-card"><span>Omzet Kotor</span><strong id="fin-gross">Rp0</strong><small id="fin-gross-change">Total belanja pembeli</small></article>
             <article class="stat-card"><span>Escrow Bersih</span><strong id="fin-escrow">Rp0</strong><small id="fin-fees">Potongan: Rp0</small></article>
             <article class="stat-card"><span>Total HPP, Opex &amp; Iklan</span><strong id="fin-cost">Rp0</strong><small id="fin-cost-detail">HPP: Rp0 · Opex: Rp0 · Iklan: Rp0</small></article>
             <article class="stat-card"><span>Laba Bersih</span><strong id="fin-profit">Rp0</strong><small id="fin-margin">Margin: 0%</small></article>
@@ -118,7 +118,7 @@
                 <option value="TO_RETURN">Retur</option>
               </select>
             </div>
-            <div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>Status</th><th>Item</th><th>Total Bayar</th><th class="owner-only">Escrow Bersih</th><th class="owner-only">Potongan</th><th class="owner-only">HPP</th></tr></thead><tbody id="orders-table-body"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>Status</th><th>Batas Kirim</th><th>Item</th><th>Total Bayar</th><th class="owner-only">Escrow Bersih</th><th class="owner-only">Potongan</th><th class="owner-only">HPP</th><th>Aksi</th></tr></thead><tbody id="orders-table-body"></tbody></table></div>
           </div>
         </section>
         <section id="recommendations" class="section-block" data-views="overview"><div class="section-heading"><div><p class="eyebrow">PRIORITAS HARI INI</p><h2>Rekomendasi yang paling berdampak</h2></div><span class="section-note">Berdasarkan stok, tren order, dan kualitas judul</span></div><div id="recommendation-list" class="recommendation-list"></div></section>
@@ -129,6 +129,8 @@
               <option value="">Semua produk</option>
               <option value="empty">Stok kosong</option>
               <option value="low">Stok menipis (&le; 5)</option>
+              <option value="slow">Slow-Moving (Stok &ge;5, 0 terjual)</option>
+              <option value="abc-a">Top Omzet (Kelas A)</option>
               <option value="diff">Selisih stok POS</option>
             </select>
           </div>
@@ -141,6 +143,15 @@
         </section>
         <footer class="footer"><span id="data-source">Data demo — hubungkan toko untuk memuat data Shopee.</span><span>Jangan bagikan Partner Key.</span></footer>
       </main>
+    </div>
+    <div id="product-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="detail-modal-title">Variasi &amp; Ulasan Produk</h2>
+          <button id="detail-modal-close" type="button" class="link-button" aria-label="Tutup">&times;</button>
+        </div>
+        <div id="detail-modal-body" class="detail-modal-body">Memuat...</div>
+      </section>
     </div>
     <div id="users-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="users-modal-title" hidden>
       <section class="modal-card modal-card-wide">

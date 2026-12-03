@@ -75,7 +75,7 @@ export function createShopeeClient(config = {}) {
       return requestJson('/api/v2/order/get_order_detail', {
         query: signedQuery('/api/v2/order/get_order_detail', {
           order_sn_list: orderSnList.join(','),
-          response_optional_fields: 'buyer_user_id,item_list,total_amount,create_time,order_status,actual_shipping_fee',
+          response_optional_fields: 'buyer_user_id,item_list,total_amount,create_time,order_status,actual_shipping_fee,ship_by_date',
         }),
       });
     },
@@ -87,6 +87,33 @@ export function createShopeeClient(config = {}) {
     async getAdsDailyPerformance({ startDate, endDate }) {
       return requestJson('/api/v2/ads/get_all_cpc_ads_daily_performance', {
         query: signedQuery('/api/v2/ads/get_all_cpc_ads_daily_performance', { start_date: startDate, end_date: endDate }),
+      });
+    },
+    async getModelList(itemId) {
+      return requestJson('/api/v2/product/get_model_list', {
+        query: signedQuery('/api/v2/product/get_model_list', { item_id: itemId }),
+      });
+    },
+    async getItemComments(itemId, { cursor = 0, pageSize = 20 } = {}) {
+      return requestJson('/api/v2/product/get_comment', {
+        query: signedQuery('/api/v2/product/get_comment', { item_id: itemId, cursor, page_size: pageSize }),
+      });
+    },
+    async getShippingParameter(orderSn) {
+      return requestJson('/api/v2/logistics/get_shipping_parameter', {
+        query: signedQuery('/api/v2/logistics/get_shipping_parameter', { order_sn: orderSn }),
+      });
+    },
+    async shipOrder({ orderSn, pickup, dropoff }) {
+      return requestJson('/api/v2/logistics/ship_order', {
+        method: 'POST',
+        query: signedQuery('/api/v2/logistics/ship_order'),
+        body: { order_sn: orderSn, ...(pickup ? { pickup } : {}), ...(dropoff ? { dropoff } : {}) },
+      });
+    },
+    async getTrackingNumber(orderSn) {
+      return requestJson('/api/v2/logistics/get_tracking_number', {
+        query: signedQuery('/api/v2/logistics/get_tracking_number', { order_sn: orderSn }),
       });
     },
   };
@@ -133,7 +160,7 @@ function lookupMappedValue(map, { id = '', sku = '', name = '' }) {
 export function normalizeOverview({ items = [], orders = [], previousOrders = [], hppMap = {}, posStockMap = {}, shopId = '', shopName = '' } = {}) {
   const { counts: orderCounts, revenues } = countOrderItems(orders);
   const { counts: previousOrderCounts } = countOrderItems(previousOrders);
-  return items.map((item) => {
+  const rows = items.map((item) => {
     const id = String(item.item_id);
     const sku = item.item_sku || '';
     const name = item.item_name || item.name || `Produk ${id}`;
@@ -148,6 +175,7 @@ export function normalizeOverview({ items = [], orders = [], previousOrders = []
     const rawPosStock = lookupMappedValue(posStockMap, { id, sku, name });
     const posStock = rawPosStock !== undefined ? Number(rawPosStock) : null;
     const stockDiff = posStock !== null ? stock - posStock : null;
+    const slowMoving = stock >= 5 && qty === 0;
     return {
       id,
       sku,
@@ -161,6 +189,8 @@ export function normalizeOverview({ items = [], orders = [], previousOrders = []
       stock,
       posStock,
       stockDiff,
+      slowMoving,
+      abcClass: 'C',
       orders7d: qty,
       ordersPrevious7d: previousOrderCounts.get(id) || 0,
       revenue,
@@ -172,6 +202,18 @@ export function normalizeOverview({ items = [], orders = [], previousOrders = []
       keywords: [],
     };
   });
+
+  const totalRevenue = rows.reduce((sum, r) => sum + r.revenue, 0);
+  if (totalRevenue > 0) {
+    const sorted = [...rows].sort((a, b) => b.revenue - a.revenue);
+    let cumulative = 0;
+    for (const row of sorted) {
+      const share = cumulative / totalRevenue;
+      row.abcClass = row.revenue === 0 ? 'C' : share < 0.8 ? 'A' : share < 0.95 ? 'B' : 'C';
+      cumulative += row.revenue;
+    }
+  }
+  return rows;
 }
 
 export async function refreshAccessToken({ partnerId, partnerKey, refreshToken, shopId }) {
@@ -279,9 +321,9 @@ async function fetchEscrowMap(client, orders) {
   return escrowBySn;
 }
 
-export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap = {}, adsEntries = [], opex = {}, fromDate = '', toDate = '', shopId = '', shopName = '' }) {
+export function aggregateMetrics({ orders = [], previousOrders = [], escrowBySn = new Map(), hppMap = {}, adsEntries = [], opex = {}, fromDate = '', toDate = '', shopId = '', shopName = '' }) {
   const daily = new Map();
-  const orderSummary = { all: orders.length, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 };
+  const orderSummary = { all: orders.length, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0, urgentShip: 0 };
   const dailyFixedCost = Math.max(0, Number(opex?.dailyFixedCost || 0));
   const packingPerOrder = Math.max(0, Number(opex?.packingPerOrder || 0));
   let grossRevenue = 0;
@@ -344,10 +386,17 @@ export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap =
       validOrdersCount += 1;
     }
 
+    const shipByDate = Number(order.ship_by_date || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const isUrgentShip = ['READY_TO_SHIP', 'PROCESSED', 'RETRY_SHIP'].includes(status) && shipByDate > 0 && shipByDate - nowSec <= 24 * 3600;
+    if (isUrgentShip) orderSummary.urgentShip++;
+
     if (recentOrders.length < 100) {
       recentOrders.push({
         orderSn: order.order_sn,
         createTime: Number(order.create_time || 0),
+        shipByDate,
+        isUrgentShip,
         status,
         totalAmount: Math.round(orderGross),
         escrowAmount: Math.round(orderEscrow),
@@ -386,9 +435,22 @@ export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap =
   const acos = adGmv > 0 ? Number(((adSpend / adGmv) * 100).toFixed(1)) : 0;
   const adsStatus = adSpend <= 0 ? 'Belum ada iklan' : (bepRoas > 0 && roas < bepRoas ? 'Boncos (ROAS < BEP)' : 'Sehat');
 
+  let prevGrossRevenue = 0;
+  let prevValidOrders = 0;
+  for (const prev of previousOrders || []) {
+    if (['UNPAID', 'CANCELLED', 'IN_CANCEL'].includes(prev.order_status)) continue;
+    prevValidOrders++;
+    prevGrossRevenue += Number(prev.total_amount || 0);
+  }
+  const grossChangePct = prevGrossRevenue > 0 ? Number((((grossRevenue - prevGrossRevenue) / prevGrossRevenue) * 100).toFixed(1)) : null;
+  const ordersChangePct = prevValidOrders > 0 ? Number((((validOrdersCount - prevValidOrders) / prevValidOrders) * 100).toFixed(1)) : null;
+
   return {
     finance: {
       grossRevenue: Math.round(grossRevenue),
+      prevGrossRevenue: Math.round(prevGrossRevenue),
+      grossChangePct,
+      ordersChangePct,
       escrowTotal: Math.round(escrowTotal),
       commissionFee: Math.round(commissionFee),
       serviceFee: Math.round(serviceFee),
@@ -431,6 +493,7 @@ export async function fetchStoreOverview(client, options = {}) {
   const toDate = wibDateKey(currentTo);
   const metrics = aggregateMetrics({
     orders,
+    previousOrders,
     escrowBySn,
     hppMap: options.hppMap || {},
     adsEntries: options.adsEntries || [],
