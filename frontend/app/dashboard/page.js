@@ -28,7 +28,7 @@ const requestPath = (url) => {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, activeBranchId } = useAppSession();
+  const { user, resolved, activeBranchId } = useAppSession();
   const [data, setData] = useState(null);
   const [reportData, setReportData] = useState(null);
   const [message, setMessage] = useState('');
@@ -99,7 +99,7 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    if (!range.start || !range.end) return undefined;
+    if (!range.start || !range.end || !resolved) return undefined;
     const requestId = dashboardLoadSequence.current.next();
     setMessage('');
     async function loadDashboard() {
@@ -119,7 +119,7 @@ export default function DashboardPage() {
       const dashboardResponse = await fetchWithRefresh('/dashboard?' + dashboardQuery);
       const dashboardBody = await dashboardResponse.json();
       if (!dashboardResponse.ok) throw new Error(dashboardBody.message);
-      if (user?.role === 'gudang' || user?.role === 'kasir') return { data: dashboardBody.data, report: null };
+      if (!['owner', 'manager', 'admin'].includes(user?.role)) return { data: dashboardBody.data, report: null };
       const reportResponse = await fetchWithRefresh('/reports/overview?' + query);
       const reportBody = await reportResponse.json();
       if (!reportResponse.ok) throw new Error(reportBody.message);
@@ -144,7 +144,7 @@ export default function DashboardPage() {
         setMessage(error.message || 'Dasbor tidak dapat dimuat');
       });
     return () => { dashboardLoadSequence.current.next(); };
-  }, [range, activeBranchId, user?.role, refreshVersion, retryVersion]);
+  }, [range, activeBranchId, user?.role, resolved, refreshVersion, retryVersion]);
 
   const role = user?.role || null;
   const isGudang = role === 'gudang';

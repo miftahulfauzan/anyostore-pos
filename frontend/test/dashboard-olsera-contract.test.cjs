@@ -179,3 +179,9 @@ test('web/PWA mengikuti susunan kartu dashboard APK', () => {
   // Di HP kartu Produk terlaris dan Stok rendah ditumpuk seperti APK.
   assert.match(styles, /@media \(max-width: 820px\)[\s\S]*?\.dashboard-apk-dashboard \.dashboard-secondary-grid \{ grid-template-columns: minmax\(0, 1fr\);[^}]*\}/);
 });
+
+test('dashboard waits for resolved session before calling /reports/overview', () => {
+  assert.match(source, /const \{ user, resolved, activeBranchId \} = useAppSession\(\);/);
+  assert.match(source, /if \(!range\.start \|\| !range\.end \|\| !resolved\) return undefined;/);
+  assert.match(source, /!\['owner', 'manager', 'admin'\]\.includes\(user\?\.role\)/);
+});
