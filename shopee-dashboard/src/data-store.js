@@ -28,6 +28,8 @@ export function createDataStore(dataDir) {
   const hppPath = join(dataDir, 'hpp.json');
   const adsPath = join(dataDir, 'ads.json');
   const posStockPath = join(dataDir, 'pos-stock.json');
+  const opexPath = join(dataDir, 'opex.json');
+  const notifyPath = join(dataDir, 'notifications.json');
 
   return {
     async loadHpp() {
@@ -98,6 +100,50 @@ export function createDataStore(dataDir) {
       const safeId = String(shopId || '').replace(/[^a-zA-Z0-9_-]/g, '');
       if (!safeId) return;
       await writeJsonAtomic(join(dataDir, `snapshot-${safeId}.json`), snapshot);
+    },
+
+    async loadOpex() {
+      const data = await readJsonFile(opexPath, { dailyFixedCost: 0, packingPerOrder: 0 });
+      return {
+        dailyFixedCost: Math.max(0, Math.round(Number(data?.dailyFixedCost || 0))),
+        packingPerOrder: Math.max(0, Math.round(Number(data?.packingPerOrder || 0))),
+      };
+    },
+
+    async saveOpex(input) {
+      const next = {
+        dailyFixedCost: Math.max(0, Math.round(Number(input?.dailyFixedCost || 0))),
+        packingPerOrder: Math.max(0, Math.round(Number(input?.packingPerOrder || 0))),
+        updatedAt: Date.now(),
+      };
+      await writeJsonAtomic(opexPath, next);
+      return next;
+    },
+
+    async loadNotifications() {
+      const data = await readJsonFile(notifyPath, {});
+      return {
+        enabled: Boolean(data?.enabled),
+        telegramBotToken: typeof data?.telegramBotToken === 'string' ? data.telegramBotToken : '',
+        telegramChatId: typeof data?.telegramChatId === 'string' ? data.telegramChatId : '',
+        dailyHourWib: Number.isInteger(data?.dailyHourWib) ? Math.min(23, Math.max(0, data.dailyHourWib)) : 21,
+        lastSentDate: typeof data?.lastSentDate === 'string' ? data.lastSentDate : '',
+      };
+    },
+
+    async saveNotifications(input) {
+      const current = await this.loadNotifications();
+      const next = {
+        enabled: input?.enabled !== undefined ? Boolean(input.enabled) : current.enabled,
+        telegramBotToken: typeof input?.telegramBotToken === 'string' && input.telegramBotToken.trim()
+          ? input.telegramBotToken.trim()
+          : current.telegramBotToken,
+        telegramChatId: typeof input?.telegramChatId === 'string' ? input.telegramChatId.trim() : current.telegramChatId,
+        dailyHourWib: Number.isFinite(Number(input?.dailyHourWib)) ? Math.min(23, Math.max(0, Math.round(Number(input.dailyHourWib)))) : current.dailyHourWib,
+        lastSentDate: typeof input?.lastSentDate === 'string' ? input.lastSentDate : current.lastSentDate,
+      };
+      await writeJsonAtomic(notifyPath, next);
+      return next;
     },
   };
 }

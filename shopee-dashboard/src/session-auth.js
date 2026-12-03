@@ -34,10 +34,20 @@ async function loadStoredAuth(filePath) {
     throw error;
   }
   const parsed = JSON.parse(raw);
-  if (!parsed || typeof parsed.salt !== 'string' || typeof parsed.hash !== 'string' || !Number.isInteger(parsed.updatedAt)) {
+  if (!parsed || typeof parsed !== 'object') {
     throw new Error('Stored dashboard auth data has an invalid format.');
   }
-  return parsed;
+  const hasRootHash = typeof parsed.salt === 'string' && typeof parsed.hash === 'string' && Number.isInteger(parsed.updatedAt);
+  const hasUsers = parsed.users && typeof parsed.users === 'object' && !Array.isArray(parsed.users);
+  if (!hasRootHash && !hasUsers) {
+    throw new Error('Stored dashboard auth data has an invalid format.');
+  }
+  return {
+    salt: hasRootHash ? parsed.salt : '',
+    hash: hasRootHash ? parsed.hash : '',
+    updatedAt: hasRootHash ? parsed.updatedAt : 0,
+    users: hasUsers ? parsed.users : {},
+  };
 }
 
 async function saveStoredAuth(filePath, record) {
@@ -73,61 +83,133 @@ export async function createSessionAuth({ username, password, secret, authFilePa
     return crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   }
 
-  function verifyPassword(candidatePassword) {
-    if (storedAuth) return verifyPasswordHash(candidatePassword || '', storedAuth);
+  function verifyPrimaryPassword(candidatePassword) {
+    if (storedAuth?.hash && storedAuth?.salt) return verifyPasswordHash(candidatePassword || '', storedAuth);
     return safeEqual(candidatePassword || '', password);
   }
 
-  function authenticate(candidateUsername, candidatePassword) {
-    const usernameMatches = safeEqual(candidateUsername || '', username);
-    const passwordMatches = verifyPassword(candidatePassword);
-    return usernameMatches && passwordMatches;
+  function authenticateUser(candidateUsername, candidatePassword) {
+    const cleanUser = String(candidateUsername || '').trim();
+    if (!cleanUser) return null;
+    if (safeEqual(cleanUser, username)) {
+      return verifyPrimaryPassword(candidatePassword) ? { username, role: 'owner' } : null;
+    }
+    const extra = storedAuth?.users?.[cleanUser];
+    if (extra && verifyPasswordHash(candidatePassword || '', extra)) {
+      return { username: cleanUser, role: extra.role === 'owner' ? 'owner' : 'staff' };
+    }
+    return null;
   }
 
-  async function updatePassword(currentPassword, newPassword) {
-    if (!verifyPassword(currentPassword)) return { ok: false, status: 401, error: 'Password saat ini salah.' };
+  function authenticate(candidateUsername, candidatePassword) {
+    return Boolean(authenticateUser(candidateUsername, candidatePassword));
+  }
+
+  async function persistAuth(nextRecord) {
+    if (authFilePath) await saveStoredAuth(authFilePath, nextRecord);
+    storedAuth = nextRecord;
+  }
+
+  async function updatePassword(currentPassword, newPassword, targetUsername = username) {
+    const cleanTarget = String(targetUsername || username).trim();
     if (typeof newPassword !== 'string' || Buffer.byteLength(newPassword) < 12 || Buffer.byteLength(newPassword) > 1024) {
       return { ok: false, status: 400, error: 'Password baru minimal 12 karakter.' };
     }
-    const nextRecord = { ...hashPassword(newPassword), updatedAt: Math.floor(Date.now() / 1000) };
-    if (authFilePath) await saveStoredAuth(authFilePath, nextRecord);
-    storedAuth = nextRecord;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (cleanTarget === username) {
+      if (!verifyPrimaryPassword(currentPassword)) return { ok: false, status: 401, error: 'Password saat ini salah.' };
+      const nextRecord = {
+        ...(storedAuth || { users: {} }),
+        ...hashPassword(newPassword),
+        updatedAt: nowSec,
+      };
+      await persistAuth(nextRecord);
+      return { ok: true };
+    }
+    const existing = storedAuth?.users?.[cleanTarget];
+    if (!existing || !verifyPasswordHash(currentPassword || '', existing)) {
+      return { ok: false, status: 401, error: 'Password saat ini salah.' };
+    }
+    const nextUsers = { ...(storedAuth?.users || {}), [cleanTarget]: { ...existing, ...hashPassword(newPassword), updatedAt: nowSec } };
+    await persistAuth({ ...(storedAuth || { salt: '', hash: '', updatedAt: 0 }), users: nextUsers });
     return { ok: true };
   }
 
-  function issueCookie(sessionUsername = username) {
+  function listUsers() {
+    const result = [{ username, role: 'owner', primary: true }];
+    for (const [name, entry] of Object.entries(storedAuth?.users || {})) {
+      result.push({ username: name, role: entry.role === 'owner' ? 'owner' : 'staff', primary: false });
+    }
+    return result;
+  }
+
+  async function upsertUser({ username: newUsername, password: newPassword, role = 'staff' }) {
+    const clean = String(newUsername || '').trim();
+    if (!/^[a-zA-Z0-9._-]{3,64}$/.test(clean) || clean === username) {
+      return { ok: false, status: 400, error: 'Username harus 3-64 karakter (huruf, angka, ., _, -) dan bukan akun utama.' };
+    }
+    if (typeof newPassword !== 'string' || Buffer.byteLength(newPassword) < 12 || Buffer.byteLength(newPassword) > 1024) {
+      return { ok: false, status: 400, error: 'Password minimal 12 karakter.' };
+    }
+    const safeRole = role === 'owner' ? 'owner' : 'staff';
+    const nextUsers = {
+      ...(storedAuth?.users || {}),
+      [clean]: { role: safeRole, ...hashPassword(newPassword), updatedAt: Math.floor(Date.now() / 1000) },
+    };
+    await persistAuth({ ...(storedAuth || { salt: '', hash: '', updatedAt: 0 }), users: nextUsers });
+    return { ok: true, users: listUsers() };
+  }
+
+  async function deleteUser(targetUsername) {
+    const clean = String(targetUsername || '').trim();
+    if (!clean || clean === username || !storedAuth?.users?.[clean]) {
+      return { ok: false, status: 404, error: 'Pengguna tidak ditemukan.' };
+    }
+    const nextUsers = { ...(storedAuth.users || {}) };
+    delete nextUsers[clean];
+    await persistAuth({ ...storedAuth, users: nextUsers });
+    return { ok: true, users: listUsers() };
+  }
+
+  function issueCookie(sessionUsername = username, role = 'owner') {
     const issuedAt = Math.floor(Date.now() / 1000);
-    const payload = Buffer.from(JSON.stringify({ username: sessionUsername, issuedAt, expiresAt: issuedAt + SESSION_TTL_SECONDS })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ username: sessionUsername, role, issuedAt, expiresAt: issuedAt + SESSION_TTL_SECONDS })).toString('base64url');
     const value = `${payload}.${signature(payload)}`;
     return `${COOKIE_NAME}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`;
   }
 
-  function isAuthenticated(req) {
+  function getSession(req) {
     const parts = readCookie(req).split('.');
-    if (parts.length !== 2) return false;
+    if (parts.length !== 2) return null;
     const [payload, supplied] = parts;
     const expected = Buffer.from(signature(payload));
     const actual = Buffer.from(supplied);
-    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return false;
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
     try {
       const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
       const now = Math.floor(Date.now() / 1000);
-      return session.username === username
-        && Number.isInteger(session.issuedAt)
-        && Number.isInteger(session.expiresAt)
-        && (!storedAuth || session.issuedAt >= storedAuth.updatedAt)
-        && session.issuedAt <= now + 60
-        && session.expiresAt > session.issuedAt
-        && session.expiresAt > now
-        && session.expiresAt - session.issuedAt <= SESSION_TTL_SECONDS;
+      if (!Number.isInteger(session.issuedAt) || !Number.isInteger(session.expiresAt)) return null;
+      if (session.issuedAt > now + 60 || session.expiresAt <= session.issuedAt || session.expiresAt <= now) return null;
+      if (session.expiresAt - session.issuedAt > SESSION_TTL_SECONDS) return null;
+      if (session.username === username) {
+        if (storedAuth?.updatedAt && session.issuedAt < storedAuth.updatedAt) return null;
+        return { username, role: 'owner' };
+      }
+      const extra = storedAuth?.users?.[session.username];
+      if (!extra || (extra.updatedAt && session.issuedAt < extra.updatedAt)) return null;
+      return { username: session.username, role: extra.role === 'owner' ? 'owner' : 'staff' };
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  function isAuthenticated(req) {
+    return Boolean(getSession(req));
   }
 
   function clearCookie() {
     return `${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
   }
 
-  return { authenticate, updatePassword, issueCookie, isAuthenticated, clearCookie };
+  return { authenticate, authenticateUser, updatePassword, listUsers, upsertUser, deleteUser, issueCookie, getSession, isAuthenticated, clearCookie };
 }

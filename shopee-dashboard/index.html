@@ -29,16 +29,18 @@
         <nav aria-label="Navigasi utama">
           <p class="nav-group-label">Utama</p>
           <a class="nav-item active" href="#overview" data-view="overview">Ringkasan</a>
-          <a class="nav-item" href="#finance" data-view="finance">Keuangan &amp; Laba</a>
+          <a class="nav-item owner-only" href="#finance" data-view="finance">Keuangan &amp; Laba</a>
           <p class="nav-group-label">Operasional</p>
-          <a class="nav-item" href="#ads" data-view="ads">Iklan &amp; ROAS</a>
+          <a class="nav-item owner-only" href="#ads" data-view="ads">Iklan &amp; ROAS</a>
           <a class="nav-item" href="#orders" data-view="orders">Pesanan &amp; Retur</a>
           <p class="nav-group-label">Katalog</p>
           <a class="nav-item" href="#products" data-view="products">Produk &amp; HPP</a>
           <a class="nav-item" href="#titles" data-view="titles">Judul &amp; Keyword</a>
         </nav>
         <div class="sidebar-account">
-          <button id="pos-sync-button" type="button" class="nav-action">Sinkron POS</button>
+          <button id="pos-sync-button" type="button" class="nav-action owner-only">Sinkron POS</button>
+          <button id="users-button" type="button" class="nav-action owner-only">Kelola pengguna</button>
+          <button id="notify-button" type="button" class="nav-action owner-only">Notifikasi Telegram</button>
           <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
           <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
         </div>
@@ -60,23 +62,32 @@
           </div>
         </section>
         <section id="overview" class="stats-grid" data-views="overview" aria-label="Ringkasan toko"><article class="stat-card"><span>Order periode</span><strong id="orders-value">—</strong><small id="orders-change">—</small></article><article class="stat-card"><span>Produk stok kosong</span><strong id="stock-value">—</strong><small class="warning-text">Perlu ditindaklanjuti</small></article><article class="stat-card"><span>Volume keyword</span><strong id="keyword-value">—</strong><small>keyword terimpor</small></article><article class="stat-card"><span>Produk dianalisis</span><strong id="product-value">—</strong><small>listing aktif</small></article></section>
-        <section id="finance" class="section-block" data-views="overview finance">
+        <section id="finance" class="section-block owner-only" data-views="overview finance">
           <div class="section-heading"><div><p class="eyebrow">LAPORAN KEUANGAN</p><h2>Omzet, Potongan Shopee, HPP &amp; Laba Bersih</h2></div><span class="section-note" id="finance-period-note">Berdasarkan data escrow &amp; HPP produk</span></div>
           <div class="finance-grid">
             <article class="stat-card"><span>Omzet Kotor</span><strong id="fin-gross">Rp0</strong><small>Total belanja pembeli</small></article>
             <article class="stat-card"><span>Escrow Bersih</span><strong id="fin-escrow">Rp0</strong><small id="fin-fees">Potongan: Rp0</small></article>
-            <article class="stat-card"><span>Total HPP &amp; Iklan</span><strong id="fin-cost">Rp0</strong><small id="fin-cost-detail">HPP: Rp0 · Iklan: Rp0</small></article>
+            <article class="stat-card"><span>Total HPP, Opex &amp; Iklan</span><strong id="fin-cost">Rp0</strong><small id="fin-cost-detail">HPP: Rp0 · Opex: Rp0 · Iklan: Rp0</small></article>
             <article class="stat-card"><span>Laba Bersih</span><strong id="fin-profit">Rp0</strong><small id="fin-margin">Margin: 0%</small></article>
+          </div>
+          <div class="panel trend-panel" data-views="finance">
+            <div class="panel-heading"><div><p class="eyebrow">BIAYA OPERASIONAL</p><h2>Biaya Tetap &amp; Packing</h2></div></div>
+            <form id="opex-form" class="inline-form">
+              <input id="opex-daily" type="number" min="0" step="500" placeholder="Biaya tetap/hari (Rp)" />
+              <input id="opex-packing" type="number" min="0" step="100" placeholder="Packing/order (Rp)" />
+              <button type="submit" class="button button-secondary">Simpan Biaya</button>
+            </form>
+            <p id="opex-status" class="import-status">Otomatis memotong laba bersih sesuai jumlah hari aktif &amp; order valid.</p>
           </div>
           <div class="panel trend-panel" data-views="finance">
             <div class="panel-heading"><div><p class="eyebrow">TREN HARIAN</p><h2>Ringkasan Keuangan Harian</h2></div><button id="export-finance-button" type="button" class="button button-tertiary">Export CSV</button></div>
             <div id="finance-chart" class="finance-chart" aria-label="Grafik tren omzet dan laba bersih"></div>
-            <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Order</th><th>Omzet Kotor</th><th>Escrow Bersih</th><th>Potongan</th><th>HPP</th><th>Iklan</th><th>Laba Bersih</th></tr></thead><tbody id="daily-finance-body"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Order</th><th>Omzet Kotor</th><th>Escrow Bersih</th><th>Potongan</th><th>HPP</th><th>Opex</th><th>Iklan</th><th>Laba Bersih</th></tr></thead><tbody id="daily-finance-body"></tbody></table></div>
           </div>
         </section>
-        <section id="ads" class="section-block" data-views="ads">
+        <section id="ads" class="section-block owner-only" data-views="ads">
           <div class="panel">
-            <div class="panel-heading"><div><p class="eyebrow">IKLAN &amp; ROAS</p><h2>Monitoring Biaya Iklan Shopee</h2></div><label class="button button-tertiary" for="ads-file">Import CSV Iklan<input id="ads-file" type="file" accept=".csv,text/csv" hidden /></label></div>
+            <div class="panel-heading"><div><p class="eyebrow">IKLAN &amp; ROAS</p><h2>Monitoring Biaya Iklan Shopee</h2></div><div class="inline-actions"><button id="sync-ads-button" type="button" class="button button-secondary">Tarik dari Shopee Ads</button><label class="button button-tertiary" for="ads-file">Import CSV Iklan<input id="ads-file" type="file" accept=".csv,text/csv" hidden /></label></div></div>
             <div class="finance-grid ads-summary-grid">
               <article class="stat-card"><span>Biaya Iklan</span><strong id="ads-spend-total">Rp0</strong><small>Periode terpilih</small></article>
               <article class="stat-card"><span>GMV Iklan</span><strong id="ads-gmv-total">Rp0</strong><small>Omzet dari iklan</small></article>
@@ -96,11 +107,32 @@
         <section id="orders" class="section-block" data-views="orders">
           <div class="panel">
             <div class="panel-heading"><div><p class="eyebrow">OPERASIONAL</p><h2>Pesanan &amp; Retur</h2></div><div class="order-badges" id="order-status-badges"></div></div>
-            <div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>Status</th><th>Item</th><th>Total Bayar</th><th>Escrow Bersih</th><th>Potongan</th><th>HPP</th></tr></thead><tbody id="orders-table-body"></tbody></table></div>
+            <div class="table-toolbar">
+              <input id="order-search" type="search" class="search-input" placeholder="Cari No. Pesanan..." aria-label="Cari pesanan" />
+              <select id="order-status-filter" class="select-input" aria-label="Filter status pesanan">
+                <option value="">Semua status</option>
+                <option value="READY_TO_SHIP">Perlu Dikirim</option>
+                <option value="SHIPPED">Dikirim</option>
+                <option value="COMPLETED">Selesai</option>
+                <option value="CANCELLED">Dibatalkan</option>
+                <option value="TO_RETURN">Retur</option>
+              </select>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>Status</th><th>Item</th><th>Total Bayar</th><th class="owner-only">Escrow Bersih</th><th class="owner-only">Potongan</th><th class="owner-only">HPP</th></tr></thead><tbody id="orders-table-body"></tbody></table></div>
           </div>
         </section>
         <section id="recommendations" class="section-block" data-views="overview"><div class="section-heading"><div><p class="eyebrow">PRIORITAS HARI INI</p><h2>Rekomendasi yang paling berdampak</h2></div><span class="section-note">Berdasarkan stok, tren order, dan kualitas judul</span></div><div id="recommendation-list" class="recommendation-list"></div></section>
-        <section id="products" class="panel section-block" data-views="products"><div class="panel-heading"><div><p class="eyebrow">INVENTARIS &amp; HPP</p><h2>Produk, Stok POS &amp; Laba</h2></div><div class="inline-actions"><label class="button button-tertiary" for="hpp-file">Import CSV HPP<input id="hpp-file" type="file" accept=".csv,text/csv" hidden /></label><button id="save-hpp-button" type="button" class="button button-secondary">Simpan HPP</button><button id="export-products-button" type="button" class="button button-tertiary">Export CSV</button></div></div><p id="hpp-status" class="import-status">Format CSV HPP: id_atau_sku,hpp</p><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Stok Shopee / POS</th><th>Terjual</th><th>Omzet</th><th>HPP (Rp)</th><th>Est. Laba</th><th>Prioritas</th><th></th></tr></thead><tbody id="product-table-body"></tbody></table></div></section>
+        <section id="products" class="panel section-block" data-views="products"><div class="panel-heading"><div><p class="eyebrow">INVENTARIS &amp; HPP</p><h2>Produk, Stok POS &amp; Laba</h2></div><div class="inline-actions owner-only"><label class="button button-tertiary" for="hpp-file">Import CSV HPP<input id="hpp-file" type="file" accept=".csv,text/csv" hidden /></label><button id="save-hpp-button" type="button" class="button button-secondary">Simpan HPP</button><button id="export-products-button" type="button" class="button button-tertiary">Export CSV</button></div></div>
+          <div class="table-toolbar">
+            <input id="product-search" type="search" class="search-input" placeholder="Cari nama produk atau SKU..." aria-label="Cari produk" />
+            <select id="product-filter" class="select-input" aria-label="Filter produk">
+              <option value="">Semua produk</option>
+              <option value="empty">Stok kosong</option>
+              <option value="low">Stok menipis (&le; 5)</option>
+              <option value="diff">Selisih stok POS</option>
+            </select>
+          </div>
+          <p id="hpp-status" class="import-status owner-only">Format CSV HPP: id_atau_sku,hpp</p><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Stok Shopee / POS</th><th>Terjual</th><th class="owner-only">Omzet</th><th class="owner-only">HPP (Rp)</th><th class="owner-only">Est. Laba</th><th>Prioritas</th><th></th></tr></thead><tbody id="product-table-body"></tbody></table></div></section>
         <section class="operations-grid" data-views="overview"><section class="panel"><div class="panel-heading"><div><p class="eyebrow">PERINGATAN OPERASIONAL</p><h2>Stok yang perlu dicek</h2></div><span id="alert-count" class="count-badge">0</span></div><ul id="alerts-list" class="signal-list"></ul></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">IKLAN</p><h2>Peluang kampanye</h2></div><span id="campaign-count" class="count-badge">0</span></div><ul id="campaign-list" class="signal-list"></ul></section></section>
         <section class="panel trend-panel" data-views="products"><div class="panel-heading"><div><p class="eyebrow">PERFORMA</p><h2>Tren order per produk</h2></div><span class="section-note">Periode ini dibanding periode sebelumnya</span></div><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Periode ini</th><th>Sebelumnya</th><th>Tren</th></tr></thead><tbody id="trend-table-body"></tbody></table></div></section>
         <section id="titles" class="section-block" data-views="titles">
@@ -109,6 +141,44 @@
         </section>
         <footer class="footer"><span id="data-source">Data demo — hubungkan toko untuk memuat data Shopee.</span><span>Jangan bagikan Partner Key.</span></footer>
       </main>
+    </div>
+    <div id="users-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="users-modal-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="users-modal-title">Kelola Pengguna Dashboard</h2>
+          <button id="users-modal-close" type="button" class="link-button" aria-label="Tutup">&times;</button>
+        </div>
+        <form id="users-form" class="inline-form">
+          <input id="new-user-name" type="text" placeholder="Username (min 3)" minlength="3" maxlength="64" required />
+          <input id="new-user-pass" type="password" placeholder="Password (min 12)" minlength="12" maxlength="1024" required />
+          <select id="new-user-role" class="select-input"><option value="staff">Admin Toko (Staff)</option><option value="owner">Owner</option></select>
+          <button type="submit" class="button button-primary">Tambah</button>
+        </form>
+        <p id="users-feedback" class="login-error" role="alert" aria-live="polite" hidden></p>
+        <div class="table-wrap"><table><thead><tr><th>Username</th><th>Role</th><th>Aksi</th></tr></thead><tbody id="users-table-body"></tbody></table></div>
+      </section>
+    </div>
+    <div id="notify-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="notify-modal-title" hidden>
+      <section class="modal-card">
+        <div class="modal-header">
+          <h2 id="notify-modal-title">Laporan Harian Telegram</h2>
+          <button id="notify-modal-close" type="button" class="link-button" aria-label="Tutup">&times;</button>
+        </div>
+        <form id="notify-form" class="login-form">
+          <label class="checkbox-row"><input id="notify-enabled" type="checkbox" /> Aktifkan laporan harian otomatis</label>
+          <label for="notify-token">Telegram Bot Token (kosongkan jika tidak diubah)</label>
+          <input id="notify-token" type="password" placeholder="123456:ABC-DEF..." />
+          <label for="notify-chat-id">Telegram Chat ID</label>
+          <input id="notify-chat-id" type="text" placeholder="-1001234567890" required />
+          <label for="notify-hour">Jam Kirim (WIB, 0–23)</label>
+          <input id="notify-hour" type="number" min="0" max="23" value="21" required />
+          <p id="notify-feedback" class="login-error" role="alert" aria-live="polite" hidden></p>
+          <div class="modal-actions">
+            <button id="notify-test-button" type="button" class="button button-tertiary">Kirim Tes</button>
+            <button type="submit" class="button button-primary">Simpan</button>
+          </div>
+        </form>
+      </section>
     </div>
     <div id="pos-sync-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pos-modal-title" hidden>
       <section class="modal-card">

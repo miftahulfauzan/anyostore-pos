@@ -84,6 +84,11 @@ export function createShopeeClient(config = {}) {
         query: signedQuery('/api/v2/payment/get_escrow_detail', { order_sn: orderSn }),
       });
     },
+    async getAdsDailyPerformance({ startDate, endDate }) {
+      return requestJson('/api/v2/ads/get_all_cpc_ads_daily_performance', {
+        query: signedQuery('/api/v2/ads/get_all_cpc_ads_daily_performance', { start_date: startDate, end_date: endDate }),
+      });
+    },
   };
 }
 
@@ -274,9 +279,11 @@ async function fetchEscrowMap(client, orders) {
   return escrowBySn;
 }
 
-export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap = {}, adsEntries = [], fromDate = '', toDate = '', shopId = '', shopName = '' }) {
+export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap = {}, adsEntries = [], opex = {}, fromDate = '', toDate = '', shopId = '', shopName = '' }) {
   const daily = new Map();
   const orderSummary = { all: orders.length, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 };
+  const dailyFixedCost = Math.max(0, Number(opex?.dailyFixedCost || 0));
+  const packingPerOrder = Math.max(0, Number(opex?.packingPerOrder || 0));
   let grossRevenue = 0;
   let escrowTotal = 0;
   let commissionFee = 0;
@@ -284,10 +291,11 @@ export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap =
   let sellerVoucher = 0;
   let otherFee = 0;
   let totalHpp = 0;
+  let validOrdersCount = 0;
 
   const ensureDay = (date) => {
     if (!daily.has(date)) {
-      daily.set(date, { date, orders: 0, grossRevenue: 0, escrowTotal: 0, fees: 0, hpp: 0, adSpend: 0, adGmv: 0, netProfit: 0 });
+      daily.set(date, { date, orders: 0, grossRevenue: 0, escrowTotal: 0, fees: 0, hpp: 0, adSpend: 0, adGmv: 0, opex: dailyFixedCost, netProfit: 0 });
     }
     return daily.get(date);
   };
@@ -332,6 +340,8 @@ export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap =
       dayRow.escrowTotal += Math.round(orderEscrow);
       dayRow.fees += Math.round(orderFees);
       dayRow.hpp += Math.round(orderHpp);
+      dayRow.opex += packingPerOrder;
+      validOrdersCount += 1;
     }
 
     if (recentOrders.length < 100) {
@@ -364,12 +374,13 @@ export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap =
   }
 
   const dailyTrend = [...daily.values()]
-    .map((row) => ({ ...row, netProfit: Math.round(row.escrowTotal - row.hpp - row.adSpend) }))
+    .map((row) => ({ ...row, netProfit: Math.round(row.escrowTotal - row.hpp - row.adSpend - (row.opex || 0)) }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const netProfit = Math.round(escrowTotal - totalHpp - adSpend);
+  const opexTotal = Math.round(dailyFixedCost * dailyTrend.length + packingPerOrder * validOrdersCount);
+  const netProfit = Math.round(escrowTotal - totalHpp - adSpend - opexTotal);
   const netMarginPct = grossRevenue > 0 ? Number(((netProfit / grossRevenue) * 100).toFixed(1)) : 0;
-  const marginBeforeAds = grossRevenue > 0 ? (escrowTotal - totalHpp) / grossRevenue : 0;
+  const marginBeforeAds = grossRevenue > 0 ? (escrowTotal - totalHpp - opexTotal) / grossRevenue : 0;
   const bepRoas = marginBeforeAds > 0 ? Number((1 / marginBeforeAds).toFixed(2)) : 0;
   const roas = adSpend > 0 ? Number((adGmv / adSpend).toFixed(2)) : 0;
   const acos = adGmv > 0 ? Number(((adSpend / adGmv) * 100).toFixed(1)) : 0;
@@ -385,6 +396,7 @@ export function aggregateMetrics({ orders = [], escrowBySn = new Map(), hppMap =
       otherFee: Math.round(otherFee),
       totalFees: Math.round(commissionFee + serviceFee + sellerVoucher + otherFee),
       totalHpp: Math.round(totalHpp),
+      opexTotal,
       adSpend: Math.round(adSpend),
       adGmv: Math.round(adGmv),
       roas,
@@ -422,6 +434,7 @@ export async function fetchStoreOverview(client, options = {}) {
     escrowBySn,
     hppMap: options.hppMap || {},
     adsEntries: options.adsEntries || [],
+    opex: options.opex || {},
     fromDate,
     toDate,
     shopId: options.shopId || '',

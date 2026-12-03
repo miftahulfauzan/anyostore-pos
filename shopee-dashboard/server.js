@@ -210,27 +210,30 @@ function mergeOverviews(overviews, period) {
   const orderSummary = { all: 0, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 };
   const finance = {
     grossRevenue: 0, escrowTotal: 0, commissionFee: 0, serviceFee: 0,
-    sellerVoucher: 0, otherFee: 0, totalFees: 0, totalHpp: 0,
-    adSpend: 0, adGmv: 0, roas: 0, acos: 0, netProfit: 0, netMarginPct: 0,
+    sellerVoucher: 0, otherFee: 0, totalFees: 0, totalHpp: 0, opexTotal: 0,
+    adSpend: 0, adGmv: 0, roas: 0, bepRoas: 0, acos: 0, adsStatus: 'Belum ada iklan', netProfit: 0, netMarginPct: 0,
   };
   for (const ov of overviews) {
     products.push(...(ov.products || []));
     orders.push(...(ov.orders || []));
     for (const key of Object.keys(orderSummary)) orderSummary[key] += Number(ov.orderSummary?.[key] || 0);
-    for (const key of ['grossRevenue', 'escrowTotal', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'totalFees', 'totalHpp', 'adSpend', 'adGmv', 'netProfit']) {
+    for (const key of ['grossRevenue', 'escrowTotal', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'totalFees', 'totalHpp', 'opexTotal', 'adSpend', 'adGmv', 'netProfit']) {
       finance[key] += Number(ov.finance?.[key] || 0);
     }
     for (const day of ov.dailyTrend || []) {
-      const existing = dailyMap.get(day.date) || { date: day.date, orders: 0, grossRevenue: 0, escrowTotal: 0, fees: 0, hpp: 0, adSpend: 0, adGmv: 0, netProfit: 0 };
-      for (const k of ['orders', 'grossRevenue', 'escrowTotal', 'fees', 'hpp', 'adSpend', 'adGmv', 'netProfit']) {
+      const existing = dailyMap.get(day.date) || { date: day.date, orders: 0, grossRevenue: 0, escrowTotal: 0, fees: 0, hpp: 0, opex: 0, adSpend: 0, adGmv: 0, netProfit: 0 };
+      for (const k of ['orders', 'grossRevenue', 'escrowTotal', 'fees', 'hpp', 'opex', 'adSpend', 'adGmv', 'netProfit']) {
         existing[k] += Number(day[k] || 0);
       }
       dailyMap.set(day.date, existing);
     }
   }
   finance.netMarginPct = finance.grossRevenue > 0 ? Number(((finance.netProfit / finance.grossRevenue) * 100).toFixed(1)) : 0;
+  const marginBeforeAds = finance.grossRevenue > 0 ? (finance.escrowTotal - finance.totalHpp - finance.opexTotal) / finance.grossRevenue : 0;
+  finance.bepRoas = marginBeforeAds > 0 ? Number((1 / marginBeforeAds).toFixed(2)) : 0;
   finance.roas = finance.adSpend > 0 ? Number((finance.adGmv / finance.adSpend).toFixed(2)) : 0;
   finance.acos = finance.adGmv > 0 ? Number(((finance.adSpend / finance.adGmv) * 100).toFixed(1)) : 0;
+  finance.adsStatus = finance.adSpend <= 0 ? 'Belum ada iklan' : (finance.bepRoas > 0 && finance.roas < finance.bepRoas ? 'Boncos (ROAS < BEP)' : 'Sehat');
   return {
     products,
     finance,
@@ -250,7 +253,8 @@ async function routeApi(req, res, url) {
   }
   if (url.pathname === '/api/session') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-    return json(res, 200, { authenticated: sessionAuth.isAuthenticated(req) });
+    const session = sessionAuth.getSession(req);
+    return json(res, 200, session ? { authenticated: true, username: session.username, role: session.role } : { authenticated: false });
   }
   if (url.pathname === '/api/auth/login') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -263,12 +267,13 @@ async function routeApi(req, res, url) {
       || body.username.length > 128 || body.password.length > 1024) {
       return json(res, 400, { error: 'Username atau password tidak valid.' });
     }
-    if (!sessionAuth.authenticate(body.username, body.password)) {
+    const user = sessionAuth.authenticateUser(body.username, body.password);
+    if (!user) {
       recordFailedLogin(clientKey);
       return json(res, 401, { error: 'Username atau password salah.' });
     }
     failedLoginAttempts.delete(clientKey);
-    return json(res, 200, { authenticated: true }, { 'set-cookie': sessionAuth.issueCookie(body.username) });
+    return json(res, 200, { authenticated: true, username: user.username, role: user.role }, { 'set-cookie': sessionAuth.issueCookie(user.username, user.role) });
   }
   if (url.pathname === '/api/auth/logout') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -323,7 +328,9 @@ async function routeApi(req, res, url) {
     return res.end();
   }
 
-  if (!sessionAuth.isAuthenticated(req)) return json(res, 401, { error: 'Silakan masuk untuk melanjutkan.' });
+  const session = sessionAuth.getSession(req);
+  if (!session) return json(res, 401, { error: 'Silakan masuk untuk melanjutkan.' });
+  const isOwner = session.role === 'owner';
   if (url.pathname === '/api/auth/change-password') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
     if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
@@ -332,9 +339,9 @@ async function routeApi(req, res, url) {
       || body.currentPassword.length > 1024 || body.newPassword.length > 1024) {
       return json(res, 400, { error: 'Format password tidak valid.' });
     }
-    const result = await sessionAuth.updatePassword(body.currentPassword, body.newPassword);
+    const result = await sessionAuth.updatePassword(body.currentPassword, body.newPassword, session.username);
     if (!result.ok) return json(res, result.status, { error: result.error });
-    return json(res, 200, { ok: true }, { 'set-cookie': sessionAuth.issueCookie() });
+    return json(res, 200, { ok: true }, { 'set-cookie': sessionAuth.issueCookie(session.username, session.role) });
   }
   if (url.pathname === '/api/status') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -345,7 +352,30 @@ async function routeApi(req, res, url) {
       shopId: tokenState.activeShopId || null,
       activeShopId: tokenState.activeShopId || null,
       shops,
+      username: session.username,
+      role: session.role,
     });
+  }
+  if (url.pathname === '/api/users' || url.pathname.startsWith('/api/users/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengelola pengguna.' });
+    if (url.pathname === '/api/users' && req.method === 'GET') {
+      return json(res, 200, { users: sessionAuth.listUsers() });
+    }
+    if (url.pathname === '/api/users' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 4096);
+      const result = await sessionAuth.upsertUser({ username: body.username, password: body.password, role: body.role });
+      if (!result.ok) return json(res, result.status, { error: result.error });
+      return json(res, 200, { users: result.users });
+    }
+    if (url.pathname.startsWith('/api/users/') && req.method === 'DELETE') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const target = decodeURIComponent(url.pathname.slice('/api/users/'.length));
+      const result = await sessionAuth.deleteUser(target);
+      if (!result.ok) return json(res, result.status, { error: result.error });
+      return json(res, 200, { users: result.users });
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
   }
   if (url.pathname === '/api/shops') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -365,6 +395,7 @@ async function routeApi(req, res, url) {
   }
   if (url.pathname.startsWith('/api/shops/')) {
     if (req.method !== 'DELETE') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat memutus koneksi toko.' });
     if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
     const target = decodeURIComponent(url.pathname.slice('/api/shops/'.length));
     if (!tokenState.shops?.[target]) return json(res, 404, { error: 'Toko tidak ditemukan.' });
@@ -376,6 +407,7 @@ async function routeApi(req, res, url) {
     return json(res, 200, { activeShopId: tokenState.activeShopId, shops: connectedShops() });
   }
   if (url.pathname === '/api/hpp') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengakses HPP.' });
     if (req.method === 'GET') return json(res, 200, { items: await dataStore.loadHpp() });
     if (req.method === 'POST') {
       if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
@@ -387,7 +419,19 @@ async function routeApi(req, res, url) {
     }
     return json(res, 405, { error: 'Metode tidak diizinkan.' });
   }
+  if (url.pathname === '/api/opex') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengakses biaya operasional.' });
+    if (req.method === 'GET') return json(res, 200, await dataStore.loadOpex());
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 4096);
+      const saved = await dataStore.saveOpex(body);
+      return json(res, 200, saved);
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
   if (url.pathname === '/api/ads') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengakses data iklan.' });
     if (req.method === 'GET') return json(res, 200, { entries: await dataStore.loadAds() });
     if (req.method === 'POST') {
       if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
@@ -399,8 +443,77 @@ async function routeApi(req, res, url) {
     }
     return json(res, 405, { error: 'Metode tidak diizinkan.' });
   }
+  if (url.pathname === '/api/ads/sync') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat sinkronisasi iklan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 400, { error: 'Toko belum terhubung.' });
+    const targetIds = tokenState.activeShopId === 'all' ? allIds : [tokenState.activeShopId || allIds[0]];
+    const now = Date.now();
+    const fmt = (ms) => {
+      const d = new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
+      const [y, m, day] = d.split('-');
+      return `${day}-${m}-${y}`;
+    };
+    const startDate = fmt(now - 7 * 86400_000);
+    const endDate = fmt(now);
+    const synced = [];
+    for (const id of targetIds) {
+      const shop = await ensureValidToken(id);
+      if (!shop) continue;
+      try {
+        const resAds = await clientFor(shop).getAdsDailyPerformance({ startDate, endDate });
+        const list = resAds?.response?.records || resAds?.response || [];
+        if (Array.isArray(list)) {
+          for (const row of list) {
+            const rawDate = String(row.date || '').trim();
+            const isoDate = /^\d{2}-\d{2}-\d{4}$/.test(rawDate) ? rawDate.split('-').reverse().join('-') : rawDate;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+              synced.push({
+                shopId: shop.shopId,
+                date: isoDate,
+                spend: Math.round(Number(row.expense || row.cost || 0)),
+                gmv: Math.round(Number(row.direct_gmv || row.broad_gmv || row.gmv || 0)),
+                clicks: Math.round(Number(row.clicks || 0)),
+                orders: Math.round(Number(row.direct_order || row.broad_order || 0)),
+              });
+            }
+          }
+        }
+      } catch (err) {
+        return json(res, 502, { error: `Shopee Ads API belum aktif atau ditolak (${err.message}). Gunakan form/import CSV di bawah.` });
+      }
+    }
+    const current = await dataStore.loadAds();
+    const saved = await dataStore.saveAds([...current, ...synced]);
+    return json(res, 200, { synced: synced.length, entries: saved });
+  }
+  if (url.pathname === '/api/notifications') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengatur notifikasi.' });
+    if (req.method === 'GET') {
+      const cfg = await dataStore.loadNotifications();
+      return json(res, 200, { enabled: cfg.enabled, hasToken: Boolean(cfg.telegramBotToken), telegramChatId: cfg.telegramChatId, dailyHourWib: cfg.dailyHourWib, lastSentDate: cfg.lastSentDate });
+    }
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 4096);
+      const saved = await dataStore.saveNotifications(body);
+      return json(res, 200, { enabled: saved.enabled, hasToken: Boolean(saved.telegramBotToken), telegramChatId: saved.telegramChatId, dailyHourWib: saved.dailyHourWib });
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
+  if (url.pathname === '/api/notifications/test') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengirim uji notifikasi.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const result = await sendDailyTelegramReport({ force: true });
+    if (!result.ok) return json(res, 400, { error: result.error });
+    return json(res, 200, { ok: true });
+  }
   if (url.pathname === '/api/pos/sync') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat sinkronisasi POS.' });
     if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
     const body = await readJsonBody(req, 4096);
     const email = String(body.email || '').trim();
@@ -480,7 +593,7 @@ async function routeApi(req, res, url) {
     const targetIds = requestedShop === 'all' ? allIds : [requestedShop];
     const { fromSec, toSec } = parsePeriodRange(url);
     const forceRefresh = url.searchParams.get('refresh') === '1';
-    const [hppMap, adsEntries, posStockData] = await Promise.all([dataStore.loadHpp(), dataStore.loadAds(), dataStore.loadPosStock()]);
+    const [hppMap, adsEntries, posStockData, opex] = await Promise.all([dataStore.loadHpp(), dataStore.loadAds(), dataStore.loadPosStock(), dataStore.loadOpex()]);
 
     const overviews = [];
     for (const id of targetIds) {
@@ -500,6 +613,7 @@ async function routeApi(req, res, url) {
         hppMap,
         posStockMap: posStockData.items,
         adsEntries,
+        opex,
         shopId: shop.shopId,
         shopName: shop.shopName || `Toko ${shop.shopId}`,
       });
@@ -507,8 +621,17 @@ async function routeApi(req, res, url) {
       overviews.push(fresh);
     }
     if (!overviews.length) return json(res, 401, { error: 'Toko belum terhubung.' });
-    if (overviews.length === 1) return json(res, 200, overviews[0]);
-    return json(res, 200, mergeOverviews(overviews, overviews[0].period));
+    const result = overviews.length === 1 ? overviews[0] : mergeOverviews(overviews, overviews[0].period);
+    if (!isOwner) {
+      return json(res, 200, {
+        ...result,
+        finance: null,
+        dailyTrend: [],
+        products: (result.products || []).map(({ hppUnit, hppTotal, estProfit, margin, marginPct, revenue, ...rest }) => rest),
+        orders: (result.orders || []).map(({ hpp, escrowAmount, fees, ...rest }) => rest),
+      });
+    }
+    return json(res, 200, result);
   }
   return json(res, 404, { error: 'Endpoint tidak ditemukan.' });
 }
@@ -542,5 +665,65 @@ const server = http.createServer(async (req, res) => {
     json(res, status, { error: error.statusCode ? error.message : status === 404 ? 'Halaman tidak ditemukan.' : 'Permintaan gagal diproses.' });
   }
 });
+
+async function sendDailyTelegramReport({ force = false } = {}) {
+  const cfg = await dataStore.loadNotifications();
+  if (!cfg.telegramBotToken || !cfg.telegramChatId) {
+    return { ok: false, error: 'Token Bot Telegram dan Chat ID belum diisi.' };
+  }
+  const nowWib = new Date(Date.now() + 7 * 3600_000);
+  const todayWib = nowWib.toISOString().slice(0, 10);
+  if (!force) {
+    if (!cfg.enabled) return { ok: false, error: 'Notifikasi belum diaktifkan.' };
+    if (nowWib.getUTCHours() !== cfg.dailyHourWib || cfg.lastSentDate === todayWib) {
+      return { ok: false, error: 'Belum waktunya kirim.' };
+    }
+  }
+  const allIds = Object.keys(tokenState.shops || {});
+  if (!allIds.length) return { ok: false, error: 'Belum ada toko terhubung.' };
+  const [hppMap, adsEntries, posStockData, opex] = await Promise.all([
+    dataStore.loadHpp(), dataStore.loadAds(), dataStore.loadPosStock(), dataStore.loadOpex(),
+  ]);
+  const fromSec = Math.floor(new Date(`${todayWib}T00:00:00+07:00`).getTime() / 1000);
+  const toSec = Math.floor(Date.now() / 1000);
+  const overviews = [];
+  for (const id of allIds) {
+    const shop = await ensureValidToken(id);
+    if (!shop) continue;
+    overviews.push(await fetchStoreOverview(clientFor(shop), {
+      fromSec, toSec, hppMap, posStockMap: posStockData.items, adsEntries, opex,
+      shopId: shop.shopId, shopName: shop.shopName || `Toko ${shop.shopId}`,
+    }));
+  }
+  if (!overviews.length) return { ok: false, error: 'Gagal memuat data toko.' };
+  const summary = overviews.length === 1 ? overviews[0] : mergeOverviews(overviews, overviews[0].period);
+  const f = summary.finance || {};
+  const emptyStock = (summary.products || []).filter((p) => p.stock <= 0).length;
+  const fmt = (v) => `Rp${Number(v || 0).toLocaleString('id-ID')}`;
+  const text = [
+    `Laporan Harian Shopee (${todayWib})`,
+    `Order: ${summary.orderSummary?.all || 0} (Selesai: ${summary.orderSummary?.completed || 0}, Retur: ${summary.orderSummary?.toReturn || 0})`,
+    `Omzet Kotor: ${fmt(f.grossRevenue)}`,
+    `Escrow Bersih: ${fmt(f.escrowTotal)} (Potongan: ${fmt(f.totalFees)})`,
+    `HPP: ${fmt(f.totalHpp)} | Opex: ${fmt(f.opexTotal)} | Iklan: ${fmt(f.adSpend)}`,
+    `Laba Bersih: ${fmt(f.netProfit)} (${f.netMarginPct || 0}%)`,
+    `Produk Stok Kosong: ${emptyStock}`,
+  ].join('\n');
+
+  const tgRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.telegramBotToken)}/sendMessage`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: cfg.telegramChatId, text }),
+  });
+  if (!tgRes.ok) {
+    return { ok: false, error: `Gagal mengirim ke Telegram (HTTP ${tgRes.status}).` };
+  }
+  if (!force) await dataStore.saveNotifications({ lastSentDate: todayWib });
+  return { ok: true };
+}
+
+setInterval(() => {
+  sendDailyTelegramReport({ force: false }).catch(() => {});
+}, 60_000).unref();
 
 server.listen(port, host, () => console.log(`Shopee Growth Advisor berjalan di http://${host}:${port}`));
