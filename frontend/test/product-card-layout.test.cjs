@@ -25,25 +25,31 @@ test('desktop grid cards keep a compact fixed width and consistent padding', () 
   assert.ok(gridRules.some((grid) => /gap:\s*12px/.test(grid)));
 });
 
-test('product card controls stay in a fixed, single row and rack values align right', () => {
+test('product card controls stay in a fixed, single row and rack badge aligns left', () => {
   const actionRules = rules('\\.product-list\\.grid-view \\.product-card \\.product-actions');
   const iconRules = rules('\\.product-list\\.grid-view \\.product-card \\.icon-action');
   const rackRules = rules('\\.product-list\\.grid-view \\.product-card__locations');
   assert.ok(actionRules.some((actions) => /display:\s*grid/.test(actions)));
-  assert.ok(actionRules.some((actions) => /grid-template-columns:\s*repeat\(5,\s*38px\)/.test(actions)));
-  assert.ok(actionRules.some((actions) => /gap:\s*3px/.test(actions)));
-  assert.ok(iconRules.some((icons) => /width:\s*38px/.test(icons) && /height:\s*38px/.test(icons)));
-  assert.ok(rackRules.some((rack) => /grid-template-columns:\s*max-content\s+minmax\(0,\s*1fr\)/.test(rack)));
+  assert.ok(actionRules.some((actions) => /grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/.test(actions)));
+  assert.ok(actionRules.some((actions) => /gap:\s*5px/.test(actions)));
+  assert.ok(iconRules.some((icons) => /width:\s*100%/.test(icons) && /height:\s*34px/.test(icons)));
+  assert.ok(rackRules.some((rack) => /display:\s*flex/.test(rack)));
   assert.ok(rackRules.some((rack) => /align-items:\s*center/.test(rack)));
 });
 
-test('inventory summary is separated from controls without excess height', () => {
+test('inventory summary sits on one balanced row without excess height', () => {
   const inventoryRules = rules('\\.product-list\\.grid-view \\.product-card__inventory');
-  const base = inventoryRules.find((rule) => /display:\s*grid/.test(rule)) || '';
-  assert.match(base, /display:\s*grid/);
-  assert.match(base, /gap:\s*4px/);
+  const base = inventoryRules.find((rule) => /display:\s*flex/.test(rule)) || '';
+  assert.match(base, /display:\s*flex/);
+  assert.match(base, /justify-content:\s*space-between/);
   assert.match(base, /border-top:\s*1px solid var\(--border\)/);
   assert.match(base, /padding-top:\s*8px/);
+});
+
+test('product card omits SKU and renders variant color dots', () => {
+  assert.doesNotMatch(page, /Tanpa SKU/);
+  assert.match(page, /className="variant-dot"/);
+  assert.match(css, /\.variant-dot\s*\{/);
 });
 
 test('touch layouts restore full-size action targets and avoid card overflow', () => {

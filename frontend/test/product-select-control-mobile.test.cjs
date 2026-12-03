@@ -32,20 +32,21 @@ function mediaBlocks(maxWidth) {
   return blocks.join('\n');
 }
 
-test('kontrol pilih produk tetap 32 px di desktop', () => {
+test('kontrol pilih produk compact 24 px di desktop dengan area klik 36 px', () => {
   const base = css.slice(css.indexOf('.product-select-control {'), css.indexOf('.product-select-control input[type="checkbox"]'));
-  assert.match(base, /width: 32px;/);
-  assert.match(base, /height: 32px;/);
+  assert.match(base, /width: 24px;/);
+  assert.match(base, /height: 24px;/);
+  assert.match(base, /inset: -6px;/);
 });
 
-test('di kartu HP 3 kolom, kontrol pilih diperkecil agar tidak menutupi foto', () => {
+test('di kartu HP 3 kolom, kontrol pilih diperkecil lagi menjadi 20 px agar tidak menutupi foto', () => {
   const mobile = mediaBlocks(600);
   // Hanya kontrol yang menempel di foto; kontrol kolom (mode daftar) tidak diubah.
-  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*width: 24px;/);
-  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*height: 24px;/);
-  assert.match(mobile, /\.product-photo > \.product-select-control input\[type="checkbox"\] \{[^}]*width: 14px !important;/);
-  // Area sentuh tetap 36 px (24 px + 6 px di tiap sisi) supaya mudah ditekan.
-  assert.match(mobile, /\.product-photo > \.product-select-control::after \{[^}]*inset: -6px;/);
+  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*width: 20px;/);
+  assert.match(mobile, /\.product-photo > \.product-select-control \{[^}]*height: 20px;/);
+  assert.match(mobile, /\.product-photo > \.product-select-control input\[type="checkbox"\] \{[^}]*width: 12px !important;/);
+  // Area sentuh tetap 36 px (20 px + 8 px di tiap sisi) supaya mudah ditekan.
+  assert.match(mobile, /\.product-photo > \.product-select-control::after \{[^}]*inset: -8px;/);
 });
 
 test('aturan pengecil berada setelah aturan dasar (kaskade menang)', () => {
