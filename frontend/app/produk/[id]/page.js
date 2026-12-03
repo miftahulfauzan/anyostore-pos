@@ -63,6 +63,7 @@ export default async function ProdukPage({ params }) {
   const { id } = await params;
   const [{ host, origin: base }, product] = await Promise.all([requestOrigin(), fetchProduct(id)]);
   const brandName = resolveBrandName(host);
+  const isCatalogSubdomain = String(host || '').toLowerCase().startsWith('grosir.') || String(host || '').toLowerCase().startsWith('reseller.');
   const media = Array.isArray(product?.media) ? product.media : [];
   const images = media.filter((m) => m.media_type === 'image' && m.path).map((m) => `${base}${m.path}`);
   const jsonLd = product
@@ -88,7 +89,7 @@ export default async function ProdukPage({ params }) {
       {jsonLd && (
         <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       )}
-      <ProdukDetailClient brandName={brandName} />
+      <ProdukDetailClient brandName={brandName} isCatalogSubdomain={isCatalogSubdomain} />
     </>
   );
 }

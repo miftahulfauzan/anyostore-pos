@@ -39,21 +39,23 @@ function waLink(phone, text) {
   return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
 }
 
-export default function ProdukDetail({ brandName: initialBrandName }) {
+export default function ProdukDetail({ brandName: initialBrandName, isCatalogSubdomain: initialSubdomain = false }) {
   // Di subdomain grosir/reseller, "/" adalah katalog host tersebut (rewrite
   // middleware). Di domain utama, katalog buyer ada di /reseller. Jangan arahkan
   // host grosir ke /reseller — middleware me-redirect path itu ke subdomain
   // reseller sehingga pengguna "pindah katalog" tanpa sengaja.
   const catalogHref =
-    typeof window !== 'undefined' &&
+    initialSubdomain ||
+    (typeof window !== 'undefined' &&
     (window.location.hostname.startsWith('reseller.') ||
-      window.location.hostname.startsWith('grosir.'))
+      window.location.hostname.startsWith('grosir.')))
       ? '/'
       : '/reseller';
   const params = useParams();
   const id = params?.id;
   const [product, setProduct] = useState(null);
   const [settings, setSettings] = useState(null);
+  const [recommended, setRecommended] = useState([]);
   const [activeImg, setActiveImg] = useState(0);
   const [videoDimensions, setVideoDimensions] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -183,11 +185,18 @@ export default function ProdukDetail({ brandName: initialBrandName }) {
         setProduct(productData);
         if (!productData) return;
         const scope = productData.branch_id ? `?branch_id=${productData.branch_id}` : '';
-        const settingsData = await fetch(`${api}/public/settings${scope}`)
-          .then((r) => r.json())
-          .then((b) => b.data || null)
-          .catch(() => null);
+        const [settingsData, recData] = await Promise.all([
+          fetch(`${api}/public/settings${scope}`)
+            .then((r) => r.json())
+            .then((b) => b.data || null)
+            .catch(() => null),
+          fetch(`${api}/public/products?limit=9${productData.branch_id ? `&branch_id=${productData.branch_id}` : ''}`)
+            .then((r) => r.json())
+            .then((b) => (Array.isArray(b.data) ? b.data : []))
+            .catch(() => []),
+        ]);
         setSettings(settingsData);
+        setRecommended(recData.filter((item) => Number(item.id) !== Number(productData.id)).slice(0, 8));
       })
       .finally(() => setLoading(false));
   }, [id]);
@@ -222,8 +231,8 @@ export default function ProdukDetail({ brandName: initialBrandName }) {
   return (
     <div className={`${catalogStyles.page} product-detail-page`}>
       <CatalogHeader brandHref={catalogHref} brandName={brandName}>
-        {product.branch_name && <span className={`${catalogStyles.detailMeta} ${catalogStyles.desktopTool}`}>{product.branch_name}</span>}
         <a href={catalogHref} className={catalogStyles.textAction}>← Katalog</a>
+        <a href="/faq" className={catalogStyles.textAction}>FAQ</a>
         <a href={catalogHref} className={catalogStyles.cartButton} aria-label={`Buka katalog, ${cartCount} pcs di keranjang`}>
           <I.cart aria-hidden="true" />
           <span>{cartCount}</span>
@@ -322,7 +331,15 @@ export default function ProdukDetail({ brandName: initialBrandName }) {
                           }
                         }}
                       >
-                        <span className="product-variant-swatch" style={{ background: swatch }} aria-hidden="true" />
+                        {v.photo_path ? (
+                          <SafeImage
+                            src={catalogPhotoSrc(v.photo_path)}
+                            alt={v.color || 'Varian'}
+                            style={{ width: 32, height: 32, borderRadius: 6, objectFit: 'cover', flex: '0 0 32px', background: '#edf1f4', border: active ? '1.5px solid #fff' : `1px solid ${C.border}` }}
+                          />
+                        ) : (
+                          <span className="product-variant-swatch" style={{ background: swatch }} aria-hidden="true" />
+                        )}
                         <span className="product-variant-label">{[v.color, v.size].filter(Boolean).join(' · ') || 'Varian'}</span>
                       </button>
                     );
@@ -402,10 +419,36 @@ export default function ProdukDetail({ brandName: initialBrandName }) {
       </main>
 
       {product.description && (
-        <section className="product-description-section" style={{ width: 'min(calc(100% - 32px), 1200px)', margin: '0 auto', padding: '0 0 40px' }}>
+        <section className="product-description-section" style={{ width: 'min(calc(100% - 32px), 1200px)', margin: '0 auto', padding: '0 0 36px' }}>
           <div style={{ padding: 20, borderRadius: 10, background: C.white, border: `1px solid ${C.border}` }}>
             <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700 }}>Deskripsi Produk</h2>
             <div style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.7, color: C.ink, whiteSpace: 'pre-wrap' }}>{product.description}</div>
+          </div>
+        </section>
+      )}
+
+      {recommended.length > 0 && (
+        <section className="product-recommendations" aria-labelledby="rec-title" style={{ width: 'min(calc(100% - 32px), 1200px)', margin: '0 auto', padding: '0 0 48px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+            <h2 id="rec-title" style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em' }}>Produk Lainnya</h2>
+            <a href={catalogHref} className={catalogStyles.textAction}>Lihat semua ↗</a>
+          </div>
+          <div className="product-rec-grid">
+            {recommended.map((item) => {
+              const thumb = item.photo_paths?.split('||').find(Boolean) || item.photo_path || '';
+              return (
+                <a key={item.id} href={`/produk/${item.id}`} className="product-rec-card">
+                  <div className="product-rec-photo">
+                    <SafeImage src={catalogPhotoSrc(thumb)} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  </div>
+                  <div className="product-rec-body">
+                    {item.category_name && <span className="product-rec-cat">{item.category_name}</span>}
+                    <span className="product-rec-name">{item.name}</span>
+                    {Number(item.price) > 0 && <span className="product-rec-price">Rp{Number(item.price).toLocaleString('id-ID')} / pcs</span>}
+                  </div>
+                </a>
+              );
+            })}
           </div>
         </section>
       )}
@@ -440,12 +483,22 @@ export default function ProdukDetail({ brandName: initialBrandName }) {
         .product-quantity-button:disabled { cursor:not-allowed; opacity:.55; }
         .product-quantity-input { width:68px; height:44px; border:1px solid ${C.border}; border-radius:9px; text-align:center; font:inherit; font-size:16px; font-weight:700; }
         .product-add-to-cart { display:inline-flex; min-height:56px; align-items:center; justify-content:center; gap:9px; border:0; border-radius:10px; background:${C.accent}; color:#fff; font:inherit; font-size:var(--fs-lg); font-weight:700; cursor:pointer; }
-        .product-add-to-cart:hover, .product-admin-cta:hover { background:#16304f; }
+        .product-add-to-cart:hover { background:#16304f; }
         .product-marketplace-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
         .product-marketplace-link { display:flex; min-width:0; min-height:48px; align-items:center; gap:10px; padding:0 14px; border:1px solid ${C.border}; border-radius:10px; background:${C.white}; color:${C.ink}; font-size:var(--fs-md); font-weight:650; text-decoration:none; }
         .product-marketplace-link:hover { border-color:${C.accent}; background:#f8fafc; }
         .product-marketplace-link span:nth-last-child(1) { margin-left:auto; }
-        .product-admin-cta { display:flex; min-height:50px; align-items:center; justify-content:center; gap:9px; border-radius:9px; background:${C.accent}; color:#fff; font-size:var(--fs-md); font-weight:700; text-decoration:none; }
+        .product-admin-actions { grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); }
+        .product-admin-cta { display:flex; min-height:44px; padding:0 12px; align-items:center; justify-content:center; gap:8px; border:1px solid ${C.border}; border-radius:9px; background:${C.white}; color:${C.accent}; font-size:var(--fs-sm); font-weight:700; text-decoration:none; }
+        .product-admin-cta:hover { border-color:${C.accent}; background:#f3f6fa; }
+        .product-rec-grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; }
+        .product-rec-card { display:flex; flex-direction:column; border:1px solid ${C.border}; border-radius:10px; overflow:hidden; background:${C.white}; color:inherit; text-decoration:none; }
+        .product-rec-card:hover { border-color:${C.accent}; }
+        .product-rec-photo { width:100%; aspect-ratio:1; background:#edf1f4; overflow:hidden; }
+        .product-rec-body { padding:10px 12px; display:grid; gap:2px; }
+        .product-rec-cat { color:${C.muted}; font-size:var(--fs-xs); }
+        .product-rec-name { color:${C.ink}; font-size:var(--fs-md); font-weight:700; overflow-wrap:anywhere; }
+        .product-rec-price { color:${C.accent}; font-size:var(--fs-sm); font-weight:700; margin-top:2px; }
         .product-trust-item { min-height:56px; border-radius:8px !important; }
         .product-trust-item span { font-size:var(--fs-sm) !important; }
         .product-description-section { width:min(calc(100% - 32px),1200px) !important; }
@@ -460,6 +513,8 @@ export default function ProdukDetail({ brandName: initialBrandName }) {
           .product-detail-price { font-size:26px !important; }
           .product-detail-selection { padding:16px !important; }
           .product-description-section { width:min(calc(100% - 28px),480px) !important; margin-bottom:10px !important; }
+          .product-recommendations { width:min(calc(100% - 28px),480px) !important; }
+          .product-rec-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
         }
         @media(max-width:420px){
           .product-detail-layout { width:calc(100% - 24px) !important; }

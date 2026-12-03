@@ -121,7 +121,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
     }
     return images;
   }, [product.variant_color_images]);
-  const swatchEntries = useMemo(() => colors.slice(0, 3).map((color) => ({ color, path: colorImages.get(normalizeVariantColor(color)) || '' })), [colors, colorImages]);
+  const swatchEntries = useMemo(() => colors.slice(0, 5).map((color) => ({ color, path: colorImages.get(normalizeVariantColor(color)) || '' })), [colors, colorImages]);
   const [cardInView, setCardInView] = useState(false);
   const [dominantSwatches, setDominantSwatches] = useState({});
   const cardRef = useRef(null);
@@ -154,7 +154,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
     });
     return () => { active = false; };
   }, [cardInView, swatchEntries]);
-  const shownColors = colors.slice(0, 3);
+  const shownColors = colors.slice(0, 5);
   const hasVariants = Number(product.variant_count || 0) > 0 || colors.length > 0;
   return (
     <article ref={cardRef} className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
@@ -817,8 +817,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   return (
     <div className={catalogStyles.page}>
       {stockNotice && <div role="status" aria-live="polite" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 160, width: 'min(520px, calc(100% - 32px))', padding: '12px 16px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', fontSize: 14, fontWeight: 700, boxShadow: '0 8px 24px rgba(15,23,42,.16)' }}>{stockNotice}</div>}
-      <CatalogHeader brandName={brandName}>
+      <CatalogHeader home brandName={brandName}>
         {isResellerOrder && <a className={catalogStyles.desktopTool} href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>}
+        <a href="/faq" className={catalogStyles.textAction}>FAQ</a>
         <button type="button" onClick={() => { setCartStep('cart'); setCartOpen(true); }} className={catalogStyles.cartButton} aria-label="Buka keranjang">
           <I.cart aria-hidden="true" />
           <span aria-hidden="true">{cartPcs}</span>
@@ -1222,7 +1223,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-body { flex: 1 1 auto; min-width: 0; padding-top: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
         .pcard-category { min-height: 1.35em; }
         .pcard-body strong { font-size: var(--fs-md); line-height: 1.35; overflow-wrap: anywhere; }
-        .pcard-title { display: block; min-height: 2.7em; overflow: hidden; }
+        .pcard-title { display: block; overflow: hidden; }
         .pcard-title strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
         .pcard-price { min-height: 1.4em; color: var(--catalog-denim); font-size: var(--fs-md); }
         .pcard-market { display: flex; min-height: 34px; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 2px; }
