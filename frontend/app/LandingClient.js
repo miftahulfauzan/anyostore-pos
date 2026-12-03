@@ -891,6 +891,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       <CatalogFooter brandName={brandName}>
         {isResellerOrder && <a href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk reseller'}</a>}
+        <a href="/faq">FAQ &amp; Cara Pesan</a>
         <a href={`${APP_ORIGIN}/login`}>Masuk staf</a>
         {waPhones.map((ph, index) => (
           <a key={ph} href={waLink(ph, '')} target="_blank" rel="noopener noreferrer">WhatsApp{waPhones.length > 1 ? ` Admin ${index + 1}` : ''}</a>
