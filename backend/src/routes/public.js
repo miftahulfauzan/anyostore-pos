@@ -169,6 +169,19 @@ router.get('/products', async (req, res, next) => {
               (SELECT pp.transform FROM product_photos pp WHERE pp.product_id=p.id AND pp.variant_id IS NULL ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_transform,
               (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.is_active=TRUE) AS variant_count,
               (SELECT GROUP_CONCAT(DISTINCT pv.color ORDER BY pv.color SEPARATOR '|') FROM product_variants pv WHERE pv.product_id=p.id AND pv.is_active=TRUE AND pv.color IS NOT NULL AND pv.color<>'') AS variant_colors,
+              (SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                  'color', pv.color,
+                  'photo_path', (SELECT pp.path
+                    FROM product_variants pv_photo
+                    JOIN product_photos pp ON pp.variant_id=pv_photo.id AND pp.media_type='image'
+                    WHERE pv_photo.product_id=p.id AND pv_photo.is_active=TRUE AND pv_photo.color=pv.color
+                    ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1)
+                ))
+                FROM product_variants pv
+                WHERE pv.product_id=p.id AND pv.is_active=TRUE AND pv.color IS NOT NULL AND pv.color<>''
+                  AND NOT EXISTS (SELECT 1 FROM product_variants pv_first
+                    WHERE pv_first.product_id=pv.product_id AND pv_first.is_active=TRUE
+                      AND pv_first.color=pv.color AND pv_first.id<pv.id)) AS variant_color_images,
               (SELECT COALESCE(SUM(ws.quantity),0) FROM warehouse_stocks ws JOIN warehouses w ON w.id=ws.warehouse_id WHERE ws.product_id=p.id AND w.branch_id=p.branch_id AND ws.variant_id IS NULL) AS total_stock,
               (SELECT COALESCE(SUM(GREATEST(ws.quantity-COALESCE(ws.reserved_quantity,0),0)),0)
                  FROM warehouse_stocks ws JOIN warehouses w ON w.id=ws.warehouse_id

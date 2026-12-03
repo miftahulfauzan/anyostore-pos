@@ -7,6 +7,9 @@ import SafeImage from '../../components/SafeImage';
 import { marketplaceLinks } from '../../lib/marketplace';
 import { ShopeeMark, TikTokMark } from '../../lib/brand-icons';
 import { CatalogHeader } from '../../catalog/CatalogChrome';
+import { catalogPhotoSrc } from '../../catalog/photo';
+import { dominantImageColor } from '../../catalog/dominant-color';
+import { fallbackVariantSwatch, normalizeVariantColor } from '../../catalog/variant-color';
 import catalogStyles from '../../catalog/catalog.module.css';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
@@ -56,6 +59,8 @@ export default function ProdukDetail() {
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(4);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const [variantSwatches, setVariantSwatches] = useState({});
+  const [variantSearch, setVariantSearch] = useState('');
   const [added, setAdded] = useState(false);
   const [stockError, setStockError] = useState('');
   const [cartCount, setCartCount] = useState(0);
@@ -100,6 +105,24 @@ export default function ProdukDetail() {
     setCartCount(existingCart.reduce((s, i) => s + (Number(i.qty) || 0), 0));
   }, [product, hasMinimumOrder, minOrderQty]);
 
+  useEffect(() => {
+    setVariantSwatches({});
+    const variantPhotosByColor = new Map();
+    for (const variant of product?.variants || []) {
+      const key = normalizeVariantColor(variant.color);
+      if (key && variant.photo_path && !variantPhotosByColor.has(key)) variantPhotosByColor.set(key, variant.photo_path);
+    }
+    if (!variantPhotosByColor.size) return undefined;
+    let active = true;
+    Promise.all([...variantPhotosByColor].map(async ([color, path]) => [color, await dominantImageColor(catalogPhotoSrc(path))]))
+      .then((entries) => {
+        if (!active) return;
+        const resolved = Object.fromEntries(entries.filter(([, color]) => color));
+        if (Object.keys(resolved).length) setVariantSwatches((current) => ({ ...current, ...resolved }));
+      });
+    return () => { active = false; };
+  }, [product]);
+
   function addToCart() {
     if (!product) return;
     const sel = selectedVariant;
@@ -125,7 +148,7 @@ export default function ProdukDetail() {
       name: product.name,
       sku: product.sku,
       variantLabel: sel ? [sel.color, sel.size].filter(Boolean).join(' · ') : '',
-      price: Number(sel?.price > 0 ? sel.price : product.price ?? 0),
+      price: Number(product.price || 0),
       qty: Math.max(1, qty),
       photo: sel?.photo_path || product.media?.find((item) => item.media_type === 'image')?.path || null,
       availableStock: lineAvailableStock,
@@ -174,14 +197,15 @@ export default function ProdukDetail() {
 
   const media = product.media || [];
   const variants = product.variants || [];
-  const displayPrice = Number(selectedVariant?.price > 0 ? selectedVariant.price : product.price ?? 0);
+  const displayPrice = Number(product.price || 0);
   const productImages = media.filter((item) => item.media_type === 'image' && item.path);
   const productVideos = media.filter((item) => item.media_type === 'video' && item.path);
-  const imgs = [
+  const imgs = [...new Map([
     ...productImages.map((item) => ({ ...item, color: null })),
     ...productVideos.map((item) => ({ ...item, color: null })),
     ...variants.filter((v) => v.photo_path).map((v) => ({ path: v.photo_path, transform: v.photo_transform || null, color: v.color, media_type: 'image' })),
-  ];
+  ].map((item) => [item.path, item])).values()];
+  const filteredVariants = variants.filter((variant) => [variant.color, variant.size].filter(Boolean).join(' ').toLocaleLowerCase().includes(variantSearch.trim().toLocaleLowerCase()));
   const activeMedia = imgs[activeImg] || imgs[0] || null;
   const videoAspectRatio = activeMedia?.media_type === 'video' && videoDimensions?.path === activeMedia.path
     ? videoDimensions.aspectRatio
@@ -195,7 +219,7 @@ export default function ProdukDetail() {
   if (!waPhones.length && waPhone) waPhones.push(waPhone);
 
   return (
-    <div className={catalogStyles.page}>
+    <div className={`${catalogStyles.page} product-detail-page`}>
       <CatalogHeader brandHref={catalogHref}>
         {product.branch_name && <span className={`${catalogStyles.detailMeta} ${catalogStyles.desktopTool}`}>{product.branch_name}</span>}
         <a href={catalogHref} className={catalogStyles.textAction}>← Katalog</a>
@@ -205,10 +229,17 @@ export default function ProdukDetail() {
         </a>
       </CatalogHeader>
 
-      <main style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 28, alignItems: 'start' }}>
+      <nav className="product-breadcrumbs" aria-label="Breadcrumb">
+        <a href={catalogHref}>Beranda</a><span aria-hidden="true">›</span>
+        <a href={catalogHref}>Katalog</a><span aria-hidden="true">›</span>
+        <span>{product.category_name || 'Produk'}</span><span aria-hidden="true">›</span>
+        <strong aria-current="page">{product.name}</strong>
+      </nav>
+
+      <main className="product-detail-layout" style={{ maxWidth: 2140, width: 'calc(100% - 48px)', margin: '0 auto', padding: '22px 0 42px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 'clamp(24px, 4vw, 56px)', alignItems: 'start' }}>
         {/* gallery */}
-        <div style={{ display: 'grid', gap: 10 }} className="m-fade-up">
-          <div style={{ position: 'relative', width: isPortraitVideo ? `${videoAspectRatio * 100}%` : '100%', marginInline: 'auto', borderRadius: 0, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? videoAspectRatio : '1 / 1' }}>
+        <div className="product-detail-gallery m-fade-up" style={{ display: 'grid', gap: 10 }}>
+          <div className="product-detail-main-image" style={{ position: 'relative', width: isPortraitVideo ? `${videoAspectRatio * 100}%` : '100%', marginInline: 'auto', borderRadius: 8, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? videoAspectRatio : '1 / 1' }}>
             {activeMedia?.media_type === 'video' ? (
               <video
                 key={activeMedia.path}
@@ -231,7 +262,7 @@ export default function ProdukDetail() {
             )}
           </div>
           {imgs.length > 1 && (
-            <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
+            <div className="product-detail-thumbnails" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
               {imgs.map((m, i) => (
                 <button type="button" key={`${m.path}-${i}`} onClick={() => setActiveImg(i)} title={m.media_type === 'video' ? 'Putar video produk' : (m.color || `Foto ${i + 1}`)} aria-label={m.media_type === 'video' ? 'Tampilkan video produk' : `Tampilkan foto ${i + 1}${m.color ? `, ${m.color}` : ''}`} aria-pressed={i === activeImg} style={{ position: 'relative', flex: '0 0 56px', width: 56, height: 56, borderRadius: 0, overflow: 'hidden', border: i === activeImg ? `2px solid ${C.accent}` : `1px solid ${C.border}`, padding: 0, background: m.media_type === 'video' ? '#0b1020' : C.white }}>
                   {m.media_type === 'video' ? (
@@ -249,26 +280,32 @@ export default function ProdukDetail() {
         </div>
 
         {/* info */}
-        <div style={{ display: 'grid', gap: 16 }} className="m-fade-up">
-          <div>
+        <div className="product-detail-info m-fade-up" style={{ display: 'grid', gap: 16 }}>
+          <div className="product-detail-heading">
             <p style={{ margin: 0, color: C.muted, fontSize: 'var(--fs-xs)', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase' }}>{product.category_name || 'Denim'}</p>
-            <h1 style={{ margin: '6px 0 0', fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 26, fontWeight: 700, lineHeight: 1.2, color: C.ink }}>{product.name}</h1>
-            <p style={{ margin: '6px 0 0', color: C.muted, fontSize: 'var(--fs-md)' }}>{product.sku || ''}</p>
+            <h1 style={{ margin: '6px 0 0', fontSize: 30, fontWeight: 700, lineHeight: 1.2, color: C.ink }}>{product.name}</h1>
           </div>
 
-          <strong style={{ fontSize: 24, color: C.accent }}>Rp{displayPrice.toLocaleString('id-ID')}</strong>
+          <strong className="product-detail-price" style={{ fontSize: 30, color: C.accent }}>Rp{displayPrice.toLocaleString('id-ID')} <span>/ pcs</span></strong>
 
-          <div style={{ padding: 16, borderRadius: 10, background: C.white, border: `1px solid ${C.border}`, display: 'grid', gap: 14 }}>
+          <div className="product-detail-selection" style={{ padding: 20, borderRadius: 12, background: C.white, border: `1px solid ${C.border}`, display: 'grid', gap: 16 }}>
             {variants.length > 0 && (
               <div>
-                <strong style={{ fontSize: 'var(--fs-md)', color: C.ink }}>Pilih varian</strong>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-                  {variants.map((v) => {
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <strong style={{ fontSize: 'var(--fs-md)', color: C.ink }}>Pilih varian</strong>
+                  <span style={{ color: C.muted, fontSize: 'var(--fs-xs)' }}>{variants.length} pilihan</span>
+                </div>
+                {variants.length > 6 && <input className="product-variant-search" type="search" value={variantSearch} onChange={(event) => setVariantSearch(event.target.value)} placeholder="Cari warna atau ukuran" aria-label="Cari varian" />}
+                <div className={`product-variant-grid${variants.length > 6 ? ' is-scrollable' : ''}`}>
+                  {filteredVariants.map((v) => {
                     const active = v.id === selectedVariantId;
+                    const swatch = variantSwatches[normalizeVariantColor(v.color)] || fallbackVariantSwatch(v.color);
                     return (
                       <button
                         key={v.id}
                         type="button"
+                        className={`product-variant-option${active ? ' active' : ''}`}
+                        aria-pressed={active}
                         disabled={Number(v.available_stock || 0) <= 0}
                         onClick={() => {
                           setSelectedVariantId(v.id);
@@ -283,36 +320,36 @@ export default function ProdukDetail() {
                             if (idx >= 0) setActiveImg(idx);
                           }
                         }}
-                        style={{ padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${active ? C.accent : C.border}`, background: active ? C.accent : C.white, color: active ? '#fff' : C.ink, fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: Number(v.available_stock || 0) <= 0 ? 'not-allowed' : 'pointer', opacity: Number(v.available_stock || 0) <= 0 ? .5 : 1 }}
                       >
-                        {v.color || 'Varian'}
-                        {Number(v.price) > 0 && Number(v.price) !== Number(product.price) && <span style={{ display: 'block', fontSize: 'var(--fs-xs)', opacity: .85 }}>Rp{Number(v.price).toLocaleString('id-ID')}</span>}
+                        <span className="product-variant-swatch" style={{ background: swatch }} aria-hidden="true" />
+                        <span className="product-variant-label">{[v.color, v.size].filter(Boolean).join(' · ') || 'Varian'}</span>
                       </button>
                     );
                   })}
+                  {!filteredVariants.length && <p style={{ gridColumn: '1 / -1', margin: 0, color: C.muted, fontSize: 'var(--fs-sm)' }}>Varian tidak ditemukan.</p>}
                 </div>
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="product-quantity-row" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <strong style={{ fontSize: 'var(--fs-md)', color: C.ink, minWidth: 56 }}>Jumlah</strong>
-              <button type="button" onClick={() => { setQty((q) => Math.max(1, q - 1)); setStockError(''); }} aria-label="Kurangi jumlah" style={{ width: 36, height: 36, padding: 0, borderRadius: 8, border: 'none', background: C.accent, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><I.minus style={{ width: 16, height: 16 }} /></button>
-              <input type="number" min="1" max={selectedAvailableStock} value={qty} onChange={(e) => { setQty(Math.max(1, Math.min(selectedAvailableStock, Number(e.target.value) || 1))); setStockError(''); }} aria-label="Jumlah" style={{ width: 56, height: 36, textAlign: 'center', border: `1px solid ${C.border}`, borderRadius: 8, fontWeight: 700, fontSize: 15 }} />
-              <button type="button" disabled={qty >= selectedAvailableStock} onClick={() => setQty((q) => Math.min(selectedAvailableStock, q + 1))} aria-label="Tambah jumlah" style={{ width: 36, height: 36, padding: 0, borderRadius: 8, border: 'none', background: C.accent, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: qty >= selectedAvailableStock ? 'not-allowed' : 'pointer', opacity: qty >= selectedAvailableStock ? .55 : 1 }}><I.plus style={{ width: 16, height: 16 }} /></button>
+              <button type="button" onClick={() => { setQty((q) => Math.max(1, q - 1)); setStockError(''); }} aria-label="Kurangi jumlah" className="product-quantity-button"><I.minus style={{ width: 17, height: 17 }} /></button>
+              <input type="number" min="1" max={selectedAvailableStock} value={qty} onChange={(e) => { setQty(Math.max(1, Math.min(selectedAvailableStock, Number(e.target.value) || 1))); setStockError(''); }} aria-label="Jumlah" className="product-quantity-input" />
+              <button type="button" disabled={qty >= selectedAvailableStock} onClick={() => setQty((q) => Math.min(selectedAvailableStock, q + 1))} aria-label="Tambah jumlah" className="product-quantity-button"><I.plus style={{ width: 17, height: 17 }} /></button>
             </div>
 
             {stockError && <p role="alert" style={{ margin: '-8px 0 0', color: '#b91c1c', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{stockError}</p>}
-            <button type="button" onClick={addToCart} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, borderRadius: 10, border: 'none', background: C.accent, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+            <button type="button" onClick={addToCart} className="product-add-to-cart">
               {added ? <I.check style={{ width: 17, height: 17 }} /> : <I.cart style={{ width: 17, height: 17 }} />} {added ? 'Ditambahkan ke Keranjang' : 'Tambah ke Keranjang'}
             </button>
             {(market.shopee || market.tiktok) && (
-              <div style={{ display: 'grid', gap: 8, marginTop: 4 }}>
+              <div className="product-marketplace-grid" style={{ display: 'grid', gap: 8, marginTop: 4 }}>
                 {market.shopee && (
                   <a
                     href={market.shopee}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '0 14px', borderRadius: 12, border: '1px solid #f3d3c9', background: '#fff7f4', color: '#c43d16', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+                    className="product-marketplace-link shopee"
                   >
                     <ShopeeMark size={26} />
                     <span style={{ flex: 1 }}>Beli di Shopee</span>
@@ -324,7 +361,7 @@ export default function ProdukDetail() {
                     href={market.tiktok}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '0 14px', borderRadius: 12, border: '1px solid #d8dbe2', background: '#f7f8fa', color: '#111827', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+                    className="product-marketplace-link tiktok"
                   >
                     <TikTokMark size={26} />
                     <span style={{ flex: 1 }}>Beli di TikTok</span>
@@ -344,17 +381,17 @@ export default function ProdukDetail() {
           </div>
 
           {/* CTA */}
-          <div style={{ display: 'grid', gap: 8 }}>
+          <div className="product-admin-actions" style={{ display: 'grid', gap: 8 }}>
             {waPhones.map((ph, idx) => (
-              <a key={idx} href={waLink(ph, `Saya tertarik dengan ${product.name}. Link: /produk/${product.id}. Harga grosir, stok, warna ready?`)} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 8, background: C.accent, color: C.white, fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
+              <a key={idx} href={waLink(ph, `Saya tertarik dengan ${product.name}. Link: /produk/${product.id}. Harga grosir, stok, warna ready?`)} target="_blank" rel="noopener noreferrer" className="product-admin-cta">
                 <I.chat style={{ width: 16, height: 16 }} /> WA Admin {waPhones.length > 1 ? `${idx + 1}: ` : ''}{ph}
               </a>
             ))}
           </div>
           {/* trust strip */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
+          <div className="product-trust-strip" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
             {[{ icon: I.box, label: hasMinimumOrder ? `Min ${minOrderQty} pcs/model` : 'Tanpa minimum' }, { icon: I.truck, label: 'Kirim Nasional' }, { icon: I.store, label: 'Ready Stock' }].map((it, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 6, background: C.white, justifyContent: 'center' }}>
+              <div key={i} className="product-trust-item" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 6, background: C.white, justifyContent: 'center' }}>
                 <it.icon style={{ width: 15, height: 15, color: C.muted }} />
                 <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: C.ink }}>{it.label}</span>
               </div>
@@ -364,7 +401,7 @@ export default function ProdukDetail() {
       </main>
 
       {product.description && (
-        <section style={{ maxWidth: 1100, margin: '0 auto', padding: '0 16px 24px' }}>
+        <section className="product-description-section" style={{ maxWidth: 2140, width: 'calc(100% - 48px)', margin: '0 auto', padding: '0 0 40px' }}>
           <div style={{ padding: 20, borderRadius: 10, background: C.white, border: `1px solid ${C.border}` }}>
             <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700 }}>Deskripsi Produk</h2>
             <div style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.7, color: C.ink, whiteSpace: 'pre-wrap' }}>{product.description}</div>
@@ -375,14 +412,60 @@ export default function ProdukDetail() {
       <FloatingWA phones={waPhones} message={`Saya tertarik dengan ${product.name}. Harga grosir, stok, warna ready?`} />
 
       <style>{`
+        .product-breadcrumbs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:min(calc(100% - 48px),2140px); margin:0 auto; padding-top:16px; color:${C.muted}; font-size:var(--fs-sm); }
+        .product-breadcrumbs a { color:inherit; text-decoration:none; }
+        .product-breadcrumbs a:hover { color:${C.accent}; text-decoration:underline; }
+        .product-breadcrumbs strong { overflow:hidden; color:${C.ink}; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+        .product-detail-layout { min-width:0; }
+        .product-detail-gallery, .product-detail-info { min-width:0; }
+        .product-detail-main-image { aspect-ratio:1 / 1; }
+        .product-detail-thumbnails { scrollbar-width:thin; overscroll-behavior-x:contain; }
+        .product-detail-thumbnails button { flex:0 0 80px !important; width:80px !important; height:80px !important; border-radius:6px !important; cursor:pointer; }
+        .product-detail-heading h1 { letter-spacing:-.035em; }
+        .product-detail-price { display:flex; align-items:baseline; gap:8px; font-variant-numeric:tabular-nums; }
+        .product-detail-price span { color:${C.muted}; font-size:var(--fs-md); font-weight:500; }
+        .product-variant-search { width:100%; min-height:42px; margin-top:10px; padding:8px 12px; border:1px solid ${C.border}; border-radius:8px; background:${C.white}; color:${C.ink}; font:inherit; font-size:var(--fs-md); }
+        .product-variant-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
+        .product-variant-grid.is-scrollable { max-height:min(300px,38vh); overflow-y:auto; padding:1px 2px 1px 1px; overscroll-behavior:contain; }
+        .product-variant-option { display:flex; min-width:0; min-height:54px; align-items:center; gap:10px; padding:8px 10px; border:1px solid ${C.border}; border-radius:9px; background:${C.white}; color:${C.ink}; font:inherit; text-align:left; cursor:pointer; }
+        .product-variant-option:hover:not(:disabled) { border-color:${C.accent}; }
+        .product-variant-option.active { border:1.5px solid ${C.accent}; background:${C.accent}; color:#fff; }
+        .product-variant-option:disabled { cursor:not-allowed; opacity:.48; }
+        .product-variant-swatch { display:block; width:28px; height:28px; flex:0 0 28px; border:1px solid rgba(25,33,39,.22); border-radius:50%; box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
+        .product-variant-option.active .product-variant-swatch { border:2px solid #fff; }
+        .product-variant-label { min-width:0; overflow:hidden; font-size:var(--fs-sm); font-weight:650; line-height:1.3; text-overflow:ellipsis; }
+        .product-quantity-row { flex-wrap:wrap; }
+        .product-quantity-button { display:inline-flex; width:44px; height:44px; flex:0 0 44px; align-items:center; justify-content:center; padding:0; border:0; border-radius:9px; background:${C.accent}; color:#fff; cursor:pointer; }
+        .product-quantity-button:disabled { cursor:not-allowed; opacity:.55; }
+        .product-quantity-input { width:68px; height:44px; border:1px solid ${C.border}; border-radius:9px; text-align:center; font:inherit; font-size:16px; font-weight:700; }
+        .product-add-to-cart { display:inline-flex; min-height:56px; align-items:center; justify-content:center; gap:9px; border:0; border-radius:10px; background:${C.accent}; color:#fff; font:inherit; font-size:var(--fs-lg); font-weight:700; cursor:pointer; }
+        .product-add-to-cart:hover, .product-admin-cta:hover { background:#16304f; }
+        .product-marketplace-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .product-marketplace-link { display:flex; min-width:0; min-height:48px; align-items:center; gap:10px; padding:0 14px; border:1px solid ${C.border}; border-radius:10px; background:${C.white}; color:${C.ink}; font-size:var(--fs-md); font-weight:650; text-decoration:none; }
+        .product-marketplace-link:hover { border-color:${C.accent}; background:#f8fafc; }
+        .product-marketplace-link span:nth-last-child(1) { margin-left:auto; }
+        .product-admin-cta { display:flex; min-height:50px; align-items:center; justify-content:center; gap:9px; border-radius:9px; background:${C.accent}; color:#fff; font-size:var(--fs-md); font-weight:700; text-decoration:none; }
+        .product-trust-item { min-height:56px; border-radius:8px !important; }
+        .product-trust-item span { font-size:var(--fs-sm) !important; }
+        .product-description-section { width:min(calc(100% - 32px),520px) !important; }
+        .product-description-section > div { padding:18px !important; border-radius:12px !important; }
+        @media(max-width:900px){ .product-detail-layout { gap:24px !important; } }
         @media(max-width:720px){
-          main{ grid-template-columns:1fr !important; padding: 16px 14px 28px; }
-          main > div:first-child{ max-width: 480px; margin: 0 auto; width: 100%; }
-          main > div:last-child{ max-width: 480px; margin: 0 auto; width: 100%; }
+          .product-breadcrumbs { width:min(calc(100% - 28px),480px); padding-top:12px; gap:6px; font-size:var(--fs-xs); }
+          .product-detail-layout { width:min(calc(100% - 28px),480px) !important; grid-template-columns:1fr !important; gap:22px !important; padding:16px 0 28px !important; }
+          .product-detail-gallery, .product-detail-info { width:100%; }
+          .product-detail-thumbnails button { flex-basis:64px !important; width:64px !important; height:64px !important; }
+          .product-detail-heading h1 { font-size:26px !important; }
+          .product-detail-price { font-size:26px !important; }
+          .product-detail-selection { padding:16px !important; }
+          .product-description-section { margin-bottom:10px !important; }
         }
         @media(max-width:420px){
-          main > div:last-child > div:last-child{ grid-template-columns:1fr !important; }
-          main > div:last-child h1{ font-size: 22px; }
+          .product-detail-layout { width:calc(100% - 24px) !important; }
+          .product-variant-grid { grid-template-columns:1fr; }
+          .product-marketplace-grid { grid-template-columns:1fr; }
+          .product-trust-strip { grid-template-columns:1fr !important; }
+          .product-detail-heading h1 { font-size:23px !important; }
         }
       `}</style>
     </div>

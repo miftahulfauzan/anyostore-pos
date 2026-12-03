@@ -6,6 +6,8 @@ import { ShopeeMark, TikTokMark } from './lib/brand-icons';
 import SafeImage from './components/SafeImage';
 import { APP_ORIGIN, CatalogFooter, CatalogHeader } from './catalog/CatalogChrome';
 import { catalogApi as api, catalogPhotoSrc, photoStyle } from './catalog/photo';
+import { dominantImageColor } from './catalog/dominant-color';
+import { fallbackVariantSwatch, normalizeVariantColor } from './catalog/variant-color';
 import catalogStyles from './catalog/catalog.module.css';
 
 const T = {
@@ -42,21 +44,15 @@ function parsePhotos(paths) {
   if (!paths) return [];
   return String(paths).split('||').filter(Boolean).map((p) => ({ path: p.trim() }));
 }
-function colorSwatchColor(color) {
-  const value = String(color || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (/stripe|strip|salur/.test(value)) return 'repeating-linear-gradient(45deg, #1e3a5f 0 3px, #fff 3px 6px)';
-  if (/navy|dongker/.test(value)) return '#1e3a5f';
-  if (/light blue|sky blue|biru muda/.test(value)) return '#8cb9d4';
-  if (/denim|jeans/.test(value)) return '#6386a4';
-  if (/blue|biru/.test(value)) return '#426b91';
-  if (/white|putih|ivory|cream|krem/.test(value)) return '#f5f1e8';
-  if (/black|hitam/.test(value)) return '#262a2e';
-  if (/gray|grey|abu/.test(value)) return '#8c9298';
-  if (/red|merah|maroon/.test(value)) return '#a94a50';
-  if (/pink|merah muda/.test(value)) return '#d38b9b';
-  if (/brown|coklat|khaki|tan|mocha/.test(value)) return '#94745f';
-  if (/green|hijau|olive/.test(value)) return '#71816b';
-  return '#8292a1';
+function parseVariantColorImages(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string' || !value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   const photos = useMemo(() => {
@@ -116,11 +112,52 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
     clearTimeout(ignoreSwipeClickTimer.current);
   }, []);
   const photo = photos[photoIdx] || photos[0];
-  const colors = [...new Map(String(product.variant_colors || '').split('|').map((color) => color.trim()).filter(Boolean).map((color) => [color.toLocaleLowerCase(), color])).values()];
+  const colors = useMemo(() => [...new Map(String(product.variant_colors || '').split('|').map((color) => color.trim()).filter(Boolean).map((color) => [normalizeVariantColor(color), color])).values()], [product.variant_colors]);
+  const colorImages = useMemo(() => {
+    const images = new Map();
+    for (const entry of parseVariantColorImages(product.variant_color_images)) {
+      const key = normalizeVariantColor(entry?.color);
+      if (key && entry?.photo_path && !images.has(key)) images.set(key, entry.photo_path);
+    }
+    return images;
+  }, [product.variant_color_images]);
+  const swatchEntries = useMemo(() => colors.slice(0, 3).map((color) => ({ color, path: colorImages.get(normalizeVariantColor(color)) || '' })), [colors, colorImages]);
+  const [cardInView, setCardInView] = useState(false);
+  const [dominantSwatches, setDominantSwatches] = useState({});
+  const cardRef = useRef(null);
+  useEffect(() => {
+    const element = cardRef.current;
+    if (!element) return undefined;
+    if (typeof IntersectionObserver === 'undefined') {
+      setCardInView(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setCardInView(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '320px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!cardInView) return undefined;
+    let active = true;
+    Promise.all(swatchEntries.map(async ({ color, path }) => [
+      normalizeVariantColor(color),
+      path ? await dominantImageColor(catalogPhotoSrc(path)) : null,
+    ])).then((results) => {
+      if (!active) return;
+      const resolved = Object.fromEntries(results.filter(([, color]) => color));
+      if (Object.keys(resolved).length) setDominantSwatches((current) => ({ ...current, ...resolved }));
+    });
+    return () => { active = false; };
+  }, [cardInView, swatchEntries]);
   const shownColors = colors.slice(0, 3);
   const hasVariants = Number(product.variant_count || 0) > 0 || colors.length > 0;
   return (
-    <article className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
+    <article ref={cardRef} className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
       <a
         href={`/produk/${product.id}`}
         className={`${catalogStyles.photo} pcard-img`}
@@ -153,7 +190,10 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
         <a href={`/produk/${product.id}`} className="pcard-title"><strong>{product.name}</strong></a>
         <span className="pcard-price">{fmtRp(product.price)} / pcs</span>
         <div className="pcard-colors" role={colors.length || hasVariants ? 'img' : undefined} aria-label={colors.length ? `Warna tersedia: ${colors.join(', ')}` : hasVariants ? 'Varian produk tersedia' : undefined}>
-          {shownColors.map((color) => <span key={color} className="pcard-swatch" style={{ background: colorSwatchColor(color) }} title={color} aria-label={`Warna ${color}`} />)}
+          {shownColors.map((color) => {
+            const sampled = dominantSwatches[normalizeVariantColor(color)];
+            return <span key={color} className="pcard-swatch" style={{ background: sampled || fallbackVariantSwatch(color) }} title={color} aria-label={`Warna ${color}`} />;
+          })}
           {colors.length === 1 && <span className="pcard-color-label">{colors[0]}</span>}
           {colors.length > 1 && colors.length <= 3 && <span className="pcard-color-label">{colors.length} warna</span>}
           {colors.length > 3 && <span className="pcard-color-label">+{colors.length - 3}</span>}
@@ -834,14 +874,17 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       {cartOpen && (
         <div onClick={() => setCartOpen(false)} role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 120, padding: 12, backdropFilter: 'blur(4px)' }}>
           <div onClick={(e) => e.stopPropagation()} className={`wa-modal-in${isResellerOrder ? ' reseller-cart-dialog' : ''}`} style={{ background: T.card, borderRadius: 10, maxWidth: 480, width: '100%', maxHeight: 'min(860px, 94vh)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 8px' }}>
+            <div className="reseller-cart-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 8px' }}>
               <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>Keranjang <span style={{ color: T.muted, fontWeight: 500, fontSize: 'var(--fs-md)' }}>{cartPcs} pcs</span></h3>
-              <button type="button" onClick={() => setCartOpen(false)} aria-label="Tutup" style={{ width: 34, height: 34, padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
+              <button type="button" onClick={() => setCartOpen(false)} aria-label="Tutup" className="reseller-cart-close" style={{ width: 34, height: 34, padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
             </div>
 
-            {isResellerOrder && <div style={{ display: 'flex', gap: 6, padding: '0 18px 10px' }}>
-              {[['cart', '1. Keranjang'], ['address', '2. Alamat'], ['review', '3. Review']].map(([key, label]) => (
-                <button key={key} type="button" onClick={() => setCartStep(key)} disabled={key !== 'cart' && !cart.length} style={{ flex: 1, minHeight: 30, padding: '4px 6px', borderRadius: 99, border: `1px solid ${cartStep === key ? T.blue : T.border}`, background: cartStep === key ? 'rgba(30,58,95,.08)' : T.card, color: cartStep === key ? T.blue : T.muted, fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>{label}</button>
+            {isResellerOrder && <div className="reseller-stepper">
+              {[["cart", 'Keranjang'], ["address", 'Alamat'], ["review", 'Review']].map(([key, label], index) => (
+                <button key={key} type="button" onClick={() => setCartStep(key)} disabled={key !== 'cart' && !cart.length} className={`reseller-step${cartStep === key ? ' active' : ''}`} aria-current={cartStep === key ? 'step' : undefined}>
+                  <span className="reseller-step-number">{index + 1}</span>
+                  <span className="reseller-step-label" data-pwa-prefix={`${index + 1}. `}>{label}</span>
+                </button>
               ))}
             </div>}
 
@@ -958,6 +1001,12 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                     {buyer.note && <span>Catatan: {buyer.note}</span>}
                   </div>
 
+                  <button type="button" onClick={sendOrder} disabled={orderChecking} className="reseller-review-help reseller-review-help-web">
+                    <I.chat style={{ width: 16, height: 16 }} />
+                    <span>Butuh bantuan? Chat Admin via WhatsApp</span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+
                   {isResellerOrder && paymentInfo && (
                     <div className="reseller-payment-methods" style={{ display: 'grid', gap: 8, padding: '10px 12px', border: `1px solid ${T.border}`, borderRadius: 8 }}>
                       <strong style={{ fontSize: 12.5, color: T.black }}>Pembayaran</strong>
@@ -999,7 +1048,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
               )}
             </div>
 
-            <div style={{ flex: '0 0 auto', borderTop: `1px solid ${T.border}`, padding: '12px 18px 16px', display: 'flex', gap: 10 }}>
+            <div className="reseller-cart-footer" style={{ flex: '0 0 auto', borderTop: `1px solid ${T.border}`, padding: '12px 18px 16px', display: 'flex', gap: 10 }}>
               {cartStep === 'cart' && !isResellerOrder && (
                 <>
                   <button type="button" onClick={clearCart} disabled={!cart.length} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', minWidth: 108 }}>Kosongkan</button>
@@ -1021,16 +1070,10 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
               {cartStep === 'review' && isResellerOrder && (
                 <>
                   <button type="button" onClick={() => setCartStep('address')} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', minWidth: 96 }}>Kembali</button>
-                  {isResellerOrder ? (
-                    <>
-                      <button type="button" onClick={sendOrder} disabled={!cart.length || orderChecking} className="pcard-btn secondary" style={{ flex: '0 0 auto', width: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 }}><I.chat style={{ width: 15, height: 15 }} /> WhatsApp</button>
-                      <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || systemBusy} className="pcard-btn primary" style={{ flex: 1, width: 'auto', minHeight: 44 }}>
-                        {systemBusy ? 'Mengirim…' : 'Kirim Pesanan ke Sistem'}
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" onClick={sendOrder} disabled={!cart.length || hasMinimumWarning || orderChecking} className="pcard-btn primary" style={{ flex: 1, width: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44 }}><I.chat style={{ width: 15, height: 15 }} /> {orderChecking ? 'Memeriksa stok…' : 'Chat Pesanan via WhatsApp'}</button>
-                  )}
+                  <button type="button" onClick={sendOrder} disabled={!cart.length || orderChecking} className="pcard-btn secondary reseller-review-whatsapp" style={{ flex: '0 0 auto', width: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 }}><I.chat style={{ width: 15, height: 15 }} /> WhatsApp</button>
+                  <button type="button" onClick={sendOrderToSystem} disabled={!cart.length || systemBusy} className="pcard-btn primary" style={{ flex: 1, width: 'auto', minHeight: 44 }}>
+                    {systemBusy ? 'Mengirim…' : 'Kirim Pesanan ke Sistem'}
+                  </button>
                 </>
               )}
             </div>
@@ -1085,7 +1128,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                         <button key={variant.id} type="button" aria-pressed={active} onClick={() => setPickVariantId(variant.id)} className={`variant-picker-option${active ? ' active' : ''}`} title={label}>
                           {variant.photo_path
                             ? <img src={catalogPhotoSrc(variant.photo_path)} alt="" className="variant-picker-photo" />
-                            : <span className="variant-picker-photo variant-picker-swatch" style={{ background: colorSwatchColor(variant.color) }} aria-hidden="true" />}
+                            : <span className="variant-picker-photo variant-picker-swatch" style={{ background: fallbackVariantSwatch(variant.color) }} aria-hidden="true" />}
                           <span className="variant-picker-label">{label}</span>
                         </button>
                       );
@@ -1210,9 +1253,30 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .reseller-payment-options { display: grid; min-width: 0; gap: 8px; }
         .reseller-payment-qr { display: block; }
         .reseller-payment-accounts { min-width: 0; }
+        .reseller-stepper { display: flex; gap: 6px; padding: 0 18px 10px; }
+        .reseller-step { display: flex; min-width: 0; min-height: 30px; flex: 1; align-items: center; justify-content: center; gap: 4px; padding: 4px 6px; border: 1px solid ${T.border}; border-radius: 99px; background: ${T.card}; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 800; cursor: pointer; }
+        .reseller-step.active { border-color: ${T.blue}; background: rgba(30,58,95,.08); color: ${T.blue}; }
+        .reseller-step:disabled { cursor: not-allowed; opacity: .55; }
+        .reseller-step-number { display: none; }
+        .reseller-step-label::before { content: attr(data-pwa-prefix); }
+        .reseller-review-help { display:none; min-height:40px; align-items:center; gap:8px; padding:6px 2px; border:0; border-top:1px solid ${T.border}; background:transparent; color:${T.muted}; font:inherit; font-size:var(--fs-xs); text-align:left; cursor:pointer; }
+        .reseller-review-help span:nth-child(2) { flex:1; }
+        .reseller-review-help svg, .reseller-review-help span:last-child { color:#16a34a; }
+        .reseller-review-help:disabled { cursor:wait; opacity:.6; }
         @media (display-mode: browser) {
-          .reseller-cart-dialog { height: min(860px, 94vh); max-height: min(860px, 94vh); }
+          .reseller-cart-dialog { box-sizing: border-box; height: min(860px, 94vh); height: min(860px, 94dvh); max-height: min(860px, 94vh); max-height: min(860px, 94dvh); }
           .reseller-cart-body { min-height: 0 !important; }
+          .reseller-cart-footer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)) !important; }
+          .reseller-cart-close { width: 44px !important; height: 44px !important; }
+          .reseller-review-help-web { display:flex; }
+          .reseller-review-whatsapp { display:none !important; }
+          .reseller-stepper { gap: 0; padding-bottom: 14px; }
+          .reseller-step { position: relative; display: flex; min-height: 52px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 0 4px; border: 0; border-radius: 0; background: transparent; color: ${T.muted}; font-size: var(--fs-xs); }
+          .reseller-step.active { background: transparent; color: ${T.black}; }
+          .reseller-step-number { position: relative; z-index: 1; display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid ${T.border}; border-radius: 50%; background: ${T.card}; color: ${T.muted}; }
+          .reseller-step.active .reseller-step-number { border-color: ${T.blue}; background: ${T.blue}; color: #fff; }
+          .reseller-step-label::before { content: none; }
+          .reseller-step:not(:last-child)::after { position: absolute; top: 12px; left: calc(50% + 14px); right: calc(-50% + 14px); height: 1px; background: ${T.border}; content: ''; }
         }
         @media (display-mode: browser) and (min-width: 480px) {
           .reseller-payment-options.with-bank { grid-template-columns: 110px minmax(0, 1fr); align-items: start; }
