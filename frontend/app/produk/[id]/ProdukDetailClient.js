@@ -335,7 +335,7 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
                           <SafeImage
                             src={catalogPhotoSrc(v.photo_path)}
                             alt={v.color || 'Varian'}
-                            style={{ width: 32, height: 32, borderRadius: 6, objectFit: 'cover', flex: '0 0 32px', background: '#edf1f4', border: active ? '1.5px solid #fff' : `1px solid ${C.border}` }}
+                            style={{ width: 32, height: 32, borderRadius: 6, objectFit: 'cover', flex: '0 0 32px', background: '#edf1f4', border: active ? `1.5px solid ${C.accent}` : `1px solid ${C.border}` }}
                           />
                         ) : (
                           <span className="product-variant-swatch" style={{ background: swatch }} aria-hidden="true" />
@@ -349,17 +349,21 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
               </div>
             )}
 
-            <div className="product-quantity-row" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <strong style={{ fontSize: 'var(--fs-md)', color: C.ink, minWidth: 56 }}>Jumlah</strong>
-              <button type="button" onClick={() => { setQty((q) => Math.max(1, q - 1)); setStockError(''); }} aria-label="Kurangi jumlah" className="product-quantity-button"><I.minus style={{ width: 17, height: 17 }} /></button>
-              <input type="number" min="1" max={selectedAvailableStock} value={qty} onChange={(e) => { setQty(Math.max(1, Math.min(selectedAvailableStock, Number(e.target.value) || 1))); setStockError(''); }} aria-label="Jumlah" className="product-quantity-input" />
-              <button type="button" disabled={qty >= selectedAvailableStock} onClick={() => setQty((q) => Math.min(selectedAvailableStock, q + 1))} aria-label="Tambah jumlah" className="product-quantity-button"><I.plus style={{ width: 17, height: 17 }} /></button>
+            <div className="product-cta-row">
+              <div className="product-quantity-pill">
+                <button type="button" onClick={() => { setQty((q) => Math.max(1, q - 1)); setStockError(''); }} aria-label="Kurangi jumlah" className="product-quantity-button"><I.minus style={{ width: 16, height: 16 }} /></button>
+                <input type="number" min="1" max={selectedAvailableStock} value={qty} onChange={(e) => { setQty(Math.max(1, Math.min(selectedAvailableStock, Number(e.target.value) || 1))); setStockError(''); }} aria-label="Jumlah" className="product-quantity-input" />
+                <button type="button" disabled={qty >= selectedAvailableStock} onClick={() => setQty((q) => Math.min(selectedAvailableStock, q + 1))} aria-label="Tambah jumlah" className="product-quantity-button"><I.plus style={{ width: 16, height: 16 }} /></button>
+              </div>
+              <button type="button" onClick={addToCart} className="product-add-to-cart">
+                <span className="product-add-cart-icon" aria-hidden="true">
+                  {added ? <I.check style={{ width: 16, height: 16 }} /> : <I.cart style={{ width: 16, height: 16 }} />}
+                </span>
+                <span>{added ? 'Ditambahkan ke Keranjang' : 'Tambah ke Keranjang'}</span>
+              </button>
             </div>
 
             {stockError && <p role="alert" style={{ margin: '-8px 0 0', color: '#b91c1c', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{stockError}</p>}
-            <button type="button" onClick={addToCart} className="product-add-to-cart">
-              {added ? <I.check style={{ width: 17, height: 17 }} /> : <I.cart style={{ width: 17, height: 17 }} />} {added ? 'Ditambahkan ke Keranjang' : 'Tambah ke Keranjang'}
-            </button>
             {(market.shopee || market.tiktok) && (
               <div className="product-marketplace-grid" style={{ display: 'grid', gap: 8, marginTop: 4 }}>
                 {market.shopee && (
@@ -399,19 +403,27 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
           </div>
 
           {/* CTA */}
-          <div className="product-admin-actions" style={{ display: 'grid', gap: 8 }}>
-            {waPhones.map((ph, idx) => (
-              <a key={idx} href={waLink(ph, `Saya tertarik dengan ${product.name}. Link: /produk/${product.id}. Harga grosir, stok, warna ready?`)} target="_blank" rel="noopener noreferrer" className="product-admin-cta">
-                <I.chat style={{ width: 16, height: 16 }} /> WA Admin {waPhones.length > 1 ? `${idx + 1}: ` : ''}{ph}
-              </a>
-            ))}
-          </div>
+          {waPhones.length > 0 && (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: C.muted }}>Tanya stok atau order via WhatsApp</span>
+              <div className="product-admin-actions" style={{ display: 'grid', gap: 8 }}>
+                {waPhones.map((ph, idx) => (
+                  <a key={idx} href={waLink(ph, `Saya tertarik dengan ${product.name}. Link: /produk/${product.id}. Harga grosir, stok, warna ready?`)} target="_blank" rel="noopener noreferrer" className="product-admin-cta">
+                    <span className="product-admin-label">
+                      <I.chat style={{ width: 14, height: 14 }} /> {waPhones.length > 1 ? `Admin ${idx + 1}` : 'WA Admin'}
+                    </span>
+                    <span className="product-admin-phone">{ph}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
           {/* trust strip */}
-          <div className="product-trust-strip" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
+          <div className="product-trust-strip" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 14px', paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
             {[{ icon: I.box, label: hasMinimumOrder ? `Min ${minOrderQty} pcs/model` : 'Tanpa minimum' }, { icon: I.truck, label: 'Kirim Nasional' }, { icon: I.store, label: 'Ready Stock' }].map((it, i) => (
-              <div key={i} className="product-trust-item" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 6, background: C.white, justifyContent: 'center' }}>
-                <it.icon style={{ width: 15, height: 15, color: C.muted }} />
-                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: C.ink }}>{it.label}</span>
+              <div key={i} className="product-trust-item" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <it.icon style={{ width: 14, height: 14, color: C.muted }} />
+                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: C.muted }}>{it.label}</span>
               </div>
             ))}
           </div>
@@ -471,26 +483,33 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
         .product-variant-search { width:100%; min-height:42px; margin-top:10px; padding:8px 12px; border:1px solid ${C.border}; border-radius:8px; background:${C.white}; color:${C.ink}; font:inherit; font-size:var(--fs-md); }
         .product-variant-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
         .product-variant-grid.is-scrollable { max-height:min(300px,38vh); overflow-y:auto; padding:1px 2px 1px 1px; overscroll-behavior:contain; }
-        .product-variant-option { display:flex; min-width:0; min-height:54px; align-items:center; gap:10px; padding:8px 10px; border:1px solid ${C.border}; border-radius:9px; background:${C.white}; color:${C.ink}; font:inherit; text-align:left; cursor:pointer; }
+        .product-variant-option { display:flex; min-width:0; min-height:54px; align-items:center; gap:10px; padding:8px 10px; border:1px solid ${C.border}; border-radius:10px; background:${C.white}; color:${C.ink}; font:inherit; text-align:left; cursor:pointer; transition:border-color .15s ease, background .15s ease; }
         .product-variant-option:hover:not(:disabled) { border-color:${C.accent}; }
-        .product-variant-option.active { border:1.5px solid ${C.accent}; background:${C.accent}; color:#fff; }
+        .product-variant-option.active { border:2px solid ${C.accent}; background:#edf1f4; color:${C.ink}; }
         .product-variant-option:disabled { cursor:not-allowed; opacity:.48; }
         .product-variant-swatch { display:block; width:28px; height:28px; flex:0 0 28px; border:1px solid rgba(25,33,39,.22); border-radius:50%; box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
-        .product-variant-option.active .product-variant-swatch { border:2px solid #fff; }
+        .product-variant-option.active .product-variant-swatch { border:2px solid ${C.accent}; }
         .product-variant-label { min-width:0; overflow:hidden; font-size:var(--fs-sm); font-weight:650; line-height:1.3; text-overflow:ellipsis; }
-        .product-quantity-row { flex-wrap:wrap; }
-        .product-quantity-button { display:inline-flex; width:44px; height:44px; flex:0 0 44px; align-items:center; justify-content:center; padding:0; border:0; border-radius:9px; background:${C.accent}; color:#fff; cursor:pointer; }
-        .product-quantity-button:disabled { cursor:not-allowed; opacity:.55; }
-        .product-quantity-input { width:68px; height:44px; border:1px solid ${C.border}; border-radius:9px; text-align:center; font:inherit; font-size:16px; font-weight:700; }
-        .product-add-to-cart { display:inline-flex; min-height:56px; align-items:center; justify-content:center; gap:9px; border:0; border-radius:10px; background:${C.accent}; color:#fff; font:inherit; font-size:var(--fs-lg); font-weight:700; cursor:pointer; }
+        .product-cta-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+        .product-quantity-pill { display:inline-flex; align-items:center; height:48px; border:1px solid ${C.border}; border-radius:999px; background:${C.white}; overflow:hidden; flex:0 0 auto; }
+        .product-quantity-button { display:inline-flex; width:42px; height:100%; align-items:center; justify-content:center; padding:0; border:0; background:transparent; color:${C.accent}; cursor:pointer; }
+        .product-quantity-button:hover:not(:disabled) { background:#edf1f4; }
+        .product-quantity-button:disabled { cursor:not-allowed; opacity:.45; }
+        .product-quantity-input { width:46px; height:100%; padding:0; border:0; border-inline:1px solid ${C.border}; background:${C.white}; color:${C.ink}; text-align:center; font:inherit; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; -moz-appearance:textfield; appearance:textfield; }
+        .product-quantity-input::-webkit-inner-spin-button,
+        .product-quantity-input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+        .product-add-to-cart { flex:1 1 200px; display:inline-flex; min-height:48px; padding:0 20px; align-items:center; justify-content:center; gap:10px; border:0; border-radius:999px; background:${C.accent}; color:#fff; font:inherit; font-size:var(--fs-md); font-weight:700; cursor:pointer; }
         .product-add-to-cart:hover { background:#16304f; }
+        .product-add-cart-icon { width:28px; height:28px; border-radius:50%; background:rgba(255,255,255,.16); display:inline-flex; align-items:center; justify-content:center; flex:0 0 28px; }
         .product-marketplace-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
         .product-marketplace-link { display:flex; min-width:0; min-height:48px; align-items:center; gap:10px; padding:0 14px; border:1px solid ${C.border}; border-radius:10px; background:${C.white}; color:${C.ink}; font-size:var(--fs-md); font-weight:650; text-decoration:none; }
         .product-marketplace-link:hover { border-color:${C.accent}; background:#f8fafc; }
         .product-marketplace-link span:nth-last-child(1) { margin-left:auto; }
-        .product-admin-actions { grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); }
-        .product-admin-cta { display:flex; min-height:44px; padding:0 12px; align-items:center; justify-content:center; gap:8px; border:1px solid ${C.border}; border-radius:9px; background:${C.white}; color:${C.accent}; font-size:var(--fs-sm); font-weight:700; text-decoration:none; }
+        .product-admin-actions { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+        .product-admin-cta { display:flex; flex-direction:column; min-height:50px; padding:8px 10px; align-items:center; justify-content:center; gap:2px; border:1px solid ${C.border}; border-radius:10px; background:${C.white}; color:${C.accent}; text-decoration:none; text-align:center; }
         .product-admin-cta:hover { border-color:${C.accent}; background:#f3f6fa; }
+        .product-admin-label { display:inline-flex; align-items:center; gap:5px; font-size:var(--fs-xs); font-weight:700; color:${C.accent}; }
+        .product-admin-phone { font-size:var(--fs-xs); font-weight:600; color:${C.muted}; font-variant-numeric:tabular-nums; }
         .product-rec-grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; }
         .product-rec-card { display:flex; flex-direction:column; border:1px solid ${C.border}; border-radius:10px; overflow:hidden; background:${C.white}; color:inherit; text-decoration:none; }
         .product-rec-card:hover { border-color:${C.accent}; }
@@ -499,8 +518,6 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
         .product-rec-cat { color:${C.muted}; font-size:var(--fs-xs); }
         .product-rec-name { color:${C.ink}; font-size:var(--fs-md); font-weight:700; overflow-wrap:anywhere; }
         .product-rec-price { color:${C.accent}; font-size:var(--fs-sm); font-weight:700; margin-top:2px; }
-        .product-trust-item { min-height:56px; border-radius:8px !important; }
-        .product-trust-item span { font-size:var(--fs-sm) !important; }
         .product-description-section { width:min(calc(100% - 32px),1200px) !important; }
         .product-description-section > div { padding:18px !important; border-radius:12px !important; }
         @media(max-width:900px){ .product-detail-layout { gap:24px !important; } }
@@ -520,7 +537,7 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
           .product-detail-layout { width:calc(100% - 24px) !important; }
           .product-variant-grid { grid-template-columns:1fr; }
           .product-marketplace-grid { grid-template-columns:1fr; }
-          .product-trust-strip { grid-template-columns:1fr !important; }
+          .product-admin-actions { grid-template-columns:1fr !important; }
           .product-detail-heading h1 { font-size:23px !important; }
         }
       `}</style>
