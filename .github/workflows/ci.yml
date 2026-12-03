@@ -80,17 +80,79 @@ jobs:
         run: npm run check --prefix shopee-dashboard
         working-directory: .
       - run: npm run lint
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
       - name: Test release gating, health checks and workflow YAML
         run: node --test ../scripts/deploy/test/*.test.cjs
       - name: Test stock dashboard dates and refresh
         run: node --test test/dashboard-movement-dates.test.cjs
       - name: Run frontend regression tests
         run: node --test test/*.test.cjs
-      - run: npm run e2e
       - run: npm run build
         env:
           RELEASE_SHA: ${{ github.sha }}
           NEXT_PUBLIC_RELEASE_SHA: ${{ github.sha }}
       - run: npm audit --omit=dev
+
+  frontend-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - run: npm run e2e
+
+  docker-images:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            extra_build_args: ''
+          - service: frontend
+            extra_build_args: 'NEXT_PUBLIC_API_URL=/api'
+          - service: shopee-dashboard
+            extra_build_args: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push ${{ matrix.service }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile.production
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/anyostore-pos-${{ matrix.service }}:${{ github.sha }}
+          build-args: |
+            RELEASE_SHA=${{ github.sha }}
+            ${{ matrix.extra_build_args }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}

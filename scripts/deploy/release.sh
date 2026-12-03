@@ -140,9 +140,38 @@ wait_healthy() {
   fail "Health timeout waiting for: $*"
 }
 
-# Start the database while the app images build. Image tags retain rollback candidates.
+# Start the database while the app images are pulled (or built on fallback). Image tags retain rollback candidates.
 compose up -d db
-compose build --parallel backend frontend shopee-dashboard
+IMAGE_REGISTRY=${IMAGE_REGISTRY:-}
+pull_or_build_images() {
+  if [[ -z "$IMAGE_REGISTRY" ]]; then
+    compose build --parallel backend frontend shopee-dashboard
+    return 0
+  fi
+  local service remote local_tag
+  local -a build_services=() pids=()
+  for service in backend frontend shopee-dashboard; do
+    remote="${IMAGE_REGISTRY}/anyostore-pos-${service}:${RELEASE_SHA}"
+    (sudo docker pull -q "$remote" >/dev/null 2>&1) &
+    pids+=("$!")
+  done
+  local idx=0
+  for service in backend frontend shopee-dashboard; do
+    remote="${IMAGE_REGISTRY}/anyostore-pos-${service}:${RELEASE_SHA}"
+    local_tag="anyostore-pos-${service}:${RELEASE_SHA}"
+    if wait "${pids[$idx]}" && sudo docker tag "$remote" "$local_tag"; then
+      printf 'Pulled %s image %s\n' "$service" "$remote"
+    else
+      printf 'Registry pull unavailable for %s; falling back to local build\n' "$service"
+      build_services+=("$service")
+    fi
+    idx=$((idx + 1))
+  done
+  if (( ${#build_services[@]} > 0 )); then
+    compose build --parallel "${build_services[@]}"
+  fi
+}
+pull_or_build_images
 assert_built_images
 wait_healthy db
 # Migration failure leaves existing app containers running and fails this release.
