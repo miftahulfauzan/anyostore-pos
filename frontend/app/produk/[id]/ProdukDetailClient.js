@@ -236,7 +236,7 @@ export default function ProdukDetail() {
         <strong aria-current="page">{product.name}</strong>
       </nav>
 
-      <main className="product-detail-layout" style={{ maxWidth: 2140, width: 'calc(100% - 48px)', margin: '0 auto', padding: '22px 0 42px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 'clamp(24px, 4vw, 56px)', alignItems: 'start' }}>
+      <main className="product-detail-layout" style={{ maxWidth: 1600, width: 'calc(100% - 48px)', margin: '0 auto', padding: '22px 0 42px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 'clamp(24px, 4vw, 56px)', alignItems: 'start' }}>
         {/* gallery */}
         <div className="product-detail-gallery m-fade-up" style={{ display: 'grid', gap: 10 }}>
           <div className="product-detail-main-image" style={{ position: 'relative', width: isPortraitVideo ? `${videoAspectRatio * 100}%` : '100%', marginInline: 'auto', borderRadius: 8, overflow: 'hidden', background: activeMedia?.media_type === 'video' ? '#0b1020' : C.white, border: `1px solid ${C.border}`, aspectRatio: activeMedia?.media_type === 'video' ? videoAspectRatio : '1 / 1' }}>
@@ -401,7 +401,7 @@ export default function ProdukDetail() {
       </main>
 
       {product.description && (
-        <section className="product-description-section" style={{ maxWidth: 2140, width: 'calc(100% - 48px)', margin: '0 auto', padding: '0 0 40px' }}>
+        <section className="product-description-section" style={{ maxWidth: 1600, width: 'calc(100% - 48px)', margin: '0 auto', padding: '0 0 40px' }}>
           <div style={{ padding: 20, borderRadius: 10, background: C.white, border: `1px solid ${C.border}` }}>
             <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700 }}>Deskripsi Produk</h2>
             <div style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.7, color: C.ink, whiteSpace: 'pre-wrap' }}>{product.description}</div>
@@ -412,7 +412,7 @@ export default function ProdukDetail() {
       <FloatingWA phones={waPhones} message={`Saya tertarik dengan ${product.name}. Harga grosir, stok, warna ready?`} />
 
       <style>{`
-        .product-breadcrumbs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:min(calc(100% - 48px),2140px); margin:0 auto; padding-top:16px; color:${C.muted}; font-size:var(--fs-sm); }
+        .product-breadcrumbs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:min(calc(100% - 48px),1600px); margin:0 auto; padding-top:16px; color:${C.muted}; font-size:var(--fs-sm); }
         .product-breadcrumbs a { color:inherit; text-decoration:none; }
         .product-breadcrumbs a:hover { color:${C.accent}; text-decoration:underline; }
         .product-breadcrumbs strong { overflow:hidden; color:${C.ink}; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
