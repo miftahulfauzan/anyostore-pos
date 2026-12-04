@@ -188,11 +188,12 @@ test('katalog HP: 3 kartu per baris di stok masuk/keluar, transfer, dan daftar p
   assert.doesNotMatch(mutations, /stock-picker-variant-note/);
 });
 
-test('cetak transfer: teks lebih besar/tebal dan punya margin', () => {
-  assert.match(css, /\.transfer-print-sheet\s*\{[^}]*font-size:\s*9pt;/s);
-  assert.match(css, /\.transfer-print-sheet\s*\{[^}]*font-weight:\s*650;/s);
-  assert.match(css, /\.transfer-print-detail-name strong\s*\{[^}]*font-size:\s*9\.5pt;[^}]*font-weight:\s*800;/s);
-  assert.match(css, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-sheet\s*\{[^}]*padding:\s*9mm 8mm\s*!important/s);
+test('cetak transfer: desain thermal A6 padat dengan margin kiri-kanan 10mm', () => {
+  assert.match(css, /\.transfer-print-sheet\s*\{[^}]*font-size:\s*8pt;/s);
+  assert.match(css, /\.transfer-print-sheet\s*\{[^}]*padding:\s*5\.5mm 10mm;/s);
+  assert.match(css, /\.transfer-print-detail-name strong\s*\{[^}]*font-size:\s*7\.8pt;[^}]*font-weight:\s*800;/s);
+  assert.match(css, /\.transfer-print-stock-grid\s*\{[^}]*grid-template-columns:\s*20px 14px 12px;/s);
+  assert.match(css, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-sheet\s*\{[^}]*padding:\s*5\.5mm 10mm\s*!important/s);
   assert.match(css, /body:has\(\.transfer-print-root\.is-active\)\s*\{[^}]*overflow:\s*visible\s*!important/s);
 });
 

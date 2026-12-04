@@ -208,45 +208,50 @@ function TransferDetailColumn({ title, lines }) {
   );
 }
 
-function TransferPrintDetailColumn({ title, lines, transferNumber }) {
+function TransferPrintDetailColumn({ title, lines, totalQty, productCount }) {
   return (
     <section className="transfer-print-detail-column">
       <table className="transfer-print-table" aria-label={title}>
         <thead>
-          <tr className="transfer-print-table-identity">
-            <th colSpan="2">
-              <div className="transfer-print-table-identity-content">
-                <span>{title}</span>
-                <strong>{transferNumber || 'Transfer stok'}</strong>
-              </div>
-            </th>
-          </tr>
           <tr className="transfer-print-table-labels">
-            <th scope="col">Produk</th>
-            <th scope="col">Jumlah</th>
+            <th scope="col" className="transfer-print-col-no">#</th>
+            <th scope="col" className="transfer-print-col-product">Produk</th>
+            <th scope="col" className="transfer-print-col-stock">Stok</th>
+            <th scope="col" className="transfer-print-col-qty">Jumlah</th>
           </tr>
         </thead>
         <tbody>
-          {!lines.length && <tr><td colSpan="2" className="transfer-print-muted">Tidak ada rincian mutasi.</td></tr>}
+          {!lines.length && <tr><td colSpan="4" className="transfer-print-muted">Tidak ada rincian mutasi.</td></tr>}
           {lines.map((line, index) => {
             const hasStockMovement = line.stock_before != null && line.stock_after != null;
             return (
               <tr className="transfer-print-detail-row" key={`${line.id || 'product'}-${line.variant_id || 'general'}-${index}`}>
+                <td className="transfer-print-col-no">{index + 1}.</td>
                 <td className="transfer-print-detail-name">
                   <strong>{line.name || 'Produk tidak ditemukan'}</strong>
-                  {(line.variant_color || hasStockMovement) && (
-                    <small>
-                      {line.variant_color && <span>Warna {line.variant_color}</span>}
-                      {line.variant_color && hasStockMovement && <span aria-hidden="true"> · </span>}
-                      {hasStockMovement && <span>Stok {formatNumber(line.stock_before)} → {formatNumber(line.stock_after)}</span>}
-                    </small>
-                  )}
+                  {line.variant_color && <small>Warna {line.variant_color}</small>}
+                </td>
+                <td className="transfer-print-detail-stock">
+                  {hasStockMovement ? (
+                    <span className="transfer-print-stock-grid">
+                      <span className="transfer-print-stock-before">{formatNumber(line.stock_before)}</span>
+                      <span className="transfer-print-stock-arrow" aria-hidden="true">→</span>
+                      <span className="transfer-print-stock-after">{formatNumber(line.stock_after)}</span>
+                    </span>
+                  ) : '-'}
                 </td>
                 <td className="transfer-print-detail-qty">{formatNumber(line.qty)} pcs</td>
               </tr>
             );
           })}
         </tbody>
+        <tfoot>
+          <tr className="transfer-print-total-row">
+            <td colSpan="2">TOTAL BARANG MASUK</td>
+            <td className="transfer-print-total-products">{formatNumber(productCount)} produk</td>
+            <td className="transfer-print-total-qty">{formatNumber(totalQty)} pcs</td>
+          </tr>
+        </tfoot>
       </table>
     </section>
   );
@@ -261,28 +266,40 @@ function TransferPrintSheet({ row }) {
   return (
     <section className="transfer-print-sheet" aria-label={`Rincian transfer ${row.number || ''}`}>
       <header className="transfer-print-heading">
-        <p>RINCIAN TRANSFER STOK</p>
-        <h1>{row.number || 'Transfer stok'}</h1>
+        <div className="transfer-print-heading-left">
+          <h1>{row.number || 'Transfer stok'}</h1>
+          <span className="transfer-print-status">{status}</span>
+        </div>
+        <time className="transfer-print-date">{formatHistoryDate(row.created_at)}</time>
       </header>
 
-      <dl className="transfer-print-meta">
-        <div><dt>Tanggal</dt><dd>{formatHistoryDate(row.created_at)}</dd></div>
-        <div><dt>Status</dt><dd>{status}</dd></div>
-        <div><dt>Admin</dt><dd>{row.admin || 'Sistem'}</dd></div>
-        <div><dt>Total</dt><dd>{formatNumber(row.total_qty)} pcs · {formatNumber(row.product_count)} produk</dd></div>
-      </dl>
+      <div className="transfer-print-meta">
+        <span>Admin: <strong>{row.admin || 'Sistem'}</strong></span>
+        <span>Total: <strong>{formatNumber(row.total_qty)} pcs · {formatNumber(row.product_count)} produk</strong></span>
+      </div>
 
       <section className="transfer-print-route">
-        <div><span>DARI</span><strong>{source.branch_name || 'Cabang tidak tersedia'}</strong><small>{source.warehouse_name || 'Gudang tidak tersedia'}</small></div>
+        <div>
+          <span>DARI</span>
+          <strong>{source.branch_name || 'Cabang tidak tersedia'} · {source.warehouse_name || 'Gudang tidak tersedia'}</strong>
+        </div>
         <b aria-hidden="true">→</b>
-        <div><span>KE</span><strong>{destination.branch_name || 'Cabang tidak tersedia'}</strong><small>{destination.warehouse_name || 'Gudang tidak tersedia'}</small></div>
+        <div>
+          <span>KE</span>
+          <strong>{destination.branch_name || 'Cabang tidak tersedia'} · {destination.warehouse_name || 'Gudang tidak tersedia'}</strong>
+        </div>
       </section>
 
-      {row.notes && <p className="transfer-print-note"><strong>Keterangan:</strong> {row.notes}</p>}
+      {row.notes && <p className="transfer-print-note"><strong>Ket:</strong> {row.notes}</p>}
       {row.status === 'cancelled' && row.cancellation_reason && <p className="transfer-print-note"><strong>Alasan pembatalan:</strong> {row.cancellation_reason}</p>}
 
       <div className="transfer-print-details">
-        <TransferPrintDetailColumn title="Barang masuk" lines={toLines} transferNumber={row.number} />
+        <TransferPrintDetailColumn
+          title="Barang masuk"
+          lines={toLines}
+          totalQty={row.total_qty}
+          productCount={row.product_count}
+        />
       </div>
 
       <footer className="transfer-print-footer">Dicetak dari Anyostore · {formatHistoryDate(new Date())}</footer>

@@ -59,7 +59,7 @@ test('print sheet A6 tidak memotong isi: tinggi mengikuti konten dengan margin',
   assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-root\s*\{[^}]*height:\s*auto/s);
   assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-sheet\s*\{[^}]*height:\s*auto/s);
   assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-sheet\s*\{[^}]*overflow:\s*visible/s);
-  assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-sheet\s*\{[^}]*padding:\s*9mm 8mm/s);
+  assert.match(styles, /body:has\(\.transfer-print-root\.is-active\) \.transfer-print-sheet\s*\{[^}]*padding:\s*5\.5mm 10mm/s);
 });
 
 test('cetak rincian transfer menyembunyikan konten aplikasi dari layout', () => {
