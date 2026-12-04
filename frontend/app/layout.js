@@ -33,7 +33,7 @@ export const metadata = {
   appleWebApp: {
     capable: true,
     title: 'Anyostore POS',
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
   },
   openGraph: {
     type: 'website',

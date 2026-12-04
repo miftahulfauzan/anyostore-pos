@@ -69,11 +69,10 @@ test('web app exposes an installable iOS-compatible PWA shell', () => {
 });
 
 test('mobile header clears the iOS status bar safe area in standalone PWA', () => {
-  // `appleWebApp.statusBarStyle: 'black-translucent'` + `viewportFit: 'cover'`
-  // membuat halaman digambar sampai ke bawah status bar iOS. Jarak atas
-  // .app-main WAJIB menghormati env(safe-area-inset-top), kalau tidak judul
-  // header tertutup/ter-blur material status bar (screenshot 2026-11-22).
-  assert.match(layout, /statusBarStyle:\s*'black-translucent'/);
+  // `appleWebApp.statusBarStyle: 'default'` menjaga status bar iOS tetap solid
+  // (tanpa efek blur/kaca di atas konten), sambil tetap mempertahankan safe-area
+  // padding pada .app-main, sidebar, dan POS standalone header.
+  assert.match(layout, /statusBarStyle:\s*'default'/);
   const mainRule = css.match(/\.app-main,\s*\.app-main:not\(\.sidebar-collapsed\),\s*\.app-main\.sidebar-collapsed\s*\{[^}]*\}/s);
   assert.ok(mainRule, '.app-main mobile rule must exist');
   assert.match(mainRule[0], /margin-left:\s*0\s*!important/);
