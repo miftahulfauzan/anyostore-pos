@@ -158,6 +158,9 @@ function fakeInterStoreConnection({ sourceStock = 64, destinationStock = -9 } = 
       if (sql.includes('SELECT id,name,sku FROM products WHERE branch_id=?')) {
         return [[{ id: 121, name: 'AB09', sku: 'B9-AB09' }]];
       }
+      if (sql.includes('SELECT id FROM products WHERE id=? AND branch_id=?')) {
+        return [[{ id: Number(params[0]) }]];
+      }
       if (sql.includes('FROM warehouse_stocks') && sql.includes('revision')) {
         const key = `${params[0]}:${params[1]}:${params[2] == null ? 'null' : params[2]}`;
         state.lastBalanceKey = key;

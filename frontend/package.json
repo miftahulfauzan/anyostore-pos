@@ -33,6 +33,7 @@
     "sharp@0.35.3": true
   },
   "devDependencies": {
+    "@babel/plugin-syntax-jsx": "^8.1.5",
     "@playwright/test": "^1.65.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.3"
