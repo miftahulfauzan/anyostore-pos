@@ -21,6 +21,7 @@ export default function TurnstileWidget({ siteKey, onToken, onError }) {
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         theme: 'light',
+        size: 'flexible',
         callback: (token) => callbacksRef.current.onToken?.(token || ''),
         'expired-callback': () => callbacksRef.current.onToken?.(''),
         'error-callback': () => {
@@ -63,5 +64,5 @@ export default function TurnstileWidget({ siteKey, onToken, onError }) {
   }, [siteKey]);
 
   if (!siteKey) return null;
-  return <div ref={containerRef} style={{ minHeight: 65 }} />;
+  return <div ref={containerRef} style={{ width: '100%', minHeight: 65 }} />;
 }
