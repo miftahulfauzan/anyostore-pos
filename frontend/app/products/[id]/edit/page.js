@@ -361,6 +361,7 @@ export default function EditProductPage() {
   const [saving, setSaving] = useState(false);
   const [tiers, setTiers] = useState([]);
   const [variants, setVariants] = useState([]);
+  const [variantPhotoUploading, setVariantPhotoUploading] = useState(false);
   const [media, setMedia] = useState([]);
   const [mediaUploading, setMediaUploading] = useState(false);
   const [videoUploadProgress, setVideoUploadProgress] = useState(null);
@@ -388,7 +389,7 @@ export default function EditProductPage() {
         setProduct(itemBody.data);
         setCategories(categoriesBody.data || []);
         setTiers((itemBody.data.wholesale_prices || []).map((tier) => ({ min_qty: String(tier.min_qty), max_qty: tier.max_qty == null ? '' : String(tier.max_qty), price: String(tier.price) })));
-        setVariants((itemBody.data.variants || []).map((variant) => ({ id: variant.id, color: variant.color || '', size: variant.size || '', sku: variant.sku || '', barcode: variant.barcode || '', price: variant.price == null ? '' : String(variant.price), stock: variant.stock, photo_path: variant.photo_path || '' })));
+        setVariants((itemBody.data.variants || []).map((variant) => ({ id: variant.id, color: variant.color || '', size: variant.size || '', sku: variant.sku || '', barcode: variant.barcode || '', photo_path: variant.photo_path || '' })));
         setMedia(itemBody.data.media || []);
         const categoryId = String(itemBody.data.category_id ?? '');
         const additionalCategoryIds = (itemBody.data.category_ids || []).map(String).filter((id) => id !== categoryId);
@@ -424,7 +425,7 @@ export default function EditProductPage() {
     }
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  });
+  }, [mediaUploading, uploadMedia]);
 
   function choosePhoto(file) {
     if (!file) return;
@@ -473,15 +474,11 @@ export default function EditProductPage() {
   }
 
   async function uploadVariantPhoto(variantId, file) {
-    setMediaUploading(true);
+    setVariantPhotoUploading(true);
     try {
       await saveVariantPhoto(variantId, file);
       setMessage('Foto varian berhasil diperbarui.');
-    } catch (error) {
-      setMessage(error.message);
-    } finally {
-      setMediaUploading(false);
-    }
+    } catch (error) { setMessage(error.message); } finally { setVariantPhotoUploading(false); }
   }
 
   async function deleteMedia(mediaId, kind = 'foto') {
@@ -562,7 +559,7 @@ export default function EditProductPage() {
 
   async function submit(event) {
     event.preventDefault();
-    if (saving || mediaUploading) return;
+    if (saving || variantPhotoUploading) return;
     setSaving(true);
     setMessage('');
     let productSaved = false;
@@ -572,11 +569,12 @@ export default function EditProductPage() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Produk gagal diperbarui');
       productSaved = true;
+      // Keep assigned IDs on the form so retrying a photo never creates another variant.
       const savedVariants = variants.map((variant, index) => ({ ...variant, id: variant.id ?? body.data.variant_ids?.[index] }));
       setVariants(savedVariants);
       for (const { id, photoFile } of savedVariants) {
         if (!photoFile) continue;
-        if (!id) throw new Error('ID varian belum tersedia. Simpan ulang produk untuk mengunggah foto.');
+        if (!id) throw new Error('ID varian belum tersedia. Buka ulang produk untuk mengunggah foto varian.');
         await saveVariantPhoto(id, photoFile);
       }
       if (photo) {
@@ -584,15 +582,15 @@ export default function EditProductPage() {
         upload.append('photo', photo);
         const uploadResponse = await fetch(`${apiUrl}/products/${productId}/photo${branchQuery}`, { method: 'POST', headers: {}, body: upload });
         const uploadBody = await uploadResponse.json();
-        if (!uploadResponse.ok) throw new Error(`Data produk diperbarui, tetapi foto gagal: ${uploadBody.message || 'coba lagi'}`);
+        if (!uploadResponse.ok) throw new Error(uploadBody.message || 'Unggah foto gagal. Coba lagi.');
         setProduct({ ...product, photo_path: uploadBody.data.path });
         setPhoto(null);
         setPreview('');
       }
-      setMessage('Produk, varian, dan foto berhasil diperbarui.');
+      setMessage('Produk dan varian berhasil diperbarui.');
       router.replace('/products');
     } catch (error) {
-      setMessage(productSaved ? `Data produk tersimpan, tetapi foto belum selesai diunggah: ${error.message}` : error.message);
+      setMessage(productSaved ? `Data produk tersimpan. Unggah foto belum selesai. ${error.message}` : error.message);
     } finally { setSaving(false); }
   }
 
@@ -713,12 +711,12 @@ export default function EditProductPage() {
               variants={variants}
               setVariants={setVariants}
               setMessage={setMessage}
-              disabled={saving || mediaUploading}
+              disabled={saving || variantPhotoUploading}
               mediaUrl={mediaUrl}
               uploadPhoto={uploadVariantPhoto}
             />
             <section className="wholesale-section"><div className="section-heading"><div><h3>Harga grosir</h3><p>Atur harga berdasarkan jumlah pembelian.</p></div><button type="button" className="secondary small" onClick={() => setTiers((current) => [...current, { min_qty: '', max_qty: '', price: '' }])}>Tambah tingkat</button></div>{tiers.map((tier, index) => <div className="wholesale-row" key={index}><label>Min. qty<input type="number" min="1" value={tier.min_qty} onChange={(event) => updateTier(index, 'min_qty', event.target.value)} required /></label><label>Maks. qty<input type="number" min="1" value={tier.max_qty} onChange={(event) => updateTier(index, 'max_qty', event.target.value)} placeholder="Tanpa batas" /></label><label>Harga/unit<input type="number" min="0" value={tier.price} onChange={(event) => updateTier(index, 'price', event.target.value)} required /></label><button type="button" className="remove-tier" onClick={() => setTiers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Hapus</button></div>)}</section>
-            <div className="form-actions"><button type="submit" disabled={saving || mediaUploading}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button><a href="/products">Batal</a></div>
+            <div className="form-actions"><button type="submit" disabled={saving || variantPhotoUploading}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button><a href="/products">Batal</a></div>
             {message && <p className="message" role="status">{message}</p>}
           </form>
         )}

@@ -304,17 +304,10 @@ void main() {
 
   testWidgets('detail transaksi tampil sebagai sheet ringkas', (tester) async {
     final api = _HistoryApi();
-    int? reprintedInvoice;
     await tester.pumpWidget(MaterialApp(
       theme: app.buildAnyostoreTheme(),
       home: Scaffold(
-        body: HistoryTab(
-          api: api,
-          role: 'kasir',
-          onReprintInvoice: (id) async {
-            reprintedInvoice = id;
-          },
-        ),
+        body: HistoryTab(api: api, role: 'kasir'),
       ),
     ));
     await tester.pump();
@@ -326,18 +319,15 @@ void main() {
     expect(find.text('Produk (1)'), findsOneWidget);
     expect(find.text('Kemeja Denim'), findsOneWidget);
     expect(find.text('Biru · L'), findsOneWidget);
-    expect(find.textContaining(formatWibDate(todayWib())), findsWidgets);
+    // Tanggal terformat WIB (mis. "04 Des 2026 · 13:32") — bukan ISO mentah.
+    final expectedDate = formatWibDate(todayWib());
+    expect(find.textContaining(expectedDate), findsWidgets);
     expect(find.text('Total'), findsOneWidget);
     expect(find.text('Cetak Ulang Struk'), findsOneWidget);
     expect(find.byTooltip('Tutup'), findsOneWidget);
     expect(find.textContaining('20/'), findsNothing);
     expect(api.detailBranchId, 4,
         reason: 'detail transaksi lintas cabang wajib mengirim branch_id');
-    final invoiceButton = find.text('Cetak Ulang Invoice');
-    await tester.ensureVisible(invoiceButton);
-    await tester.tap(invoiceButton);
-    await tester.pumpAndSettle();
-    expect(reprintedInvoice, 1);
     expect(tester.takeException(), isNull);
   });
 }

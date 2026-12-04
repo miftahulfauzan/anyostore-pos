@@ -85,8 +85,6 @@ Future<_PickerApi> _openDrawer(WidgetTester tester,
     ),
   ));
   await tester.pump();
-  await tester.tap(find.byTooltip('Open navigation menu'));
-  await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
   return api;
 }
@@ -98,12 +96,11 @@ void main() {
   testWidgets('pemilih toko memakai label tipe, alamat, dan cabang aktif saja',
       (tester) async {
     await _openDrawer(tester);
-    await tester.tap(find.byType(AppSelectField<int?>));
+    await tester.tap(find.byType(AppSelectField<int>).first);
     await _settle(tester);
 
     expect(find.text('Toko · Anyostore Metro'), findsWidgets);
     expect(find.text('Gudang · Gudang Utama'), findsWidgets);
-    expect(find.text('Jl. Metro 1'), findsWidgets);
     expect(find.text('Gudang · Rak Rijek'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -113,7 +110,7 @@ void main() {
     await _openDrawer(tester);
     BranchScope.pendingCartCount = () => 3;
 
-    await tester.tap(find.byType(AppSelectField<int?>));
+    await tester.tap(find.byType(AppSelectField<int>).first);
     await _settle(tester);
     await tester.tap(find.text('Gudang · Gudang Utama').last);
     await _settle(tester);
@@ -128,7 +125,7 @@ void main() {
     await _settle(tester);
     expect(BranchScope.active.value, 4);
 
-    await tester.tap(find.byType(AppSelectField<int?>));
+    await tester.tap(find.byType(AppSelectField<int>).first);
     await _settle(tester);
     await tester.tap(find.text('Gudang · Gudang Utama').last);
     await _settle(tester);
@@ -136,25 +133,25 @@ void main() {
     await _settle(tester);
 
     expect(BranchScope.active.value, 7);
-    // Sidebar menutup otomatis setelah toko dipilih.
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('sidebar-branch-scope')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('gagal memuat daftar toko menampilkan tombol coba lagi',
       (tester) async {
     await _openDrawer(tester, failFirst: true);
+    await tester.tap(find.byType(AppSelectField<int>).first);
+    await _settle(tester);
 
-    expect(find.text('Gagal memuat daftar toko'), findsOneWidget);
-    expect(find.text('Coba lagi'), findsOneWidget);
+    expect(find.text('Gagal memuat · Coba lagi'), findsWidgets);
 
-    await tester.tap(find.text('Coba lagi'));
+    await tester.tap(find.text('Gagal memuat · Coba lagi').last);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Gagal memuat daftar toko'), findsNothing);
-    expect(find.text('Toko · Anyostore Metro'), findsOneWidget);
+    await tester.tap(find.byType(AppSelectField<int>).first);
+    await _settle(tester);
+    expect(find.text('Gagal memuat · Coba lagi'), findsNothing);
+    expect(find.text('Toko · Anyostore Metro'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

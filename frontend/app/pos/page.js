@@ -419,7 +419,7 @@ export default function PosPage() {
         return {
           ...product,
           id: Number(raw.product_id),
-          cart_id: `${raw.product_id}:${variantId || 'utama'}`,
+          cart_id: String(raw.product_id),
           variant_id: variantId,
           variant_color: raw.variant_label || raw.variant_color || '',
           price,
@@ -624,13 +624,16 @@ export default function PosPage() {
         customerPhone: customer?.phone || '',
         customerAddress: customer?.address || '',
         expedition: customer?.expedition || '',
-        items: cart.map((item) => ({
-          name: item.name,
-          variant: item.variant_label || '',
-          qty: item.quantity,
-          price: item.price_override ?? item.price,
-          subtotal: (item.price_override ?? item.price) * item.quantity,
-        })),
+        items: cart.map((item) => {
+          const unitPrice = cartPrice(item);
+          return {
+            name: item.name,
+            variant: item.variant_label || '',
+            qty: item.quantity,
+            price: unitPrice,
+            subtotal: unitPrice * item.quantity,
+          };
+        }),
         subtotal,
         discount,
         total,
@@ -703,7 +706,7 @@ export default function PosPage() {
         }
       }
       if (!response.ok) throw new Error(body.message || 'Transaksi gagal');
-      setCart([]); setCash(''); setManualDiscount(''); setSelectedPaymentMethods(['cash']); setPaymentAmounts({}); setPaymentSheetOpen(false); setMobileCartOpen(false); setCustomerId(''); setNotes(''); setShowCartActions(false); setShowCartOptions(false); setPriceTier('retail'); setTransactionDate(localDateString());
+      setCart([]); setCash(''); setManualDiscount(''); setSelectedPaymentMethods([storeDefaultMethod]); setPaymentAmounts({}); setPaymentSheetOpen(false); setMobileCartOpen(false); setCustomerId(''); setNotes(''); setShowCartActions(false); setShowCartOptions(false); setPriceTier('retail'); setTransactionDate(localDateString());
       pendingTransactionId.current = null;
       pendingDraftId.current = null;
       setPrintPrompt(body.data);

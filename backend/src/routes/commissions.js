@@ -2,12 +2,12 @@ const express = require('express');
 const db = require('../db');
 const { SALES_STATUSES_SQL } = require('../sales-status');
 const { authenticate, authorize } = require('../auth');
+const { money: asMoney } = require('../money');
 
 const router = express.Router();
 const allowedTypes = new Set(['percentage_sales', 'percentage_profit', 'per_transaction', 'flat_monthly', 'per_pcs_customer_tier']);
 const allowedTargets = new Set(['all', 'role', 'user']);
 const allowedRoles = new Set(['owner', 'manager', 'admin', 'kasir', 'gudang']);
-const asMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const customerTiers = new Set(['reguler', 'semi_grosir', 'grosir_seri']);
 
 const allowedScopes = new Set(['self', 'team', 'branch', 'company']);

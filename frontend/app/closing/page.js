@@ -34,7 +34,7 @@ const clock = (s) => {
 export default function ClosingPage() {
   const { user, activeBranchId, resolved } = useAppSession();
   const [tab, setTab] = useState('kas');
-  const [date, setDate] = useState(currentLocalDate());
+  const [date, setDate] = useState('');
   const [data, setData] = useState(null);
   const [storeLogo, setStoreLogo] = useState('');
   const [printerSize, setPrinterSize] = useState('80');
@@ -64,7 +64,7 @@ export default function ClosingPage() {
     const params = new URLSearchParams(window.location.search);
     setPreview(params.get('preview') === '1');
     const queryDate = params.get('date');
-    if (/^\d{4}-\d{2}-\d{2}$/.test(queryDate || '')) setDate(queryDate);
+    setDate(/^\d{4}-\d{2}-\d{2}$/.test(queryDate || '') ? queryDate : currentLocalDate());
     if (params.get('tab') === 'penutupan') setTab('penutupan');
   }, []);
 
@@ -123,7 +123,7 @@ export default function ClosingPage() {
 
 
   useEffect(() => {
-    if (!resolved || !user || !activeBranchId) return undefined;
+    if (!resolved || !user || !activeBranchId || !date) return undefined;
     setData(null);
     setMessage('');
     const query = new URLSearchParams({ date });

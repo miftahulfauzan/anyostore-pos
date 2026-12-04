@@ -27,8 +27,8 @@ export default function MutationReportPage() {
   const { user, activeBranchId } = useAppSession();
   const [tab, setTab] = useState('in');
   const [preset, setPreset] = useState('today');
-  const [start, setStart] = useState(localDate());
-  const [end, setEnd] = useState(localDate());
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
   const [stores, setStores] = useState([]);
   const [store, setStore] = useState('');
   const [desc, setDesc] = useState('');
@@ -45,6 +45,9 @@ export default function MutationReportPage() {
   const headers = () => ({ 'Content-Type': 'application/json'});
 
   async function load(next = {}) {
+    const startVal = next.start ?? start;
+    const endVal = next.end ?? end;
+    if (!startVal || !endVal) return;
     /* sesi via httpOnly cookie */
     setLoading(true);
     setLoadError('');
@@ -52,8 +55,8 @@ export default function MutationReportPage() {
     try {
       const params = new URLSearchParams({
         type: next.type ?? tab,
-        start: next.start ?? start,
-        end: next.end ?? end,
+        start: startVal,
+        end: endVal,
         limit: '500',
       });
       const selectedStore = user?.role === 'owner'
@@ -94,7 +97,13 @@ export default function MutationReportPage() {
       .catch((e) => setMessage(e.message));
   }, []);
 
-  useEffect(() => { load(); }, [tab, activeBranchId, user?.role]);
+  useEffect(() => {
+    const today = localDate();
+    setStart((current) => current || today);
+    setEnd((current) => current || today);
+  }, []);
+
+  useEffect(() => { if (start && end) load(); }, [tab, activeBranchId, user?.role, start, end]);
 
   function applyFilter() { load(); }
   function resetFilter() {

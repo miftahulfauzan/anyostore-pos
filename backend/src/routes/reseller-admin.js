@@ -29,10 +29,11 @@ function orderScope(req, alias = 'o') {
   return { sql: ` AND ${alias}.branch_id = ?`, params: [branchId] };
 }
 
-async function loadOrder(executor, id, branchId) {
+async function loadOrder(executor, id, branchId, { forUpdate = false } = {}) {
   const params = [id];
   let sql = 'SELECT * FROM reseller_orders WHERE id = ?';
   if (branchId) { sql += ' AND branch_id = ?'; params.push(branchId); }
+  if (forUpdate) sql += ' FOR UPDATE';
   const [rows] = await executor.execute(sql, params);
   return rows[0] || null;
 }
@@ -132,7 +133,7 @@ async function transition(req, id, { from, to, fields = [], params = [] }) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const order = await loadOrder(connection, id, branchId);
+    const order = await loadOrder(connection, id, branchId, { forUpdate: true });
     if (!order) throw httpError(404, 'Pesanan tidak ditemukan');
     const allowed = Array.isArray(from) ? from : [from];
     if (!allowed.includes(order.status)) {
@@ -252,13 +253,14 @@ async function nextInvoice(connection, branchId, businessDate) {
 // invoice resmi), lalu struk bisa dicetak lewat /api/printer/invoice/:id.
 router.post('/orders/:id/convert', authorize('owner', 'manager', 'admin'), async (req, res, next) => {
   const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return next(httpError(400, 'ID pesanan tidak valid'));
   const branchId = scopedBranch(req, req.body?.branch_id);
   const paymentMethod = String(req.body?.payment_method || 'transfer');
-  if (!PAYMENT_METHODS.includes(paymentMethod)) throw httpError(400, 'Metode pembayaran tidak valid');
+  if (!PAYMENT_METHODS.includes(paymentMethod)) return next(httpError(400, 'Metode pembayaran tidak valid'));
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const order = await loadOrder(connection, id, branchId);
+    const order = await loadOrder(connection, id, branchId, { forUpdate: true });
     if (!order) throw httpError(404, 'Pesanan tidak ditemukan');
     if (order.transaction_id) {
       const [existing] = await connection.execute('SELECT id, invoice_no FROM transactions WHERE id = ? LIMIT 1', [order.transaction_id]);

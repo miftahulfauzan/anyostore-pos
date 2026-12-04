@@ -1751,6 +1751,25 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
   /// Struk pratinjau dari halaman Pembayaran: kepala invoice (logo, nama,
   /// alamat, kontak) + rincian keranjang, TANPA nomor invoice dan tanpa blok
   /// pembayaran karena transaksi belum diselesaikan.
+  double _effectiveLinePrice(CartItem line, {bool usePreview = true}) {
+    if (usePreview && _previewFresh) {
+      final previewLines = _preview?['lines'];
+      if (previewLines is List) {
+        for (final raw in previewLines) {
+          if (raw is Map &&
+              asNum(raw['product_id']).toInt() == line.productId &&
+              (raw['variant_id'] == null
+                      ? null
+                      : asNum(raw['variant_id']).toInt()) ==
+                  line.variantId) {
+            return asNum(raw['price']);
+          }
+        }
+      }
+    }
+    return line.priceOverride ?? line.price;
+  }
+
   Map<String, dynamic> _previewReceiptPayload() {
     final store = _invoiceStore();
     final subtotal = _previewFresh ? asNum(_preview?['subtotal']) : _cartTotal;
@@ -2102,12 +2121,15 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       'notes': (payload['notes'] ?? '').toString(),
       'items': [
         for (final line in _cart)
-          {
-            'product_name': line.name,
-            'quantity': line.qty,
-            'price': line.priceOverride ?? line.price,
-            'subtotal': (line.priceOverride ?? line.price) * line.qty,
-          },
+          () {
+            final unitPrice = _effectiveLinePrice(line);
+            return {
+              'product_name': line.name,
+              'quantity': line.qty,
+              'price': unitPrice,
+              'subtotal': unitPrice * line.qty,
+            };
+          }(),
       ],
       'subtotal': asNum(payload['subtotal']),
       'discount': discount,

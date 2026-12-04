@@ -69,7 +69,7 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
   const [mounted, setMounted] = useState(false);
   const selectedVariant = product?.variants?.find((variant) => variant.id === selectedVariantId) || null;
   const modelAvailableStock = Number(product?.available_stock || 0);
-  const selectedAvailableStock = selectedVariant ? Number(selectedVariant.available_stock || 0) : modelAvailableStock;
+  const selectedAvailableStock = modelAvailableStock;
   // Minimum pembelian memakai aturan kanal di cabang produk ini.
   const isResellerHost = mounted && typeof window !== 'undefined' && window.location.hostname.startsWith('reseller.');
   const isGrosirHost = mounted && typeof window !== 'undefined' && window.location.hostname.startsWith('grosir.');
@@ -94,17 +94,13 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
   useEffect(() => {
     if (!product) return;
     const vars = product.variants || [];
-    const firstAvailable = vars.find((variant) => Number(variant.available_stock || 0) > 0) || vars[0];
+    const firstAvailable = vars[0];
     const existingCart = loadCart();
     const alreadyInModel = existingCart.filter((item) => item.productId === product.id).reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-    const alreadyInVariant = firstAvailable
-      ? existingCart.filter((item) => item.key === `${product.id}-${firstAvailable.id}`).reduce((sum, item) => sum + (Number(item.qty) || 0), 0)
-      : 0;
     const modelRemaining = Math.max(0, Number(product.available_stock || 0) - alreadyInModel);
-    const variantRemaining = firstAvailable ? Math.max(0, Number(firstAvailable.available_stock || 0) - alreadyInVariant) : modelRemaining;
     setSelectedVariantId(firstAvailable?.id ?? null);
     const target = hasMinimumOrder ? minOrderQty : 1;
-    setQty(Math.max(1, Math.min(target, modelRemaining || target, variantRemaining || target)));
+    setQty(Math.max(1, Math.min(target, modelRemaining || target)));
     setCartCount(existingCart.reduce((s, i) => s + (Number(i.qty) || 0), 0));
   }, [product, hasMinimumOrder, minOrderQty]);
 
@@ -138,10 +134,9 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
       setStockError(`Minimum pembelian ${minOrderQty} pcs per model (keranjang baru ${alreadyInModel + qty} pcs).`);
       return;
     }
-    const alreadyInVariant = Number(existing?.qty || 0);
-    const lineAvailableStock = sel ? Number(sel.available_stock || 0) : modelAvailableStock;
-    if (qty > modelAvailableStock - alreadyInModel || qty > lineAvailableStock - alreadyInVariant) {
-      setStockError('Stok tidak cukup untuk jumlah yang dipilih. Kurangi jumlah atau pilih varian lain.');
+    const lineAvailableStock = modelAvailableStock;
+    if (qty > modelAvailableStock - alreadyInModel) {
+      setStockError('Stok tidak cukup untuk jumlah yang dipilih.');
       return;
     }
     const item = {

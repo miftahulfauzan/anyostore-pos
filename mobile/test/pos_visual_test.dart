@@ -403,9 +403,10 @@ void main() {
     await tester.tap(find.byTooltip('Buka Draft'));
     await tester.pumpAndSettle();
     expect(find.text('Draft'), findsOneWidget);
-    expect(find.textContaining('1 item · Rp275.000'), findsOneWidget);
+    expect(find.textContaining('1 produk · Server'), findsOneWidget);
+    expect(find.text('Rp275.000'), findsOneWidget);
 
-    await tester.tap(find.textContaining('1 item · Rp275.000'));
+    await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
     expect(api.resumed, isTrue);
     expect(find.byKey(const ValueKey('cart-sheet-header')), findsOneWidget);
@@ -426,14 +427,14 @@ void main() {
 
     await tester.tap(find.byTooltip('Buka Draft'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Hapus draft'));
+    await tester.tap(find.text('Hapus'));
     await tester.pumpAndSettle();
     expect(find.text('Hapus draft?'), findsOneWidget);
-    await tester.tap(find.text('Hapus'));
+    await tester.tap(find.text('Hapus').last);
     await tester.pumpAndSettle();
 
     expect(api.deletedDraftIds, [99]);
-    expect(find.textContaining('1 item · Rp275.000'), findsNothing);
+    expect(find.textContaining('1 produk · Server'), findsNothing);
   });
 
   testWidgets(
@@ -723,10 +724,12 @@ void main() {
         expect(tester.widget<TextField>(search).decoration!.labelText,
             'Cari produk');
         expect(find.byTooltip('Scan barcode').hitTestable(), findsOneWidget);
-        await tester.tap(find.text('Anyostore Metro').first);
+        await tester.tap(find.byType(AppSelectField<int>).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Toko · Anyostore Metro').last);
         await tester.pumpAndSettle();
         expect(find.text('Gudang'), findsOneWidget);
-        await tester.tap(find.byType(AppSelectField<int?>).first);
+        await tester.tap(find.byType(AppSelectField<int>).first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Toko · Anyostore Metro').last);
         await tester.pumpAndSettle();

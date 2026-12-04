@@ -385,13 +385,14 @@ async function nextOrderNo(connection, branchId, businessDate) {
 
 async function voucherDiscount(connection, branchId, code, subtotal, pcs) {
   const trimmed = String(code || '').trim();
-  if (!trimmed) return { discount: 0, code: null };
+  if (!trimmed) return { discount: 0, code: null, promoId: null };
   const [rows] = await connection.execute(
-    `SELECT code, discount_type, discount_value, min_purchase, max_discount
+    `SELECT id, code, discount_type, discount_value, min_purchase, max_discount
        FROM promotions
       WHERE branch_id = ? AND UPPER(code) = UPPER(?) AND is_active = TRUE
         AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at >= NOW())
-      LIMIT 1`,
+        AND (usage_limit IS NULL OR usage_count < usage_limit)
+      LIMIT 1 FOR UPDATE`,
     [branchId, trimmed],
   );
   const promo = rows[0];
@@ -402,7 +403,7 @@ async function voucherDiscount(connection, branchId, code, subtotal, pcs) {
   else if (promo.discount_type === 'percentage') discount = subtotal * Number(promo.discount_value) / 100;
   else discount = Number(promo.discount_value);
   if (promo.max_discount !== null) discount = Math.min(discount, Number(promo.max_discount));
-  return { discount: Math.min(Math.round(discount), subtotal), code: promo.code };
+  return { discount: Math.min(money(discount), subtotal), code: promo.code, promoId: promo.id };
 }
 
 router.post('/orders', orderLimiter, async (req, res, next) => {
@@ -490,7 +491,7 @@ router.post('/orders', orderLimiter, async (req, res, next) => {
     const shortage = resellerMinimumShortfall(lines, minimum);
     if (shortage) throw httpError(400, `${shortage.name}: minimum pembelian ${minimum} pcs per model.`);
 
-    const { discount, code: promoCode } = await voucherDiscount(connection, branch.id, req.body?.voucher_code, subtotal, pcs);
+    const { discount, code: promoCode, promoId } = await voucherDiscount(connection, branch.id, req.body?.voucher_code, subtotal, pcs);
 
     // Ongkir: kalau area cocok dengan tarif manual cabang, pakai tarif server.
     // Selain itu (mis. RajaOngkir) nilai dari klien dipakai apa adanya, admin
@@ -574,6 +575,9 @@ router.post('/orders', orderLimiter, async (req, res, next) => {
       ttlHours: readReservationHours(settings.reseller_reservation_hours),
       items: lines.map((line) => ({ product_id: line.productId, quantity: line.quantity })),
     });
+    if (promoId) {
+      await connection.execute('UPDATE promotions SET usage_count = usage_count + 1 WHERE id = ?', [promoId]);
+    }
 
     await connection.commit();
     res.status(201).json({
@@ -681,7 +685,9 @@ router.post('/orders/:token/proof', proofUpload.single('proof'), async (req, res
     }
     res.status(201).json({ success: true, data: { payment_proof_path: publicPath } });
   } catch (error) {
-    if (req.file && !req.file.storedPath && !error.status) await assertValidUpload(req.file).catch(() => {});
+    if (req.file && !req.file.storedPath && req.file.path) {
+      await require('fs/promises').unlink(req.file.path).catch(() => {});
+    }
     next(error);
   }
 });

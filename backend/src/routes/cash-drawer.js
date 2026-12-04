@@ -3,10 +3,10 @@ const db = require('../db');
 const { SALES_STATUSES_SQL } = require('../sales-status');
 const { authenticate, authorize } = require('../auth');
 const { cashFlowNet } = require('../cash-flow');
+const { money: amount } = require('../money');
 const router = express.Router();
 router.use(authenticate);
 const fail = (status, message) => Object.assign(new Error(message), { status });
-const amount = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 async function openDrawer(connection, user) {
   const [rows] = await connection.execute('SELECT * FROM cash_drawers WHERE branch_id = ? AND user_id = ? AND status = \'open\' FOR UPDATE', [user.branch_id, user.id]);
@@ -121,7 +121,7 @@ router.get('/closing/:id', async (req, res, next) => {
     if (!drawers[0]) throw fail(404, 'Penutupan tidak ditemukan');
     const drawer = drawers[0];
     const [payments] = await db.execute(
-      `SELECT tp.payment_method, COUNT(*) AS transactions, COALESCE(SUM(tp.amount - ((t.cancelled_amount + t.refunded_amount) * tp.amount / NULLIF(t.grand_total, 0))), 0) AS amount
+      `SELECT tp.payment_method, COUNT(*) AS transactions, COALESCE(SUM(tp.amount - (t.cancelled_amount * tp.amount / NULLIF(t.grand_total, 0))), 0) AS amount
        FROM transaction_payments tp JOIN transactions t ON t.id = tp.transaction_id
        WHERE t.branch_id = ? AND t.status IN (${SALES_STATUSES_SQL}) AND tp.payment_method = 'cash' AND t.created_at >= ? AND t.created_at <= ?
        GROUP BY tp.payment_method`,

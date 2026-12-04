@@ -119,7 +119,7 @@ router.get('/faktur-pajak', async (req, res, next) => {
     const [branch] = await db.execute('SELECT id, name, address, npwp FROM branches WHERE id=?', [branchId]);
 
     const [invoices] = await db.execute(
-      `SELECT t.id, t.invoice_no, t.grand_total, t.cancelled_amount, t.status, t.price_tier, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date,
+      `SELECT t.id, t.invoice_no, t.grand_total, t.cancelled_amount, t.refunded_amount, t.status, t.price_tier, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date,
               u.name AS cashier, c.name AS customer_name, c.phone AS customer_phone
        FROM transactions t
        LEFT JOIN users u ON u.id = t.user_id

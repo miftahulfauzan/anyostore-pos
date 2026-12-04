@@ -43,13 +43,6 @@ String todayWib() {
   return '$y-$m-$d';
 }
 
-String formatDateTime(DateTime dt) {
-  final local = dt.toLocal();
-  final h = local.hour.toString().padLeft(2, '0');
-  final m = local.minute.toString().padLeft(2, '0');
-  return '${todayWib()} $h:$m';
-}
-
 double asNum(dynamic v) =>
     (v is num) ? v.toDouble() : double.tryParse('$v') ?? 0;
 

@@ -70,7 +70,7 @@ router.get('/daily-closing', async (req, res, next) => {
       );
       const [returnsData] = await db.execute(
         `SELECT refund_method, COUNT(*) AS cnt, COALESCE(SUM(refund_amount), 0) AS refund
-         FROM returns WHERE branch_id=? AND DATE(CONVERT_TZ(created_at, @@session.time_zone, '+07:00'))=? GROUP BY refund_method`,
+         FROM returns WHERE branch_id=? AND status='approved' AND DATE(CONVERT_TZ(created_at, @@session.time_zone, '+07:00'))=? GROUP BY refund_method`,
         [branchId, date]
       );
       const [payments] = await db.execute(
@@ -179,7 +179,7 @@ router.get('/daily-closing', async (req, res, next) => {
       for (const [method, values] of Object.entries(report.methods || {})) {
         const target = methods[method] || (methods[method] = {});
         for (const field of ['sales', 'returns', 'cancellations', 'cash_in_out', 'total']) {
-          target[field] = Number(target[field] || 0) + Number(values[field] || 0);
+          target[field] = money(Number(target[field] || 0) + Number(values[field] || 0));
         }
       }
     }

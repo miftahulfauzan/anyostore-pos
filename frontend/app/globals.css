@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -7320,10 +7318,8 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
     margin: 0 !important;
     gap: 0 !important;
   }
-  body:has(.transfer-print-root.is-active) .transfer-print-root {
-    display: block !important;
-    page: transfer-a6 !important;
-  }
+  body:has(.transfer-print-root.is-active) .transfer-print-root { display: block !important; }
+  body:has(.transfer-print-root.is-active) .transfer-print-root { page: transfer-a6 !important; }
   body:has(.transfer-print-root.is-active) .transfer-print-sheet { page: transfer-a6 !important; }
   body:has(.transfer-print-root.is-active) .transfer-print-details { display: block !important; }
   body:has(.transfer-print-root.is-active) .transfer-print-detail-column { break-inside: auto !important; page-break-inside: auto !important; }

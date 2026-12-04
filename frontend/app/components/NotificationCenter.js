@@ -91,12 +91,18 @@ export default function NotificationCenter() {
 
     const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
-    const tryRefresh = async () => {
-      const response = await originalFetch(`${apiBase}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      return response.ok;
+    let inFlightRefresh = null;
+    const tryRefresh = () => {
+      if (!inFlightRefresh) {
+        inFlightRefresh = originalFetch(`${apiBase}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        })
+          .then((response) => response.ok)
+          .catch(() => false)
+          .finally(() => { inFlightRefresh = null; });
+      }
+      return inFlightRefresh;
     };
 
     const wrappedFetch = async (input, init = {}) => {

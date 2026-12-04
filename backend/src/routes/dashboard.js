@@ -35,7 +35,7 @@ function buildDailyTrend(rows, start, end) {
     }
     return {
       date: localDateString(date),
-      label: date.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit' }),
+      label: date.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Jakarta' }),
       sales,
       transactions,
       bucket_days: bucketSize,
@@ -203,18 +203,18 @@ router.get('/', async (req, res, next) => {
 
     const salesByDate = new Map(salesTrend[0].map((row) => [
       row.date instanceof Date
-        ? [row.date.getFullYear(), String(row.date.getMonth() + 1).padStart(2, '0'), String(row.date.getDate()).padStart(2, '0')].join('-')
+        ? localDateString(row.date)
         : String(row.date).slice(0, 10),
       Number(row.sales)
     ]));
+    const todayWib = new Date(`${localDateString()}T00:00:00+07:00`);
     const sevenDayTrend = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
-      date.setHours(0, 0, 0, 0);
+      const date = new Date(todayWib);
       date.setDate(date.getDate() - (6 - index));
       const key = localDateString(date);
       return {
         date: key,
-        label: date.toLocaleDateString('id-ID', { weekday: 'short' }),
+        label: date.toLocaleDateString('id-ID', { weekday: 'short', timeZone: 'Asia/Jakarta' }),
         sales: salesByDate.get(key) || 0
       };
     });

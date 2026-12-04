@@ -112,7 +112,7 @@ class OfflineStore {
       'client_transaction_id': id,
       'temp_invoice_no': tempInvoiceNo,
       'payload': jsonEncode({...payload, 'client_transaction_id': id}),
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
       'grand_total': grandTotal,
     });
   }
@@ -172,7 +172,7 @@ class OfflineStore {
     final db = await _open();
     await db.insert('offline_expenses', {
       'payload': jsonEncode(payload),
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
       'sync_date': '',
     });
   }
@@ -252,7 +252,8 @@ Future<int> syncOfflineExpenses(ApiClient api) async {
       await OfflineStore.removeExpense(int.parse('${row['id']}'));
       synced++;
     } on ApiException catch (e) {
-      if (e.statusCode != null && e.statusCode! < 500) break;
+      if (e.statusCode == null || e.statusCode! >= 500) break;
+      continue;
     } catch (_) {
       break; // masih offline / jaringan bermasalah
     }
@@ -275,8 +276,9 @@ Future<int> syncOfflineTransactions(ApiClient api) async {
       await OfflineStore.remove(id);
       synced++;
     } on ApiException catch (e) {
-      // 4xx = data ditolak server, biarkan di antrean agar terlihat.
-      if (e.statusCode != null && e.statusCode! < 500) break;
+      // 4xx = data ditolak server, lewati agar tidak menyumbat antrean lain.
+      if (e.statusCode == null || e.statusCode! >= 500) break;
+      continue;
     } catch (_) {
       break; // masih offline / jaringan bermasalah
     }

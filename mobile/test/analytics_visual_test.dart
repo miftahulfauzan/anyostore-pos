@@ -332,13 +332,13 @@ void main() {
 
   testWidgets('focal sales retains offline merge and shared branch isolation',
       (tester) async {
-    final fixtureDay = todayWib();
+    final dateToday = todayWib();
     pendingTransactions = [
       {
         'grand_total': 25000,
         'payload': jsonEncode({
           'branch_id': 4,
-          'transaction_date': fixtureDay,
+          'transaction_date': dateToday,
           'payment_method': 'cash',
           'items': [],
         })
@@ -347,7 +347,7 @@ void main() {
         'grand_total': 900000,
         'payload': jsonEncode({
           'branch_id': 5,
-          'transaction_date': fixtureDay,
+          'transaction_date': dateToday,
           'payment_method': 'cash',
           'items': [],
         })
@@ -359,7 +359,7 @@ void main() {
           'branch_id': 4,
           'type': 'income',
           'amount': 10000,
-          'expense_date': fixtureDay,
+          'expense_date': dateToday,
         }),
       },
       {
@@ -367,7 +367,7 @@ void main() {
           'branch_id': 4,
           'type': 'expense',
           'amount': 5000,
-          'expense_date': fixtureDay,
+          'expense_date': dateToday,
         }),
       },
     ];
@@ -378,7 +378,9 @@ void main() {
         Brightness.dark,
         390);
     await tester.pumpAndSettle();
-    // Uji penggabungan dan isolasi cabang sesudah rentang diganti.
+    // Default periode adalah "Hari ini" (mengikuti Android). Data uji memakai
+    // tanggal 2026-11-03, jadi pilih "Bulan ini" agar transaksi offline masuk
+    // rentang dan penggabungan offline tetap teruji.
     await tester.tap(find.byKey(const ValueKey('reports-period-selector')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bulan ini').last);

@@ -34,3 +34,7 @@ squire/
 
 # Playwright artifacts
 frontend/test-results/
+
+# Local graphify & preview artifacts
+graphify-out/
+visual-previews/

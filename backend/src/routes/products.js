@@ -815,7 +815,7 @@ router.patch('/:id/media/:mediaId/transform', authorize('owner', 'manager', 'adm
   try {
     const branchId = writableBranchId(req);
     const { transform } = req.body;
-    if (typeof transform !== 'string' || (transform !== null && !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(transform))) {
+    if (transform !== null && (typeof transform !== 'string' || !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(transform))) {
       return res.status(400).json({ success: false, message: 'Format transform tidak valid (scale,x,y)' });
     }
     const [rows] = await db.execute(

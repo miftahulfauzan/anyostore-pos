@@ -785,6 +785,10 @@ router.post(
         [fromId, toId, branchId, notes?.trim() || null, req.user.id, req.user.id],
       );
       validateTransferItems(items);
+      const [destCatalog] = await c.execute(
+        "SELECT id,name,sku FROM products WHERE branch_id=? AND is_active=TRUE ORDER BY id",
+        [target[0].branch_id],
+      );
       let createdProduct = false;
       for (const item of items) {
         const q = Number(item.quantity),
@@ -797,12 +801,14 @@ router.post(
           [productId, branchId],
         );
         if (!p[0]) throw fail(404, "Produk asal tidak ditemukan");
-        const [nameMatches] = await c.execute(
-          "SELECT id,name,sku FROM products WHERE branch_id=? AND is_active=TRUE ORDER BY id FOR UPDATE",
-          [target[0].branch_id],
-        );
-        const nameMatch = selectCanonicalProductByName(nameMatches, p[0].name);
-        let dest = nameMatch.product ? [{ id: nameMatch.product.id }] : [];
+        const nameMatch = selectCanonicalProductByName(destCatalog, p[0].name);
+        let dest = [];
+        if (nameMatch.product) {
+          [dest] = await c.execute(
+            "SELECT id FROM products WHERE id=? AND branch_id=? AND is_active=TRUE FOR UPDATE",
+            [nameMatch.product.id, target[0].branch_id],
+          );
+        }
         const key = normalizeTransferSku(p[0].sku);
         const newSku = makeTargetSku(target[0].branch_id, p[0].sku);
         if (!dest[0]) {
