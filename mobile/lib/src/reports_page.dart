@@ -1166,6 +1166,7 @@ class _ReportsPageState extends State<ReportsPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
+        key: const ValueKey('reports-body-scroll'),
         padding: EdgeInsets.fromLTRB(
             12, 12, 12, 16 + MediaQuery.of(context).padding.bottom),
         children: _spaced([

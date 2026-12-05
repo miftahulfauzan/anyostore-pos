@@ -403,16 +403,12 @@ void main() {
     await tester.tap(find.byTooltip('Buka Draft'));
     await tester.pumpAndSettle();
     expect(find.text('Draft'), findsOneWidget);
-    expect(find.textContaining('1 produk · Server'), findsOneWidget);
-    expect(find.text('Rp275.000'), findsOneWidget);
+    expect(find.text('1 item · Rp275.000'), findsOneWidget);
 
-    await tester.tap(find.text('Lanjutkan'));
+    await tester.tap(find.text('1 item · Rp275.000'));
     await tester.pumpAndSettle();
     expect(api.resumed, isTrue);
     expect(find.byKey(const ValueKey('cart-sheet-header')), findsOneWidget);
-
-    await tester.tap(find.text('Bayar'));
-    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('cart-summary-footer')), findsOneWidget);
     expect(find.text('1 pcs'), findsOneWidget);
   });
@@ -427,14 +423,14 @@ void main() {
 
     await tester.tap(find.byTooltip('Buka Draft'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hapus'));
+    await tester.tap(find.byTooltip('Hapus draft').first);
     await tester.pumpAndSettle();
     expect(find.text('Hapus draft?'), findsOneWidget);
     await tester.tap(find.text('Hapus').last);
     await tester.pumpAndSettle();
 
     expect(api.deletedDraftIds, [99]);
-    expect(find.textContaining('1 produk · Server'), findsNothing);
+    expect(find.text('1 item · Rp275.000'), findsNothing);
   });
 
   testWidgets(
@@ -724,12 +720,16 @@ void main() {
         expect(tester.widget<TextField>(search).decoration!.labelText,
             'Cari produk');
         expect(find.byTooltip('Scan barcode').hitTestable(), findsOneWidget);
-        await tester.tap(find.byType(AppSelectField<int>).first);
+        await tester.tap(find.byIcon(Icons.store).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(AppSelectField<int?>).first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Toko · Anyostore Metro').last);
         await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.store).first);
+        await tester.pumpAndSettle();
         expect(find.text('Gudang'), findsOneWidget);
-        await tester.tap(find.byType(AppSelectField<int>).first);
+        await tester.tap(find.byType(AppSelectField<int?>).first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Toko · Anyostore Metro').last);
         await tester.pumpAndSettle();
@@ -842,8 +842,7 @@ void main() {
         expect(find.text('Ambil transaksi ditahan'), findsNothing);
         expect(find.byTooltip('Opsi transaksi'), findsOneWidget);
         expect(
-            find.descendant(
-                of: cartHeader, matching: find.byIcon(Icons.tune)),
+            find.descendant(of: cartHeader, matching: find.byIcon(Icons.tune)),
             findsOneWidget);
         final lineMenu =
             find.byTooltip('Opsi Kemeja Denim: ubah harga atau hapus');

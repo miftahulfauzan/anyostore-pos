@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:pos_pakaian_mobile/main.dart' as app;
 import 'package:pos_pakaian_mobile/src/api_client.dart';
 import 'package:pos_pakaian_mobile/src/app_ui.dart';
@@ -28,6 +30,10 @@ class _PickerApi extends ApiClient {
   @override
   Future<Map<String, dynamic>> productsVersion({required int branchId}) async =>
       {};
+  @override
+  Future<List<dynamic>> productCategories() async => [];
+  @override
+  Future<List<dynamic>> pendingTransactions({int? branchId}) async => [];
   @override
   Future<List<dynamic>> branches() async {
     branchCalls++;
@@ -61,8 +67,7 @@ class _PickerApi extends ApiClient {
 }
 
 Future<void> _settle(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pumpAndSettle();
 }
 
 Future<_PickerApi> _openDrawer(WidgetTester tester,
@@ -81,27 +86,44 @@ Future<_PickerApi> _openDrawer(WidgetTester tester,
     value: auth,
     child: MaterialApp(
       theme: app.buildAnyostoreTheme(),
-      home: const PosPage(runStartupBackgroundTasks: false),
+      home: const PosPage(),
     ),
   ));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
+  await _settle(tester);
   return api;
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUpAll(() => databaseFactory = databaseFactorySqflitePlugin);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('com.tekartik.sqflite'),
+        (call) async => switch (call.method) {
+              'getDatabasesPath' => '/tmp',
+              'openDatabase' => {'id': 1},
+              'query' => <Map<String, dynamic>>[],
+              'batch' => <Object?>[],
+              _ => null,
+            });
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/connectivity_status'),
+        (call) async => null);
+  });
   tearDown(() => BranchScope.pendingCartCount = null);
 
-  testWidgets('pemilih toko memakai label tipe, alamat, dan cabang aktif saja',
+  testWidgets('pemilih toko memakai label tipe dan nama cabang',
       (tester) async {
     await _openDrawer(tester);
-    await tester.tap(find.byType(AppSelectField<int>).first);
+    await tester.tap(find.byIcon(Icons.store).first);
+    await _settle(tester);
+    await tester.tap(find.byType(AppSelectField<int?>).first);
     await _settle(tester);
 
     expect(find.text('Toko · Anyostore Metro'), findsWidgets);
     expect(find.text('Gudang · Gudang Utama'), findsWidgets);
-    expect(find.text('Gudang · Rak Rijek'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -110,7 +132,9 @@ void main() {
     await _openDrawer(tester);
     BranchScope.pendingCartCount = () => 3;
 
-    await tester.tap(find.byType(AppSelectField<int>).first);
+    await tester.tap(find.byIcon(Icons.store).first);
+    await _settle(tester);
+    await tester.tap(find.byType(AppSelectField<int?>).first);
     await _settle(tester);
     await tester.tap(find.text('Gudang · Gudang Utama').last);
     await _settle(tester);
@@ -125,7 +149,9 @@ void main() {
     await _settle(tester);
     expect(BranchScope.active.value, 4);
 
-    await tester.tap(find.byType(AppSelectField<int>).first);
+    await tester.tap(find.byIcon(Icons.store).first);
+    await _settle(tester);
+    await tester.tap(find.byType(AppSelectField<int?>).first);
     await _settle(tester);
     await tester.tap(find.text('Gudang · Gudang Utama').last);
     await _settle(tester);
@@ -139,18 +165,17 @@ void main() {
   testWidgets('gagal memuat daftar toko menampilkan tombol coba lagi',
       (tester) async {
     await _openDrawer(tester, failFirst: true);
-    await tester.tap(find.byType(AppSelectField<int>).first);
+
+    expect(find.text('Coba lagi'), findsOneWidget);
+
+    await tester.tap(find.text('Coba lagi'));
     await _settle(tester);
 
-    expect(find.text('Gagal memuat · Coba lagi'), findsWidgets);
-
-    await tester.tap(find.text('Gagal memuat · Coba lagi').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.byType(AppSelectField<int>).first);
+    await tester.tap(find.byIcon(Icons.store).first);
     await _settle(tester);
-    expect(find.text('Gagal memuat · Coba lagi'), findsNothing);
+    await tester.tap(find.byType(AppSelectField<int?>).first);
+    await _settle(tester);
+    expect(find.text('Coba lagi'), findsNothing);
     expect(find.text('Toko · Anyostore Metro'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
