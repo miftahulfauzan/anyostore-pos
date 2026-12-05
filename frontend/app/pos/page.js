@@ -963,14 +963,14 @@ export default function PosPage() {
               {user?.role === 'owner' && <label className="pos-cart-date pos-transaction-date"><span>Tanggal transaksi</span><input type="date" value={transactionDate} max={localDateString()} onChange={(event) => setTransactionDate(event.target.value)} disabled={loadingStore || submitting} /><small>Tanggal default hari ini.</small></label>}
           {showCartActions && <div className="pos-cart-actions" aria-label="Aksi keranjang">
             <button type="button" onClick={() => setShowCartOptions(true)}><Tag aria-hidden="true" size={18} /> Diskon</button>
-            <button type="button" onClick={() => setShowCartOptions(true)}><StickyNote aria-hidden="true" size={18} /> Catatan</button>
+            <button type="button" onClick={() => document.getElementById('pos-transaction-notes')?.focus()}><StickyNote aria-hidden="true" size={18} /> Catatan</button>
             <button type="button" onClick={holdCart} disabled={!cart.length || submitting}><PauseCircle aria-hidden="true" size={18} /> Tahan</button>
             <button type="button" onClick={() => setShowCartOptions((current) => !current)}><ChevronDown aria-hidden="true" size={18} /> Lainnya</button>
           </div>}
           {showCartOptions && <section className="pos-cart-options" aria-label="Opsi transaksi">
             <label className="pos-discount-field" htmlFor="pos-manual-discount"><span>Diskon (Rp)</span><span className="pos-discount-input"><span aria-hidden="true">Rp</span><input id="pos-manual-discount" type="number" inputMode="numeric" min="0" step="1" max={Math.floor(subtotal)} value={manualDiscount} onChange={(event) => { const value = event.target.value; if (value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0)) setManualDiscount(value); }} placeholder="0" disabled={loadingStore || !cart.length} aria-describedby={discountExceedsSubtotal ? 'pos-discount-error' : undefined} /></span>{discountExceedsSubtotal && <small id="pos-discount-error" className="pos-discount-error" role="alert">Diskon melebihi subtotal {rupiah(subtotal)}.</small>}</label>
-            <label className="pos-notes-field" htmlFor="pos-transaction-notes"><span>Catatan</span><textarea id="pos-transaction-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Catatan transaksi (opsional)" rows="2" /></label>
           </section>}
+          <label className="pos-notes-field" htmlFor="pos-transaction-notes"><span>Catatan</span><textarea id="pos-transaction-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Catatan transaksi (opsional)" rows="2" /></label>
               {!compactViewport && renderPaymentControls('pos-inline-payment')}
           </div>
           <div className="pos-cart-footer">

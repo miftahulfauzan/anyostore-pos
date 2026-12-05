@@ -30,3 +30,9 @@ test('catatan ikut dikirim ke invoice share dan digambar', () => {
   assert.match(invoice, /drawSpacedText\(ctx, 'CATATAN'/);
   assert.match(invoice, /slice\(0, 4\)/);
 });
+
+test('catatan POS tampil langsung di keranjang tanpa perlu membuka panel Opsi', () => {
+  const optionsEnd = pos.indexOf('</section>}', pos.indexOf('pos-cart-options'));
+  const notesPos = pos.indexOf('id="pos-transaction-notes"');
+  assert.ok(optionsEnd > 0 && notesPos > optionsEnd);
+});

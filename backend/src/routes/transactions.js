@@ -242,7 +242,7 @@ router.get('/', async (req, res, next) => {
     const total = Number(countRows[0].total || 0);
 
     const [rows] = await db.execute(
-      `SELECT t.id, t.branch_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.payment_method, t.status, t.price_tier, t.cancelled_amount, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, COALESCE(NULLIF(t.source_customer_name, ''), c.name) AS customer, c.price_tier AS customer_tier
+      `SELECT t.id, t.branch_id, t.user_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.payment_method, t.status, t.price_tier, t.cancelled_amount, t.notes, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, COALESCE(NULLIF(t.source_customer_name, ''), c.name) AS customer, c.price_tier AS customer_tier
        FROM transactions t JOIN users u ON u.id = t.user_id LEFT JOIN customers c ON c.id = t.customer_id
        ${where} ORDER BY t.transaction_date DESC, t.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
       params
@@ -569,7 +569,7 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
 router.get('/:id', async (req, res, next) => {
   try {
     const branchId = transactionBranch(req.user, req.query.branch_id);
-    const [transactions] = await db.execute("SELECT t.id, t.branch_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.amount_paid, t.`change`, t.cancelled_amount, t.cancel_reason, t.payment_method, t.status, t.price_tier, t.subtotal, t.discount, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, t.source_customer_name FROM transactions t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ? AND t.branch_id = ?", [req.params.id, branchId]);
+    const [transactions] = await db.execute("SELECT t.id, t.branch_id, t.user_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.amount_paid, t.`change`, t.cancelled_amount, t.cancel_reason, t.payment_method, t.status, t.price_tier, t.subtotal, t.discount, t.notes, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, t.source_customer_name FROM transactions t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ? AND t.branch_id = ?", [req.params.id, branchId]);
     if (!transactions[0]) return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
     const [items] = await db.execute('SELECT id AS transaction_item_id, product_name, product_sku, variant_detail, quantity, cancelled_qty, returned_qty, cancel_reason, price, original_price, price_override, discount, subtotal FROM transaction_items WHERE transaction_id = ?', [req.params.id]);
     res.json({ success: true, data: { ...transactions[0], items } });
@@ -598,6 +598,48 @@ router.put('/:id/date', authorize('owner'), async (req, res, next) => {
     }
     await connection.commit();
     res.json({ success: true, data: { transaction_date: transactionDate } });
+  } catch (error) {
+    await connection.rollback();
+    next(error);
+  } finally { connection.release(); }
+});
+
+router.put('/:id/notes', async (req, res, next) => {
+  const connection = await db.getConnection();
+  try {
+    const rawNotes = req.body?.notes;
+    if (rawNotes !== undefined && rawNotes !== null && typeof rawNotes !== 'string') {
+      throw httpError(400, 'Catatan harus berupa teks');
+    }
+    const nextNotes = typeof rawNotes === 'string' ? rawNotes.trim() || null : null;
+    if (nextNotes && nextNotes.length > 2000) {
+      throw httpError(400, 'Catatan maksimal 2000 karakter');
+    }
+    const branchId = transactionBranch(req.user, req.body?.branch_id ?? req.query?.branch_id);
+    await connection.beginTransaction();
+    const [transactions] = await connection.execute(
+      'SELECT id, invoice_no, user_id, notes FROM transactions WHERE id = ? AND branch_id = ? FOR UPDATE',
+      [req.params.id, branchId]
+    );
+    if (!transactions[0]) throw httpError(404, 'Transaksi tidak ditemukan');
+
+    const isOwner = req.user.role === 'owner';
+    const isOwnTransaction = Number(transactions[0].user_id) === Number(req.user.id);
+    if (!isOwner && !isOwnTransaction) {
+      throw httpError(403, 'Hanya owner atau pembuat transaksi yang dapat mengubah catatan');
+    }
+
+    const previousNotes = transactions[0].notes ? String(transactions[0].notes).trim() : null;
+    if (previousNotes !== nextNotes) {
+      await connection.execute('UPDATE transactions SET notes = ? WHERE id = ? AND branch_id = ?', [nextNotes, req.params.id, branchId]);
+      const summarize = (text) => (text ? (text.length > 80 ? `${text.slice(0, 77)}...` : text) : '(kosong)');
+      await connection.execute(
+        'INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)',
+        [req.user.id, 'transaction_notes_edit', `Invoice ${transactions[0].invoice_no}: catatan "${summarize(previousNotes)}" menjadi "${summarize(nextNotes)}"`, req.ip, req.get('user-agent') || null]
+      );
+    }
+    await connection.commit();
+    res.json({ success: true, data: { notes: nextNotes } });
   } catch (error) {
     await connection.rollback();
     next(error);

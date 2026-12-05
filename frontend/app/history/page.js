@@ -25,6 +25,7 @@ export default function HistoryPage() {
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(null);
   const [transactionDateDraft, setTransactionDateDraft] = useState('');
+  const [notesDraft, setNotesDraft] = useState('');
   const [quantities, setQuantities] = useState({});
   const [cancelQuantities, setCancelQuantities] = useState({});
   const [refundMethod, setRefundMethod] = useState('');
@@ -54,6 +55,7 @@ export default function HistoryPage() {
   const h = () => ({});
   const canCancel = ['owner', 'manager', 'admin'].includes(user?.role);
   const canEditTransactionDate = user?.role === 'owner';
+  const canEditNotes = Boolean(selected && (user?.role === 'owner' || (user?.id != null && Number(selected.user_id) === Number(user.id))));
 
   async function load(p = page, override = null) {
     setLoading(true);
@@ -142,6 +144,7 @@ export default function HistoryPage() {
       if (!r.ok) throw Error(b.message);
       setSelected(b.data);
       setTransactionDateDraft(String(b.data.transaction_date || '').slice(0, 10));
+      setNotesDraft(b.data.notes || '');
       const maxQty = (i) => i.quantity - (i.cancelled_qty || 0) - (i.returned_qty || 0);
       setQuantities(Object.fromEntries(b.data.items.map((i) => [i.transaction_item_id, maxQty(i)])));
       setCancelQuantities(Object.fromEntries(b.data.items.map((i) => [i.transaction_item_id, 0])));
@@ -199,6 +202,27 @@ export default function HistoryPage() {
       setSelected((current) => ({ ...current, transaction_date: b.data.transaction_date }));
       setMessage('Tanggal transaksi berhasil diperbarui.');
       await load(1);
+    } catch (e) { if (seq === detailSeq.current) setMessage(e.message); } finally { setSaving(false); }
+  }
+
+  async function saveTransactionNotes() {
+    if (!selected) return;
+    const seq = detailSeq.current;
+    try {
+      setSaving(true);
+      const r = await fetch(`${api}/transactions/${selected.id}/notes`, {
+        method: 'PUT',
+        headers: { ...h(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branch_id: selected.branch_id, notes: notesDraft }),
+      });
+      const b = await r.json();
+      if (seq !== detailSeq.current) return;
+      if (!r.ok) throw Error(b.message);
+      const nextNotes = b.data.notes || '';
+      setSelected((current) => (current ? { ...current, notes: nextNotes } : current));
+      setNotesDraft(nextNotes);
+      setTransactions((current) => current.map((item) => (item.id === selected.id ? { ...item, notes: nextNotes || null } : item)));
+      setMessage('Catatan transaksi berhasil diperbarui.');
     } catch (e) { if (seq === detailSeq.current) setMessage(e.message); } finally { setSaving(false); }
   }
 
@@ -267,6 +291,7 @@ export default function HistoryPage() {
                   <div>
                     <strong style={{ fontSize: 'var(--fs-md)' }}>{t.invoice_no}{t.source_system === 'olsera' ? <small className="muted"> · Olsera</small> : null}</strong>
                     <span>{t.cashier} {t.customer ? `• ${t.customer} (${t.customer_tier})` : ''} • {transactionDateTime(t)}</span>
+                    {t.notes ? <span style={{ display: 'block', marginTop: 2, color: '#475569', fontSize: 'var(--fs-xs)' }}>Catatan: {t.notes}</span> : null}
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <strong>{rp(t.grand_total)}</strong>
@@ -348,6 +373,35 @@ export default function HistoryPage() {
                     </div>
                     {selected.source_system === 'olsera' || selected.status !== 'completed' ? (
                       <p className="muted" style={{ margin: 0 }}>{selected.source_system === 'olsera' ? `Riwayat impor Olsera · nomor sumber ${selected.source_order_no || selected.offline_invoice_no || '-'}. Retur stok dan pembatalan dinonaktifkan untuk data lama.` : ''} {selected.status !== 'completed' ? `Status: ${labelFor(statusLabels, selected.status)}. Alasan: ${selected.cancel_reason || '-'}` : ''}</p>
+                    ) : null}
+                    {canEditNotes ? (
+                      <div style={{ display: 'grid', gap: '.5rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
+                        <label htmlFor="history-transaction-notes">
+                          Catatan transaksi
+                          <textarea
+                            id="history-transaction-notes"
+                            rows={2}
+                            value={notesDraft}
+                            onChange={(event) => setNotesDraft(event.target.value)}
+                            placeholder="Tambahkan catatan transaksi (opsional)"
+                            disabled={saving}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="small"
+                          onClick={saveTransactionNotes}
+                          disabled={saving || notesDraft.trim() === (selected.notes || '').trim()}
+                        >
+                          {saving ? 'Menyimpan…' : 'Simpan catatan'}
+                        </button>
+                        <small className="muted">Perubahan catatan tercatat di log aktivitas.</small>
+                      </div>
+                    ) : selected.notes ? (
+                      <div style={{ display: 'grid', gap: '.25rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
+                        <strong style={{ fontSize: 'var(--fs-sm)' }}>Catatan transaksi</strong>
+                        <p style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 'var(--fs-sm)' }}>{selected.notes}</p>
+                      </div>
                     ) : null}
                     {canEditTransactionDate && <div style={{ display: 'grid', gap: '.5rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
                       <label>Tanggal transaksi<input type="date" value={transactionDateDraft} max={todayStr()} onChange={(event) => setTransactionDateDraft(event.target.value)} disabled={saving} /></label>
