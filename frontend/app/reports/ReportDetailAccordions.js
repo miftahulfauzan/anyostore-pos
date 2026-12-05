@@ -43,6 +43,7 @@ function DetailDisclosureList({ columns, rows, empty, summary, summaryValue, ope
   const firstColumn = columns[0];
   const lastColumn = columns[columns.length - 1];
   const allRows = Array.isArray(rows) ? rows : [];
+  useEffect(() => { setVisibleLimit(50); }, [rows]);
   const visibleRows = openAll ? allRows : allRows.slice(0, visibleLimit);
   return (
     <div className="report-detail-disclosures">
@@ -94,6 +95,7 @@ function DetailTable({ title, subtitle, columns, rows, empty = 'Belum ada data u
 function ProductDetailList({ rows, openAll = false }) {
   const [visibleLimit, setVisibleLimit] = useState(50);
   const allRows = Array.isArray(rows) ? rows : [];
+  useEffect(() => { setVisibleLimit(50); }, [rows]);
   const visibleRows = openAll ? allRows : allRows.slice(0, visibleLimit);
   return (
     <section className="report-detail-table-block report-detail-product-list">

@@ -239,9 +239,22 @@ String uuidV4Local() {
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
+Future<int>? _syncExpensesInFlight;
+Future<int>? _syncTransactionsInFlight;
+
 /// Kirim semua pengeluaran/pemasukan antrean ke server.
 /// Mengembalikan jumlah yang berhasil sync.
-Future<int> syncOfflineExpenses(ApiClient api) async {
+Future<int> syncOfflineExpenses(ApiClient api) {
+  final inFlight = _syncExpensesInFlight;
+  if (inFlight != null) return inFlight;
+  final run = _runSyncOfflineExpenses(api).whenComplete(() {
+    _syncExpensesInFlight = null;
+  });
+  _syncExpensesInFlight = run;
+  return run;
+}
+
+Future<int> _runSyncOfflineExpenses(ApiClient api) async {
   final rows = await OfflineStore.pendingExpenses();
   var synced = 0;
   for (final row in rows) {
@@ -263,7 +276,17 @@ Future<int> syncOfflineExpenses(ApiClient api) async {
 
 /// Kirim semua transaksi antrean ke server (idempotent via client_transaction_id).
 /// Mengembalikan jumlah yang berhasil sync.
-Future<int> syncOfflineTransactions(ApiClient api) async {
+Future<int> syncOfflineTransactions(ApiClient api) {
+  final inFlight = _syncTransactionsInFlight;
+  if (inFlight != null) return inFlight;
+  final run = _runSyncOfflineTransactions(api).whenComplete(() {
+    _syncTransactionsInFlight = null;
+  });
+  _syncTransactionsInFlight = run;
+  return run;
+}
+
+Future<int> _runSyncOfflineTransactions(ApiClient api) async {
   final rows = await OfflineStore.pending();
   var synced = 0;
   for (final row in rows) {

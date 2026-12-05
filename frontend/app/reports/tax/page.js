@@ -1,7 +1,7 @@
 'use client';
 import { localDateString } from '../../lib/local-date';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import DateRangePresets from '../../components/DateRangePresets';
 import { labelFor, statusLabels } from '../../lib/ui-labels';

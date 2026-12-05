@@ -22,8 +22,8 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
   const [products, setProducts] = useState([]);
   const [store, setStore] = useState('');
   const [warehouse, setWarehouse] = useState('');
-  const [transactionDate, setTransactionDate] = useState(localToday());
-  const initialDate = useRef(transactionDate);
+  const [transactionDate, setTransactionDate] = useState('');
+  const initialDate = useRef('');
   const [batchNumber, setBatchNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [cart, setCart] = useState([]);
@@ -35,6 +35,7 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
   const [newChannel, setNewChannel] = useState({ value: '', name: '' });
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [channelBusy, setChannelBusy] = useState(false);
   const [locationsLoaded, setLocationsLoaded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [quantityPrompt, setQuantityPrompt] = useState(null);
@@ -43,6 +44,12 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
   const productsLoadSequence = useRef(createRequestSequence());
   const h = () => ({ 'Content-Type': 'application/json'});
   useUnsavedWork('stock-mutation', cart.length > 0 || Boolean(batchNumber.trim() || notes.trim()) || transactionDate !== initialDate.current);
+
+  useEffect(() => {
+    const today = localToday();
+    initialDate.current = today;
+    setTransactionDate((current) => current || today);
+  }, []);
 
   // Gudang tipe utama selalu paling depan, sisanya abjad.
   const storeWarehouses = useMemo(() => allWarehouses
@@ -341,7 +348,9 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
           <div style={{ display: 'flex', gap: 8 }}>
             <input placeholder="Nilai (misal: offline)" value={newChannel.value} onChange={(e) => setNewChannel({ ...newChannel, value: e.target.value })} style={{ flex: 1 }} />
             <input placeholder="Nama (misal: Penjualan Offline)" value={newChannel.name} onChange={(e) => setNewChannel({ ...newChannel, name: e.target.value })} style={{ flex: 1.4 }} />
-            <button type="button" onClick={async () => {
+            <button type="button" disabled={channelBusy} onClick={async () => {
+              if (channelBusy) return;
+              setChannelBusy(true);
               try {
                 const r = await fetch(api + '/inventory/channels', { method: 'POST', headers: h(), body: JSON.stringify(newChannel) });
                 const b = await r.json();
@@ -349,41 +358,46 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
                 setNewChannel({ value: '', name: '' });
                 setMessage('Saluran "' + b.data.name + '" ditambahkan.');
                 loadChannels();
-              } catch (e) { setMessage(e.message); }
+              } catch (e) { setMessage(e.message); } finally { setChannelBusy(false); }
             }}>Tambah</button>
           </div>
           {channels.map((c) => (
             <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ flex: 1, fontSize: 'var(--fs-md)' }}>{c.name}<small style={{ display: 'block', color: 'var(--muted-foreground)' }}>{c.value}{c.is_active === false ? ' · nonaktif' : ''}</small></span>
-              <button type="button" className="button-link" style={{ minHeight: 28, padding: '0 8px', fontSize: 'var(--fs-sm)' }} onClick={async () => {
+              <button type="button" disabled={channelBusy} className="button-link" style={{ minHeight: 28, padding: '0 8px', fontSize: 'var(--fs-sm)' }} onClick={async () => {
+                if (channelBusy) return;
                 const next = window.prompt('Nama saluran:', c.name);
                 if (!next?.trim() || next.trim() === c.name) return;
+                setChannelBusy(true);
                 try {
                   const r = await fetch(api + '/inventory/channels/' + c.id, { method: 'PUT', headers: h(), body: JSON.stringify({ name: next.trim() }) });
                   const b = await r.json();
                   if (!r.ok) throw new Error(b.message);
                   setMessage('Saluran diganti nama.');
                   loadChannels();
-                } catch (e) { setMessage(e.message); }
+                } catch (e) { setMessage(e.message); } finally { setChannelBusy(false); }
               }}>Edit</button>
-              <button type="button" className="button-link" style={{ minHeight: 28, padding: '0 8px', fontSize: 'var(--fs-sm)' }} onClick={async () => {
+              <button type="button" disabled={channelBusy} className="button-link" style={{ minHeight: 28, padding: '0 8px', fontSize: 'var(--fs-sm)' }} onClick={async () => {
+                if (channelBusy) return;
+                setChannelBusy(true);
                 try {
                   const r = await fetch(api + '/inventory/channels/' + c.id, { method: 'PUT', headers: h(), body: JSON.stringify({ is_active: c.is_active === false }) });
                   const b = await r.json();
                   if (!r.ok) throw new Error(b.message);
                   setMessage(c.is_active === false ? 'Saluran diaktifkan.' : 'Saluran dinonaktifkan.');
                   loadChannels();
-                } catch (e) { setMessage(e.message); }
+                } catch (e) { setMessage(e.message); } finally { setChannelBusy(false); }
               }}>{c.is_active === false ? 'Aktifkan' : 'Nonaktifkan'}</button>
-              <button type="button" className="button-link" style={{ minHeight: 28, padding: '0 8px', fontSize: 'var(--fs-sm)', color: '#dc2626' }} onClick={async () => {
-                if (!window.confirm('Hapus saluran "' + c.name + '"?')) return;
+              <button type="button" disabled={channelBusy} className="button-link" style={{ minHeight: 28, padding: '0 8px', fontSize: 'var(--fs-sm)', color: '#dc2626' }} onClick={async () => {
+                if (channelBusy || !window.confirm('Hapus saluran "' + c.name + '"?')) return;
+                setChannelBusy(true);
                 try {
                   const r = await fetch(api + '/inventory/channels/' + c.id, { method: 'DELETE', headers: h() });
                   const b = await r.json();
                   if (!r.ok) throw new Error(b.message);
                   setMessage('Saluran dihapus.');
                   loadChannels();
-                } catch (e) { setMessage(e.message); }
+                } catch (e) { setMessage(e.message); } finally { setChannelBusy(false); }
               }}>Hapus</button>
             </div>
           ))}

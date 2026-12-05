@@ -1307,6 +1307,7 @@ class _MutasiSectionState extends State<_MutasiSection> {
       builder: (_) =>
           _InOutForm(api: widget.api, branchId: widget.branchId, kind: kind),
     ));
+    if (!mounted) return;
     _load();
   }
 
@@ -2774,8 +2775,14 @@ class _TransferSectionState extends State<_TransferSection> {
   }
 
   Future<void> _pickItem() async {
-    final catalog = await widget.api.incomingProducts(
-        branchId: widget.branchId, warehouseId: int.tryParse(_from));
+    List<dynamic> catalog;
+    try {
+      catalog = await widget.api.incomingProducts(
+          branchId: widget.branchId, warehouseId: int.tryParse(_from));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+      return;
+    }
     if (!mounted) return;
     final result = await Navigator.of(context).push<List<Map<String, dynamic>>>(
       MaterialPageRoute(
@@ -2788,7 +2795,7 @@ class _TransferSectionState extends State<_TransferSection> {
                 stockProductMediaUrl(path, baseUrl: widget.api.baseUrl)),
       ),
     );
-    if (result == null || result.isEmpty) return;
+    if (!mounted || result == null || result.isEmpty) return;
     setState(() => _items.addAll(result));
   }
 

@@ -112,7 +112,7 @@ router.post('/expenses', authorize('owner', 'manager', 'admin', 'kasir'), async 
     const branchId = await writableBranchId(req, req.body.branch_id);
     // Kategori boleh tidak dikirim (mis. input offline dari HP): pakai kategori
     // pertama sejenis, atau buat kategori 'Umum' kalau belum ada.
-    let catId = Number.isInteger(Number(categoryId)) ? categoryId : null;
+    let catId = Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? Number(categoryId) : null;
     if (catId == null) {
       const [cats] = await db.execute(
         'SELECT id FROM expense_categories WHERE type = ? ORDER BY id ASC LIMIT 1',
@@ -179,10 +179,11 @@ router.put('/expenses/:id', authorize('owner', 'manager', 'admin'), async (req, 
     if (!Number.isFinite(amount) || amount <= 0 || !['cash', 'transfer', 'debit'].includes(method) || !date) {
       throw fail(400, 'Data pengeluaran/pemasukan tidak valid');
     }
+    const safeCategoryId = Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? Number(categoryId) : null;
     const scope = await branchScope(req, req.query.branch_id ?? req.body.branch_id, 'branch_id');
     const [r] = await db.execute(
       `UPDATE expenses SET category_id=COALESCE(?, category_id), name=?, amount=?, type=?, payment_method=?, expense_date=?, notes=?, status='approved', approved_at=NOW() WHERE id=? AND ${scope.sql}`,
-      [categoryId, String(name || '').trim(), amount, entryType, method, date, notes?.trim() || null, req.params.id, ...scope.params]
+      [safeCategoryId, String(name || '').trim(), amount, entryType, method, date, notes?.trim() || null, req.params.id, ...scope.params]
     );
     if (!r.affectedRows) throw fail(404, 'Pengeluaran/pemasukan tidak ditemukan');
     res.json({ success: true, data: { id: Number(req.params.id), status: 'approved' } });

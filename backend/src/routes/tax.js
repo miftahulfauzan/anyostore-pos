@@ -108,6 +108,9 @@ router.get('/faktur-pajak', async (req, res, next) => {
     const today = localDateString();
     const start = req.query.start || today.slice(0, 8) + '01';
     const end = req.query.end || today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start > end) {
+      return res.status(400).json({ success: false, message: 'Rentang tanggal tidak valid' });
+    }
     const branchId = req.user.role === 'owner' ? (Number(req.query.branch_id) || req.user.branch_id) : req.user.branch_id;
 
     const [settings] = await db.execute('SELECT `key`, `value` FROM store_settings WHERE branch_id=? AND `key` IN ("tax_rate","prices_include_tax","store_name","store_address")', [branchId]);
@@ -125,7 +128,7 @@ router.get('/faktur-pajak', async (req, res, next) => {
        LEFT JOIN users u ON u.id = t.user_id
        LEFT JOIN customers c ON c.id = t.customer_id
        WHERE t.branch_id=? AND t.status IN (${SALES_STATUSES_SQL}) AND t.transaction_date BETWEEN ? AND ?
-       ORDER BY t.transaction_date ASC, t.created_at ASC`,
+       ORDER BY t.transaction_date ASC, t.created_at ASC LIMIT 1000`,
       [branchId, start, end]
     );
 
@@ -174,6 +177,9 @@ router.get('/pph23', async (req, res, next) => {
     const today = localDateString();
     const start = req.query.start || today.slice(0, 8) + '01';
     const end = req.query.end || today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start > end) {
+      return res.status(400).json({ success: false, message: 'Rentang tanggal tidak valid' });
+    }
     const branchId = req.user.role === 'owner' ? (Number(req.query.branch_id) || req.user.branch_id) : req.user.branch_id;
 
     // PPh 23 is 2% of service payments (expenses type=expense with PPh 23 category)
@@ -183,7 +189,7 @@ router.get('/pph23', async (req, res, next) => {
        FROM expenses e
        LEFT JOIN expense_categories ec ON ec.id = e.category_id
        WHERE e.branch_id=? AND (e.type IS NULL OR e.type='expense') AND e.status='approved' AND DATE(e.expense_date) BETWEEN ? AND ?
-       ORDER BY e.expense_date ASC`,
+       ORDER BY e.expense_date ASC LIMIT 1000`,
       [branchId, start, end]
     );
 

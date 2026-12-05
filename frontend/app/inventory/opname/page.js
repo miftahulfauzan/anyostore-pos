@@ -235,7 +235,10 @@ export default function Opname() {
     setReviewOpen(true);
   }
 
+  const savingRef = useRef(false);
+
   async function save() {
+    if (saving || savingRef.current) return;
     let items;
     try {
       if (!selectedStock.length) throw new Error('Pilih minimal satu produk untuk opname.');
@@ -245,6 +248,7 @@ export default function Opname() {
       setMessage(error.message);
       return;
     }
+    savingRef.current = true;
     try {
       setSaving(true);
       const payload = {
@@ -279,6 +283,7 @@ export default function Opname() {
         setMessage(error.message);
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }

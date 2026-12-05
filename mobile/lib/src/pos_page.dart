@@ -1865,209 +1865,223 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     if (_cart.isEmpty) return;
     _checkingOut = true;
     try {
-    if (branch == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content:
-              Text('Sesi toko tidak ditemukan. Keluar lalu login ulang.')));
-      return;
-    }
-    if (_warehouseId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Gudang belum dipilih. Muat ulang data toko.')));
-      return;
-    }
-    if (!_previewFresh) {
-      await _doPreview();
-      if (!mounted) return;
-    }
-    if (!_previewFresh && !OfflineStatus.offline.value) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content:
-              Text(_cartError ?? 'Tunggu harga keranjang selesai dihitung')));
-      return;
-    }
-    final estimatedSubtotal =
-        _previewFresh ? asNum(_preview?['subtotal']) : _cartTotal;
-    if (_manualDiscount > estimatedSubtotal) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Diskon tidak boleh melebihi subtotal')));
-      return;
-    }
-    final grandTotal = _previewFresh
-        ? asNum(_preview?['grand_total'])
-        : math.max(0, estimatedSubtotal - _manualDiscount).toDouble();
-    final payment = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) {
-        final store = _invoiceStore();
-        return PaymentSheet(
-          grandTotal: grandTotal,
-          defaultMethod: defaultPaymentMethod(store.name, store.address),
-          onPrintPreview: _printPaymentPreview,
-        );
-      },
-    );
-    if (payment == null || !mounted) return;
-    final lowStock = _cart
-        .where((c) => c.stockAvailable != null && c.stockAvailable! < c.qty)
-        .toList();
-    if (lowStock.isNotEmpty && !_allowNegativeStock) {
-      final first = lowStock.first;
-      final label = first.name +
-          (first.variantLabel != null ? ' (${first.variantLabel})' : '');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-              'Stok $label kurang (tersedia ${first.stockAvailable}, diminta ${first.qty}). Toko ini tidak mengizinkan transaksi melebihi stok.')));
-      return;
-    }
-    if (lowStock.isNotEmpty) {
-      final first = lowStock.first;
-      final label = first.name +
-          (first.variantLabel != null ? ' (${first.variantLabel})' : '');
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Stok kurang'),
-          content: Text(
-              'Stok $label kurang - tersedia ${first.stockAvailable}, diminta ${first.qty}. Lanjutkan transaksi?'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Kembali')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Lanjutkan')),
-          ],
-        ),
-      );
-      if (ok != true || !mounted) return;
-    }
-    // Tutup sheet keranjang dulu supaya pesan sukses/error tampil di halaman utama.
-    Navigator.of(context).pop();
-    if (!mounted) return;
-    final allowNegativeStock = lowStock.isNotEmpty;
-    final warehouseId = int.tryParse(_warehouseId);
-    if (warehouseId == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Gudang belum dipilih')));
-      return;
-    }
-    setState(() => _saving = true);
-    final clientTransactionId = _shareClientTxId ?? uuidV4();
-    final items = _cart
-        .map((c) => {
-              'product_id': c.productId,
-              if (c.variantId != null) 'variant_id': c.variantId,
-              'quantity': c.qty,
-              // Harga ikut HP: penting untuk mode offline.
-              'price': c.priceOverride ?? c.price,
-              if (c.priceOverride != null) 'price_override': c.priceOverride,
-            })
-        .toList();
-    final payload = <String, dynamic>{
-      'branch_id': branch,
-      'warehouse_id': warehouseId,
-      'items': items,
-      'client_transaction_id': clientTransactionId,
-      'allow_negative_stock': allowNegativeStock,
-      ...payment,
-      if (_customerId != null) 'customer_id': _customerId,
-      if (_notesCtrl.text.trim().isNotEmpty) 'notes': _notesCtrl.text.trim(),
-      'discount_type': _manualDiscount > 0 ? 'nominal' : 'none',
-      'discount_value': _manualDiscount,
-      if (_isOwner) 'transaction_date': _transactionDate,
-    };
-    try {
-      Map<String, dynamic> result;
-      try {
-        result = await _client.createTransaction(payload);
-      } on ApiException catch (e) {
-        // Server bisa menemukan stok kurang walau cache HP masih cukup
-        // (stok berubah dari perangkat lain). Bila toko mengizinkan jual
-        // melebihi stok, beri tombol Lanjutkan untuk kirim ulang.
-        if (e.isNetwork || !_isStockError(e.message) || !_allowNegativeStock) {
-          rethrow;
-        }
-        final proceed = await _confirmOversell(e.message);
-        if (proceed != true || !mounted) return;
-        payload['allow_negative_stock'] = true;
-        result = await _client.createTransaction(payload);
+      if (branch == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content:
+                Text('Sesi toko tidak ditemukan. Keluar lalu login ulang.')));
+        return;
       }
-      if (!mounted) return;
-      final id = int.tryParse('${result['id']}');
-      _cart.clear();
-      _shareClientTxId = null;
-      _reservedInvoiceNo = null;
-      _preview = null;
-      _discountCtrl.clear();
-      _notesCtrl.clear();
-      _customerId = null;
-      _transactionDate = todayWib();
-      await _saveDraft();
-      if (!mounted) return;
-      await showDialog(
+      if (_warehouseId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Gudang belum dipilih. Muat ulang data toko.')));
+        return;
+      }
+      if (!_previewFresh) {
+        await _doPreview();
+        if (!mounted) return;
+      }
+      if (!_previewFresh && !OfflineStatus.offline.value) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text(_cartError ?? 'Tunggu harga keranjang selesai dihitung')));
+        return;
+      }
+      final estimatedSubtotal =
+          _previewFresh ? asNum(_preview?['subtotal']) : _cartTotal;
+      if (_manualDiscount > estimatedSubtotal) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Diskon tidak boleh melebihi subtotal')));
+        return;
+      }
+      final grandTotal = _previewFresh
+          ? asNum(_preview?['grand_total'])
+          : math.max(0, estimatedSubtotal - _manualDiscount).toDouble();
+      final payment = await showModalBottomSheet<Map<String, dynamic>>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Transaksi Berhasil'),
-          content: Text(
-              '${result['invoice_no']}\n\nTotal: ${fmtRp(asNum(result['grand_total']))}\nKembalian: ${fmtRp(asNum(result['change']))}'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Selesai')),
-            TextButton.icon(
-              onPressed: () {
-                Navigator.pop(ctx);
-                if (id != null) {
-                  unawaited(_shareReceiptInvoice(id));
-                }
-              },
-              icon: const Icon(Icons.ios_share, size: 18),
-              label: const Text('Bagikan'),
-            ),
-            if (!_autoPrint)
-              FilledButton.icon(
+        isScrollControlled: true,
+        builder: (_) {
+          final store = _invoiceStore();
+          return PaymentSheet(
+            grandTotal: grandTotal,
+            defaultMethod: defaultPaymentMethod(store.name, store.address),
+            onPrintPreview: _printPaymentPreview,
+          );
+        },
+      );
+      if (payment == null || !mounted) return;
+      final lowStock = _cart
+          .where((c) => c.stockAvailable != null && c.stockAvailable! < c.qty)
+          .toList();
+      if (lowStock.isNotEmpty && !_allowNegativeStock) {
+        final first = lowStock.first;
+        final label = first.name +
+            (first.variantLabel != null ? ' (${first.variantLabel})' : '');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Stok $label kurang (tersedia ${first.stockAvailable}, diminta ${first.qty}). Toko ini tidak mengizinkan transaksi melebihi stok.')));
+        return;
+      }
+      if (lowStock.isNotEmpty) {
+        final first = lowStock.first;
+        final label = first.name +
+            (first.variantLabel != null ? ' (${first.variantLabel})' : '');
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Stok kurang'),
+            content: Text(
+                'Stok $label kurang - tersedia ${first.stockAvailable}, diminta ${first.qty}. Lanjutkan transaksi?'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Kembali')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Lanjutkan')),
+            ],
+          ),
+        );
+        if (ok != true || !mounted) return;
+      }
+      // Tutup sheet keranjang dulu supaya pesan sukses/error tampil di halaman utama.
+      Navigator.of(context).pop();
+      if (!mounted) return;
+      final allowNegativeStock = lowStock.isNotEmpty;
+      final warehouseId = int.tryParse(_warehouseId);
+      if (warehouseId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Gudang belum dipilih')));
+        return;
+      }
+      setState(() => _saving = true);
+      final clientTransactionId = _shareClientTxId ?? uuidV4();
+      final items = _cart
+          .map((c) => {
+                'product_id': c.productId,
+                if (c.variantId != null) 'variant_id': c.variantId,
+                'quantity': c.qty,
+                // Harga ikut HP: penting untuk mode offline.
+                'price': c.priceOverride ?? c.price,
+                if (c.priceOverride != null) 'price_override': c.priceOverride,
+              })
+          .toList();
+      final payload = <String, dynamic>{
+        'branch_id': branch,
+        'warehouse_id': warehouseId,
+        'items': items,
+        'client_transaction_id': clientTransactionId,
+        'allow_negative_stock': allowNegativeStock,
+        ...payment,
+        if (_customerId != null) 'customer_id': _customerId,
+        if (_notesCtrl.text.trim().isNotEmpty) 'notes': _notesCtrl.text.trim(),
+        'discount_type': _manualDiscount > 0 ? 'nominal' : 'none',
+        'discount_value': _manualDiscount,
+        if (_isOwner) 'transaction_date': _transactionDate,
+      };
+      try {
+        Map<String, dynamic> result;
+        try {
+          result = await _client.createTransaction(payload);
+        } on ApiException catch (e) {
+          // Server bisa menemukan stok kurang walau cache HP masih cukup
+          // (stok berubah dari perangkat lain). Bila toko mengizinkan jual
+          // melebihi stok, beri tombol Lanjutkan untuk kirim ulang.
+          if (e.isNetwork ||
+              !_isStockError(e.message) ||
+              !_allowNegativeStock) {
+            rethrow;
+          }
+          final proceed = await _confirmOversell(e.message);
+          if (proceed != true || !mounted) return;
+          payload['allow_negative_stock'] = true;
+          result = await _client.createTransaction(payload);
+        }
+        if (!mounted) return;
+        final id = int.tryParse('${result['id']}');
+        final localDraftId = _localDraftId;
+        final clientHoldId = _clientHoldId;
+        final pendingId = _pendingDraftId;
+        _cart.clear();
+        _shareClientTxId = null;
+        _reservedInvoiceNo = null;
+        _clientHoldId = null;
+        _localDraftId = null;
+        _pendingDraftId = null;
+        _autoHeldClientHoldId = null;
+        _preview = null;
+        _discountCtrl.clear();
+        _notesCtrl.clear();
+        _customerId = null;
+        _transactionDate = todayWib();
+        await _clearLocalDraft(
+          branch: branch,
+          localDraftId: localDraftId,
+          clientHoldId: clientHoldId,
+          pendingId: pendingId,
+        );
+        if (!mounted) return;
+        await showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Transaksi Berhasil'),
+            content: Text(
+                '${result['invoice_no']}\n\nTotal: ${fmtRp(asNum(result['grand_total']))}\nKembalian: ${fmtRp(asNum(result['change']))}'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Selesai')),
+              TextButton.icon(
                 onPressed: () {
                   Navigator.pop(ctx);
                   if (id != null) {
-                    printReceiptNow(
-                        context, () => loadReceiptForPrint(_client, id));
+                    unawaited(_shareReceiptInvoice(id));
                   }
                 },
-                icon: const Icon(Icons.print),
-                label: const Text('Cetak Struk'),
+                icon: const Icon(Icons.ios_share, size: 18),
+                label: const Text('Bagikan'),
               ),
-          ],
-        ),
-      );
-      if (!mounted) return;
-      if (_autoPrint && id != null) {
-        printReceiptNow(context, () => loadReceiptForPrint(_client, id));
+              if (!_autoPrint)
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    if (id != null) {
+                      printReceiptNow(
+                          context, () => loadReceiptForPrint(_client, id));
+                    }
+                  },
+                  icon: const Icon(Icons.print),
+                  label: const Text('Cetak Struk'),
+                ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (_autoPrint && id != null) {
+          printReceiptNow(context, () => loadReceiptForPrint(_client, id));
+        }
+        _loadData();
+      } on ApiException catch (e) {
+        // ApiException network JUG tertangkap di sini (bukan catch umum),
+        // jadi offline harus ditangani di sini.
+        if (e.isNetwork) {
+          await _saveOffline(payload, branch);
+        } else if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+        }
+      } catch (e) {
+        final isNetwork = e is SocketException ||
+            e is TimeoutException ||
+            e is http.ClientException;
+        if (isNetwork) {
+          await _saveOffline(payload, branch);
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Gagal memproses pembayaran: $e')));
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
       }
-      _loadData();
-    } on ApiException catch (e) {
-      // ApiException network JUG tertangkap di sini (bukan catch umum),
-      // jadi offline harus ditangani di sini.
-      if (e.isNetwork) {
-        await _saveOffline(payload, branch);
-      } else if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } catch (e) {
-      final isNetwork = e is SocketException ||
-          e is TimeoutException ||
-          e is http.ClientException;
-      if (isNetwork) {
-        await _saveOffline(payload, branch);
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Gagal memproses pembayaran: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
     } finally {
       _checkingOut = false;
     }
@@ -2188,15 +2202,27 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     );
     await OfflineStore.insert(payload, tempInvoice, grandTotal: offlineTotal);
     if (!mounted) return;
+    final localDraftId = _localDraftId;
+    final clientHoldId = _clientHoldId;
+    final pendingId = _pendingDraftId;
     _cart.clear();
     _shareClientTxId = null;
     _reservedInvoiceNo = null;
+    _clientHoldId = null;
+    _localDraftId = null;
+    _pendingDraftId = null;
+    _autoHeldClientHoldId = null;
     _preview = null;
     _discountCtrl.clear();
     _notesCtrl.clear();
     _customerId = null;
     _transactionDate = todayWib();
-    await _saveDraft();
+    await _clearLocalDraft(
+      branch: branch,
+      localDraftId: localDraftId,
+      clientHoldId: clientHoldId,
+      pendingId: pendingId,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(

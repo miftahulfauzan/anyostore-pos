@@ -394,12 +394,16 @@ class _FinancePageState extends State<FinancePage> {
         ),
       ),
     );
+    final nameText = name.text.trim();
+    final amountText = amount.text.trim();
+    final dateText = date.text.trim();
+    final notesText = notes.text.trim();
     name.dispose();
     notes.dispose();
     amount.dispose();
     date.dispose();
     if (saved != true || !mounted) return;
-    if (amount.text.trim().isEmpty || date.text.trim().isEmpty) {
+    if (amountText.isEmpty || dateText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Nominal dan tanggal wajib diisi')));
       return;
@@ -407,11 +411,11 @@ class _FinancePageState extends State<FinancePage> {
     try {
       final body = {
         'category_id': categoryId,
-        'name': name.text.trim(),
-        'amount': double.tryParse(amount.text.replaceAll('.', '')) ?? 0,
+        'name': nameText,
+        'amount': double.tryParse(amountText.replaceAll('.', '')) ?? 0,
         'payment_method': method,
-        'expense_date': date.text.trim(),
-        'notes': notes.text.trim(),
+        'expense_date': dateText,
+        'notes': notesText,
         'type': type,
         if (widget.api.activeBranchId != null)
           'branch_id': widget.api.activeBranchId,
@@ -432,7 +436,7 @@ class _FinancePageState extends State<FinancePage> {
           }
         }
       }
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -505,12 +509,12 @@ class _FinancePageState extends State<FinancePage> {
     if (ok != true || !mounted) return;
     if (row['offline'] == true) {
       await OfflineStore.removeExpense(int.parse('${row['local_id']}'));
-      _load();
+      if (mounted) _load();
       return;
     }
     try {
       await widget.api.deleteExpense(int.parse('${row['id']}'));
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

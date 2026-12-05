@@ -35,7 +35,7 @@ const shortDate = (value) => {
   if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
 export default function ResellerOrdersPage() {
@@ -70,18 +70,18 @@ export default function ResellerOrdersPage() {
     [branch, isOwner],
   );
 
-  const loadOrders = useCallback(async () => {
-    const response = await fetch(`${api}/reseller-admin/orders${branchQuery({ status, search })}`);
+  const loadOrders = useCallback(async (signal) => {
+    const response = await fetch(`${api}/reseller-admin/orders${branchQuery({ status, search })}`, { signal });
     const body = await response.json();
     if (!response.ok) throw new Error(body.message || 'Gagal memuat pesanan');
-    setOrders(body.data || []);
+    if (!signal?.aborted) setOrders(body.data || []);
   }, [branchQuery, search, status]);
 
-  const loadAccounts = useCallback(async () => {
-    const response = await fetch(`${api}/reseller-admin/accounts${branchQuery({ search })}`);
+  const loadAccounts = useCallback(async (signal) => {
+    const response = await fetch(`${api}/reseller-admin/accounts${branchQuery({ search })}`, { signal });
     const body = await response.json();
     if (!response.ok) throw new Error(body.message || 'Gagal memuat pembeli');
-    setAccounts(body.data || []);
+    if (!signal?.aborted) setAccounts(body.data || []);
   }, [branchQuery, search]);
 
   useEffect(() => {
@@ -101,17 +101,22 @@ export default function ResellerOrdersPage() {
   }, [activeBranchId, isOwner]);
 
   useEffect(() => {
-    if (isOwner && !branch) return;
-    (async () => {
+    if (isOwner && !branch) return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
       try {
         setMessage('');
-        if (tab === 'orders') await loadOrders();
-        else await loadAccounts();
+        if (tab === 'orders') await loadOrders(controller.signal);
+        else await loadAccounts(controller.signal);
       } catch (error) {
-        setMessage(error.message);
+        if (error?.name !== 'AbortError') setMessage(error.message);
       }
-    })();
-  }, [branch, isOwner, loadAccounts, loadOrders, tab]);
+    }, search ? 250 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [branch, isOwner, loadAccounts, loadOrders, search, tab]);
 
   async function openOrder(id) {
     try {
@@ -306,7 +311,7 @@ export default function ResellerOrdersPage() {
                     </td>
                     <td>{PAYMENT_LABEL[order.payment_status] || order.payment_status}</td>
                     <td>
-                      <button type="button" className="secondary" onClick={() => openOrder(order.id)}>
+                      <button type="button" className="secondary" disabled={busy} onClick={() => openOrder(order.id)}>
                         Detail
                       </button>
                     </td>

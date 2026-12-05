@@ -25,6 +25,7 @@ function formatHistoryDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Tanggal tidak tersedia';
   return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
@@ -580,6 +581,7 @@ export default function TransferPage() {
   }, [cartOpen]);
 
   async function submit() {
+    if (saving) return;
     if (!from || !to || from === to) return setMessage('Pilih gudang asal dan tujuan yang berbeda.');
     const payload = cart.map((c) => ({ product_id: Number(c.product_id), variant_id: undefined, quantity: Number(c.quantity) }));
     if (!payload.length) return setMessage('Belum ada produk di keranjang.');

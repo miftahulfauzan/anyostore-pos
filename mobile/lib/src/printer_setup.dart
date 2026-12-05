@@ -88,6 +88,10 @@ class _PrinterSetupSheetState extends State<PrinterSetupSheet> {
     });
     try {
       await _printer.connect(printer);
+      if (!mounted) {
+        await _printer.disconnect();
+        return;
+      }
       setState(() => _status = 'Mencetak...');
       await widget.job(_printer, printer);
       await _printer.savePrinter(printer);

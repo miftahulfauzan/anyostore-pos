@@ -559,7 +559,9 @@ export default function StoreSettingsPage() {
 
   async function saveRate(event) {
     event.preventDefault();
+    if (saving) return;
     setError('');
+    setSaving(true);
     try {
       const response = await fetch(api + '/settings/shipping-rates', {
         method: 'POST',
@@ -573,12 +575,20 @@ export default function StoreSettingsPage() {
       await loadSettings(branch);
     } catch (rateError) {
       setError(rateError.message);
+    } finally {
+      setSaving(false);
     }
   }
 
   async function removeRate(id) {
-    const response = await fetch(`${api}/settings/shipping-rates/${id}?branch_id=${branch}`, { method: 'DELETE', headers: headers() });
-    if (response.ok) await loadSettings(branch);
+    if (saving) return;
+    setSaving(true);
+    try {
+      const response = await fetch(`${api}/settings/shipping-rates/${id}?branch_id=${branch}`, { method: 'DELETE', headers: headers() });
+      if (response.ok) await loadSettings(branch);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function changeType(type) {
@@ -604,7 +614,9 @@ export default function StoreSettingsPage() {
 
   async function createBranch(event) {
     event.preventDefault();
+    if (saving) return;
     setError('');
+    setSaving(true);
     try {
       const response = await fetch(api + '/settings/branches', {
         method: 'POST', headers: headers(),
@@ -618,6 +630,8 @@ export default function StoreSettingsPage() {
       if (list.length) await changeBranch(String(list[list.length - 1].id));
     } catch (createError) {
       setError(createError.message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -1168,7 +1182,7 @@ export default function StoreSettingsPage() {
                 <label>Kota / kecamatan<input required value={rateForm.area} onChange={(event) => setRateForm({ ...rateForm, area: event.target.value })} placeholder="Metro" /></label>
                 <label>Tarif tetap (Rp)<input type="number" min="0" value={rateForm.cost} onChange={(event) => setRateForm({ ...rateForm, cost: event.target.value })} placeholder="0" /></label>
                 <label>Tarif per kg (Rp)<input type="number" min="0" value={rateForm.cost_per_kg} onChange={(event) => setRateForm({ ...rateForm, cost_per_kg: event.target.value })} placeholder="0" /></label>
-                <button type="submit">Tambah / ubah tarif</button>
+                <button type="submit" disabled={saving}>Tambah / ubah tarif</button>
               </form>
               <section className="panel">
                 <h2>Daftar tarif</h2>
@@ -1179,7 +1193,7 @@ export default function StoreSettingsPage() {
                         <strong>{rate.area}</strong>
                         <span>{Number(rate.cost) > 0 ? `Rp${Number(rate.cost).toLocaleString('id-ID')}` : '-'}{Number(rate.cost_per_kg) > 0 ? ` · Rp${Number(rate.cost_per_kg).toLocaleString('id-ID')}/kg` : ''}</span>
                       </div>
-                      <button type="button" className="danger" onClick={() => removeRate(rate.id)}>Hapus</button>
+                      <button type="button" className="danger" disabled={saving} onClick={() => removeRate(rate.id)}>Hapus</button>
                     </article>
                   ))}
                   {!rates.length && <p className="muted">Belum ada tarif ongkir untuk toko ini.</p>}
@@ -1268,7 +1282,7 @@ export default function StoreSettingsPage() {
                   <div>
                     <h2 style={{ marginBottom: 4 }}>{rule.source_branch_name} → {rule.target_branch_name}</h2>
                     <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-sm)' }}>
-                      Terakhir disamakan: {rule.last_synced_at ? new Date(rule.last_synced_at).toLocaleString('id-ID') : 'Belum pernah'}
+                      Terakhir disamakan: {rule.last_synced_at ? new Date(rule.last_synced_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : 'Belum pernah'}
                     </p>
                   </div>
                   <span className={`status ${rule.is_enabled ? 'paid' : 'pending'}`}>

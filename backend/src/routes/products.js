@@ -78,7 +78,9 @@ async function checkProductVideoTarget(req, res, next) {
       'SELECT id FROM products WHERE id = ? AND branch_id = ? AND is_active = TRUE',
       [req.params.id, branchId],
     );
-    if (!products[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
+    if (!products[0]) {
+      return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
+    }
     const [counts] = await db.execute(
       "SELECT COUNT(*) AS videos FROM product_photos WHERE product_id = ? AND variant_id IS NULL AND media_type = 'video'",
       [products[0].id],
@@ -118,7 +120,7 @@ const positiveNumber = (value) => Number.isFinite(Number(value)) && Number(value
 // lainnya = cabang sendiri.
 async function readableBranchId(req) {
   const requested = Number(req.query.branch_id);
-  if (req.user.role === 'owner' && Number.isInteger(requested)) return requested;
+  if (req.user.role === 'owner' && Number.isInteger(requested) && requested > 0) return requested;
   if (req.user.role === 'gudang') {
     if (req.query.branch_id === 'all') return 'all';
     if (Number.isInteger(requested)) {
@@ -574,7 +576,10 @@ router.get('/:id', async (req, res, next) => {
 
 router.post('/:id/photo', authorize('owner', 'manager', 'admin', 'gudang'), upload.single('photo'), async (req, res, next) => {
   try {
-    if (!req.file || !req.file.mimetype.startsWith('image/')) return res.status(400).json({ success: false, message: 'Pilih gambar JPG, PNG, atau WebP (maks. 30 MB)' });
+    if (!req.file || !req.file.mimetype.startsWith('image/')) {
+      await discardUploadedFile(req.file);
+      return res.status(400).json({ success: false, message: 'Pilih gambar JPG, PNG, atau WebP (maks. 30 MB)' });
+    }
     const branchId = writableBranchId(req);
     await assertValidUpload(req.file);
     const [products] = await db.execute('SELECT id FROM products WHERE id = ? AND branch_id = ?', [req.params.id, branchId]);
@@ -605,7 +610,10 @@ router.post('/:id/media', authorize('owner', 'manager', 'admin', 'gudang'), uplo
     const branchId = writableBranchId(req);
     for (const file of files) await assertValidUpload(file);
     const [products] = await db.execute('SELECT id FROM products WHERE id = ? AND branch_id = ?', [req.params.id, branchId]);
-    if (!products[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
+    if (!products[0]) {
+      for (const file of files) await discardUploadedFile(file);
+      return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
+    }
     const imageFiles = files.filter((file) => file.mimetype.startsWith('image/'));
     const videoFiles = files.filter((file) => file.mimetype.startsWith('video/'));
     if (videoFiles.length > 1) throw Object.assign(new Error('Unggah maksimal 1 video dalam satu produk'), { status: 400 });
@@ -632,7 +640,9 @@ router.post('/:id/media-data', authorize('owner', 'manager', 'admin', 'gudang'),
     const file = decodeDataUpload(req.body, dataUploadOptions);
     const branchId = writableBranchId(req);
     const [products] = await db.execute('SELECT id FROM products WHERE id = ? AND branch_id = ?', [req.params.id, branchId]);
-    if (!products[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
+    if (!products[0]) {
+      return res.status(404).json({ success: false, message: 'Produk tidak ditemukan' });
+    }
     const mediaType = file.mimetype.startsWith('video/') ? 'video' : 'image';
     const [counts] = await db.execute(`SELECT SUM(media_type = 'image') AS images, SUM(media_type = 'video') AS videos FROM product_photos WHERE product_id = ? AND variant_id IS NULL`, [products[0].id]);
     if ((mediaType === 'image' && Number(counts[0].images || 0) >= 10) || (mediaType === 'video' && Number(counts[0].videos || 0) >= 1)) {
@@ -791,10 +801,16 @@ router.patch('/:id/media/reorder', authorize('owner', 'manager', 'admin', 'gudan
 router.post('/:id/variants/:variantId/photo', authorize('owner', 'manager', 'admin', 'gudang'), upload.single('media'), async (req, res, next) => {
   try {
     const branchId = writableBranchId(req);
-    if (!req.file || !req.file.mimetype.startsWith('image/')) return res.status(400).json({ success: false, message: 'Foto varian harus JPG, PNG, atau WebP' });
+    if (!req.file || !req.file.mimetype.startsWith('image/')) {
+      await discardUploadedFile(req.file);
+      return res.status(400).json({ success: false, message: 'Foto varian harus JPG, PNG, atau WebP' });
+    }
     await assertValidUpload(req.file);
     const [variants] = await db.execute('SELECT pv.id FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE pv.id = ? AND pv.product_id = ? AND p.branch_id = ?', [req.params.variantId, req.params.id, branchId]);
-    if (!variants[0]) return res.status(404).json({ success: false, message: 'Varian produk tidak ditemukan' });
+    if (!variants[0]) {
+      await discardUploadedFile(req.file);
+      return res.status(404).json({ success: false, message: 'Varian produk tidak ditemukan' });
+    }
     const [previous] = await db.execute('SELECT path FROM product_photos WHERE variant_id = ?', [variants[0].id]);
     await db.execute('DELETE FROM product_photos WHERE variant_id = ?', [variants[0].id]);
     const publicPath = await persistUploadedFile(req.file, 'products');
