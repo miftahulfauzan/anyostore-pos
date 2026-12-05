@@ -15,4 +15,5 @@ test('halaman riwayat menampilkan dan mengizinkan edit catatan untuk owner atau 
   assert.match(historyPage, /\/transactions\/\$\{selected\.id\}\/notes/);
   assert.match(historyPage, /user\?\.role === 'owner' \|\| \(user\?\.id != null && Number\(selected\.user_id\) === Number\(user\.id\)\)/);
   assert.match(historyPage, /Catatan: \{t\.notes\}/);
+  assert.ok(historyPage.indexOf('history-transaction-notes') > historyPage.indexOf('selected.items.map'));
 });

@@ -374,6 +374,23 @@ export default function HistoryPage() {
                     {selected.source_system === 'olsera' || selected.status !== 'completed' ? (
                       <p className="muted" style={{ margin: 0 }}>{selected.source_system === 'olsera' ? `Riwayat impor Olsera · nomor sumber ${selected.source_order_no || selected.offline_invoice_no || '-'}. Retur stok dan pembatalan dinonaktifkan untuk data lama.` : ''} {selected.status !== 'completed' ? `Status: ${labelFor(statusLabels, selected.status)}. Alasan: ${selected.cancel_reason || '-'}` : ''}</p>
                     ) : null}
+                    {canEditTransactionDate && <div style={{ display: 'grid', gap: '.5rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
+                      <label>Tanggal transaksi<input type="date" value={transactionDateDraft} max={todayStr()} onChange={(event) => setTransactionDateDraft(event.target.value)} disabled={saving} /></label>
+                      <button type="button" className="small" onClick={saveTransactionDate} disabled={saving || !transactionDateDraft || transactionDateDraft === selected.transaction_date}>{saving ? 'Menyimpan…' : 'Simpan tanggal'}</button>
+                      <small className="muted" style={{ gridColumn: '1 / -1' }}>Waktu pencatatan dan nomor invoice tetap. Perubahan tercatat di log aktivitas.</small>
+                    </div>}
+                    {selected.items.map((it) => (
+                      <div key={it.transaction_item_id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <strong style={{ fontSize: 'var(--fs-md)' }}>{it.product_name}</strong>
+                          <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)', color: '#64748b' }}>{it.product_sku} {it.variant_detail ? `· ${it.variant_detail}` : ''}{it.cancelled_qty ? ` · batal ${it.cancelled_qty}` : ''}</p>
+                        </div>
+                        <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>×{it.quantity}</div>
+                          <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>{rp(it.price)}</div>
+                        </div>
+                      </div>
+                    ))}
                     {canEditNotes ? (
                       <div style={{ display: 'grid', gap: '.5rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
                         <label htmlFor="history-transaction-notes">
@@ -403,23 +420,6 @@ export default function HistoryPage() {
                         <p style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 'var(--fs-sm)' }}>{selected.notes}</p>
                       </div>
                     ) : null}
-                    {canEditTransactionDate && <div style={{ display: 'grid', gap: '.5rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
-                      <label>Tanggal transaksi<input type="date" value={transactionDateDraft} max={todayStr()} onChange={(event) => setTransactionDateDraft(event.target.value)} disabled={saving} /></label>
-                      <button type="button" className="small" onClick={saveTransactionDate} disabled={saving || !transactionDateDraft || transactionDateDraft === selected.transaction_date}>{saving ? 'Menyimpan…' : 'Simpan tanggal'}</button>
-                      <small className="muted" style={{ gridColumn: '1 / -1' }}>Waktu pencatatan dan nomor invoice tetap. Perubahan tercatat di log aktivitas.</small>
-                    </div>}
-                    {selected.items.map((it) => (
-                      <div key={it.transaction_item_id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8 }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <strong style={{ fontSize: 'var(--fs-md)' }}>{it.product_name}</strong>
-                          <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)', color: '#64748b' }}>{it.product_sku} {it.variant_detail ? `· ${it.variant_detail}` : ''}{it.cancelled_qty ? ` · batal ${it.cancelled_qty}` : ''}</p>
-                        </div>
-                        <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>×{it.quantity}</div>
-                          <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>{rp(it.price)}</div>
-                        </div>
-                      </div>
-                    ))}
                   </div>
                 )}
                 {activeTab === 'retur' && selected.source_system !== 'olsera' && (
