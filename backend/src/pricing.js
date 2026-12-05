@@ -12,27 +12,27 @@ async function findWholesalePrice(connection, productId, variantId, quantity, fo
     // Coba tier yang max_qty masih mencakup qty, pilih min_qty tertinggi.
     const [rows] = await connection.execute(
       `SELECT price FROM wholesale_prices
-       WHERE product_id = ? AND (variant_id <=> ?) AND is_active = TRUE
+       WHERE product_id = ? AND variant_id IS NULL AND is_active = TRUE
          AND (max_qty IS NULL OR max_qty >= ?)
        ORDER BY min_qty DESC LIMIT 1`,
-      [productId, variantId, quantity]
+      [productId, quantity]
     );
     if (rows[0]) return money(rows[0].price);
     // Fallback ke tier dengan min_qty terendah.
     const [fallback] = await connection.execute(
       `SELECT price FROM wholesale_prices
-       WHERE product_id = ? AND (variant_id <=> ?) AND is_active = TRUE
+       WHERE product_id = ? AND variant_id IS NULL AND is_active = TRUE
        ORDER BY min_qty ASC LIMIT 1`,
-      [productId, variantId]
+      [productId]
     );
     return fallback[0] ? money(fallback[0].price) : null;
   }
   const [rows] = await connection.execute(
     `SELECT price FROM wholesale_prices
-     WHERE product_id = ? AND (variant_id <=> ?) AND is_active = TRUE
+     WHERE product_id = ? AND variant_id IS NULL AND is_active = TRUE
        AND min_qty <= ? AND (max_qty IS NULL OR max_qty >= ?)
      ORDER BY min_qty DESC LIMIT 1`,
-    [productId, variantId, quantity, quantity]
+    [productId, quantity, quantity]
   );
   return rows[0] ? money(rows[0].price) : null;
 }

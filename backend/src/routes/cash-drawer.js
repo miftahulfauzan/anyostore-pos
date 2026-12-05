@@ -22,7 +22,7 @@ async function expectedCash(connection, drawer) {
   );
   const [moves] = await connection.execute(
     `SELECT COALESCE(SUM(CASE WHEN type = 'cash_in' THEN amount ELSE -amount END), 0) AS amount
-     FROM cash_drawer_movements WHERE cash_drawer_id = ?`, [drawer.id]
+     FROM cash_drawer_movements WHERE cash_drawer_id = ? AND (reason IS NULL OR reason NOT LIKE 'Refund %')`, [drawer.id]
   );
   const [finance] = await connection.execute(
     `SELECT COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END), 0) AS income,

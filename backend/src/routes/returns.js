@@ -149,9 +149,9 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
     // Refund memakai rasio yang sama dengan pembatalan (cancel): nilai item
     // dikali paidRatio (grand_total/subtotal) supaya diskon tingkat transaksi
     // dan promo terbagi proporsional.
-    const [txTotals] = await connection.execute('SELECT subtotal, grand_total FROM transactions WHERE id = ?', [transactionId]);
+    const [txTotals] = await connection.execute('SELECT subtotal, grand_total, COALESCE(shipping_cost, 0) AS shipping_cost FROM transactions WHERE id = ?', [transactionId]);
     const txSubtotal = Number(txTotals[0]?.subtotal || 0);
-    const txGrandTotal = Number(txTotals[0]?.grand_total || 0);
+    const txGrandTotal = Math.max(0, Number(txTotals[0]?.grand_total || 0) - Number(txTotals[0]?.shipping_cost || 0));
     const paidRatio = txSubtotal > 0 ? txGrandTotal / txSubtotal : 1;
     let refund = 0;
     const prepared = [];

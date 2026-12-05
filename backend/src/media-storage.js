@@ -161,11 +161,15 @@ async function persistUploadedPath(filePath, folder, mimetype) {
 
 async function removeMedia(publicPath) {
   if (!publicPath?.startsWith('/uploads/')) return;
+  if (publicPath.includes('..')) return;
   if (useDatabase()) {
     await db.execute('DELETE FROM media_files WHERE `key` = ?', [publicPath.slice('/uploads/'.length)]);
     return;
   }
-  await fs.promises.unlink(path.join(process.cwd(), publicPath.replace(/^\/+/, ''))).catch(() => {});
+  const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+  const targetPath = path.resolve(process.cwd(), publicPath.replace(/^\/+/, ''));
+  if (!targetPath.startsWith(uploadsRoot + path.sep)) return;
+  await fs.promises.unlink(targetPath).catch(() => {});
 }
 
 async function discardUploadedFile(file) {

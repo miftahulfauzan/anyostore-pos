@@ -285,9 +285,9 @@ function validateConfig(body) {
   if (body.theme != null && !THEMES.has(body.theme)) errors.push('Tema tidak valid');
   if (body.layout != null && !LAYOUTS.has(body.layout)) errors.push('Layout tidak valid');
   if (body.background_type != null && !BACKGROUND_TYPES.has(body.background_type)) errors.push('Tipe background tidak valid');
-  if (body.background_type === 'image' && body.background != null && !String(body.background || '').startsWith('/uploads/')) errors.push('Background foto tidak valid');
+  if (body.background_type === 'image' && body.background != null && (!String(body.background || '').startsWith('/uploads/') || String(body.background || '').includes('..'))) errors.push('Background foto tidak valid');
   if (body.background_type === 'gradient' && body.background != null && !/^(linear|radial)-gradient\(/i.test(String(body.background || ''))) errors.push('Background gradient tidak valid (contoh: linear-gradient(135deg, #1e3a5f 0%, #e9eef5 100%))');
-  if (body.avatar != null && body.avatar !== '' && !String(body.avatar).startsWith('/uploads/')) errors.push('Avatar tidak valid');
+  if (body.avatar != null && body.avatar !== '' && (!String(body.avatar).startsWith('/uploads/') || String(body.avatar).includes('..'))) errors.push('Avatar tidak valid');
   if (body.social != null) {
     if (!Array.isArray(body.social) || body.social.length > MAX_SOCIAL) errors.push(`Bar ikon sosial maksimal ${MAX_SOCIAL} ikon`);
     else {

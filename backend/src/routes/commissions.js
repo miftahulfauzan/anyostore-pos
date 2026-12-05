@@ -53,7 +53,7 @@ async function tierAggregate(executor, opts) {
     params,
   );
   const [totals] = await executor.execute(
-    `SELECT COALESCE(SUM(t.grand_total - t.cancelled_amount - t.refunded_amount),0) AS sales,
+    `SELECT COALESCE(SUM(GREATEST(t.grand_total - t.cancelled_amount - t.refunded_amount - COALESCE(t.shipping_cost, 0), 0)),0) AS sales,
             COUNT(*) AS trx
        FROM transactions t
       WHERE ${filter.where}`,
@@ -72,8 +72,7 @@ async function profitAggregate(executor, opts) {
   const filter = scopeWhere(opts);
   const params = scopeParams(opts);
   const [rows] = await executor.execute(
-    `SELECT COALESCE(SUM((ti.price - ti.cost) * (ti.quantity - ti.cancelled_qty - ti.returned_qty)
-        - ti.discount * (ti.quantity - ti.cancelled_qty - ti.returned_qty) / NULLIF(ti.quantity, 0)), 0) AS profit
+    `SELECT COALESCE(SUM(ti.subtotal * (ti.quantity - ti.cancelled_qty - ti.returned_qty) / NULLIF(ti.quantity, 0) * (t.grand_total - COALESCE(t.shipping_cost, 0)) / NULLIF(t.subtotal, 0) - ti.cost * (ti.quantity - ti.cancelled_qty - ti.returned_qty)), 0) AS profit
        FROM transactions t JOIN transaction_items ti ON ti.transaction_id = t.id
       WHERE ${filter.where}`,
     params,

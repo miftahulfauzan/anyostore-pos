@@ -278,8 +278,9 @@ router.get('/overview', async (req, res, next) => {
     const branchName = owner && selectedBranchId === null
       ? 'Semua Toko/Gudang'
       : (await db.execute('SELECT name FROM branches WHERE id=? AND is_active = TRUE', [selectedBranchId]))[0][0]?.name || '';
-    const returnCount = returnSummary[0].reduce((total, row) => total + Number(row.returns_count || 0), 0);
-    const refundAmount = returnSummary[0].reduce((total, row) => total + Number(row.refund_amount || 0), 0);
+    const approvedReturns = returnSummary[0].filter((row) => row.status === 'approved');
+    const returnCount = approvedReturns.reduce((total, row) => total + Number(row.returns_count || 0), 0);
+    const refundAmount = approvedReturns.reduce((total, row) => total + Number(row.refund_amount || 0), 0);
     const productsSold = priceTiers[0].reduce((total, row) => total + Number(row.products_sold || 0), 0);
     const salesSourceTotal = salesSources.reduce((total, row) => total + Number(row.revenue || 0), 0);
     const normalizedSalesSources = salesSources.map((row) => ({
@@ -304,7 +305,7 @@ router.get('/overview', async (req, res, next) => {
       cancelled_amount: Number(cancellations[0][0].amount),
       returns: returnCount,
       return_count: returnCount,
-      returned_quantity: returnSummary[0].reduce((total, row) => total + Number(row.quantity_returned || 0), 0),
+      returned_quantity: approvedReturns.reduce((total, row) => total + Number(row.quantity_returned || 0), 0),
       refund_amount: refundAmount,
       return_amount: refundAmount,
     };

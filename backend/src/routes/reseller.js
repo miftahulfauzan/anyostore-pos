@@ -430,11 +430,27 @@ router.post('/orders', orderLimiter, async (req, res, next) => {
 
     if (clientOrderId) {
       const [existing] = await db.execute(
-        'SELECT id, order_no, public_token, total, status, payment_status FROM reseller_orders WHERE client_order_id = ? LIMIT 1',
+        'SELECT id, order_no, public_token, total, status, payment_status, account_id, buyer_phone FROM reseller_orders WHERE client_order_id = ? LIMIT 1',
         [clientOrderId],
       );
       if (existing[0]) {
-        return res.json({ success: true, idempotent: true, data: existing[0] });
+        const ownerMatches = (existing[0].account_id && account?.id && Number(existing[0].account_id) === Number(account.id))
+          || (!existing[0].account_id && normalizePhone(existing[0].buyer_phone) === buyerPhone);
+        if (!ownerMatches) {
+          throw httpError(409, 'client_order_id sudah dipakai pesanan lain');
+        }
+        return res.json({
+          success: true,
+          idempotent: true,
+          data: {
+            id: existing[0].id,
+            order_no: existing[0].order_no,
+            public_token: existing[0].public_token,
+            total: existing[0].total,
+            status: existing[0].status,
+            payment_status: existing[0].payment_status,
+          },
+        });
       }
     }
 

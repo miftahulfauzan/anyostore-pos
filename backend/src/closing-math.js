@@ -5,6 +5,12 @@ const { money } = require('./money');
 
 function buildClosingMethods({ payments, returnsData, movementsNet, financeCashNet = 0 }) {
   const methods = {};
+  const ensureMethod = (name) => {
+    if (!methods[name]) {
+      methods[name] = { sales: 0, returns: 0, cancellations: 0, cash_in_out: 0 };
+    }
+    return methods[name];
+  };
   let totalGross = 0;
   for (const p of payments) {
     methods[p.payment_method] = {
@@ -24,10 +30,8 @@ function buildClosingMethods({ payments, returnsData, movementsNet, financeCashN
   // Refund dihitung SATU KALI di sini (per metode refund). payments.cancellations
   // HANYA pembatalan — kalau refund ikut di cancellations hasilnya dobel.
   for (const row of knownRefunds) {
-    const method = methods[row.refund_method];
-    if (method) {
-      method.returns = money(Number(method.returns || 0) + Number(row.refund || 0));
-    }
+    const method = ensureMethod(row.refund_method);
+    method.returns = money(Number(method.returns || 0) + Number(row.refund || 0));
   }
   if (unknownRefundTotal > 0 && totalGross > 0) {
     for (const m of Object.keys(methods)) {
@@ -37,8 +41,9 @@ function buildClosingMethods({ payments, returnsData, movementsNet, financeCashN
       );
     }
   }
-  if (methods.cash) {
-    methods.cash.cash_in_out = money(Number(movementsNet || 0) + Number(financeCashNet || 0));
+  const cashNet = money(Number(movementsNet || 0) + Number(financeCashNet || 0));
+  if (methods.cash || cashNet !== 0) {
+    ensureMethod('cash').cash_in_out = cashNet;
   }
   let expectedTotal = 0;
   for (const m of Object.keys(methods)) {

@@ -621,7 +621,7 @@ router.put('/:id/cancel', authorize('owner', 'manager', 'admin'), async (req, re
     // transaksi (persen/nominal/promo) dicatat di transactions.discount, sehingga
     // refund per-item dihitung dari nilai item lalu dikali rasio grand_total/subtotal.
     const txSubtotal = Number(transactions[0].subtotal || 0);
-    const txGrandTotal = Number(transactions[0].grand_total || 0);
+    const txGrandTotal = Math.max(0, Number(transactions[0].grand_total || 0) - Number(transactions[0].shipping_cost || 0));
     const paidRatio = txSubtotal > 0 ? txGrandTotal / txSubtotal : 1;
 
     let totalRefund = 0;

@@ -224,7 +224,7 @@ test('checkout idempoten: client_order_id yang sama tidak membuat pesanan ganda'
   const previousDbExecute = dbModule.execute;
   const idempotentStub = async (sql) => {
     if (/SELECT id, order_no, public_token/i.test(sql)) {
-      return [[{ id: 77, order_no: 'RS-20261115-B3-0001', public_token: 'a'.repeat(32), total: 115000, status: 'new', payment_status: 'unpaid' }]];
+      return [[{ id: 77, order_no: 'RS-20261115-B3-0001', public_token: 'a'.repeat(32), total: 115000, status: 'new', payment_status: 'unpaid', account_id: null, buyer_phone: buyerBody.buyer.phone }]];
     }
     return [[]];
   };

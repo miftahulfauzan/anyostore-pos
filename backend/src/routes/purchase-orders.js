@@ -3,6 +3,7 @@ const express = require('express');
 const db = require('../db');
 const { authenticate, authorize } = require('../auth');
 const { adjustStock } = require('../stock');
+const { money } = require('../money');
 
 const router = express.Router();
 router.use(authenticate);
@@ -35,7 +36,7 @@ router.post('/', authorize('owner', 'manager', 'admin'), async (req, res, next) 
         const [variants] = await connection.execute('SELECT id FROM product_variants WHERE id = ? AND product_id = ? AND is_active = TRUE', [item.variant_id, item.product_id]);
         if (!variants[0]) throw fail(400, 'Varian PO tidak sesuai produk');
       }
-      total += Number(item.quantity) * Number(item.unit_cost);
+      total = money(total + money(Number(item.quantity) * Number(item.unit_cost)));
     }
     const [prefixRows] = await connection.execute("SELECT `value` FROM store_settings WHERE branch_id=? AND `key`='order_prefix' LIMIT 1", [req.user.branch_id]);
     const orderPrefix = String(prefixRows[0]?.value || 'PO').trim().toUpperCase();
@@ -45,7 +46,7 @@ router.post('/', authorize('owner', 'manager', 'admin'), async (req, res, next) 
       [req.user.branch_id, supplierId, poNumber, expectedDate || null, total, notes?.trim() || null, req.user.id]
     );
     for (const item of items) {
-      await connection.execute('INSERT INTO purchase_order_items (po_id, product_id, variant_id, quantity, unit_cost, subtotal) VALUES (?, ?, ?, ?, ?, ?)', [po.insertId, item.product_id, item.variant_id || null, item.quantity, item.unit_cost, Number(item.quantity) * Number(item.unit_cost)]);
+      await connection.execute('INSERT INTO purchase_order_items (po_id, product_id, variant_id, quantity, unit_cost, subtotal) VALUES (?, ?, ?, ?, ?, ?)', [po.insertId, item.product_id, item.variant_id || null, item.quantity, item.unit_cost, money(Number(item.quantity) * Number(item.unit_cost))]);
     }
     await connection.commit();
     started = false;
