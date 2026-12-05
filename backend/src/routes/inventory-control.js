@@ -664,7 +664,9 @@ router.post(
         [fromId, toId, branchId, notes?.trim() || null, req.user.id, req.user.id],
       );
       validateTransferItems(items);
-      for (const item of items) {
+      const sortedItems = [...items].sort((a, b) => Number(a.product_id) - Number(b.product_id));
+      const lockWhIds = [fromId, toId].sort((a, b) => a - b);
+      for (const item of sortedItems) {
         const q = Number(item.quantity);
         if (
           !Number.isInteger(Number(item.product_id)) ||
@@ -677,6 +679,11 @@ router.post(
           [item.product_id, branchId],
         );
         if (!pi[0]) throw fail(404, "Produk tidak ditemukan");
+        // Kunci kedua gudang dalam urutan ID menaik agar transfer bolak-balik tidak deadlock.
+        await c.execute(
+          "SELECT id FROM warehouse_stocks WHERE warehouse_id IN (?, ?) AND product_id=? AND variant_id IS NULL ORDER BY warehouse_id ASC FOR UPDATE",
+          [lockWhIds[0], lockWhIds[1], item.product_id],
+        );
         await change(
           c,
           branchId,
@@ -764,14 +771,21 @@ router.post(
       const warehouseSql = `SELECT w.id,w.branch_id,b.name AS branch_name,b.type AS branch_type
         FROM warehouses w JOIN branches b ON b.id=w.branch_id WHERE w.id=? AND w.is_active=TRUE`;
       const canCrossBranches = canTransferAcrossBranches(req.user.role);
-      const [source] = await c.execute(
-        canCrossBranches ? `${warehouseSql} FOR UPDATE OF w` : `${warehouseSql} AND w.branch_id=? FOR UPDATE OF w`,
-        canCrossBranches ? [fromId] : [fromId, req.user.branch_id],
-      );
-      const [target] = await c.execute(
-        `${warehouseSql} FOR UPDATE OF w`,
-        [toId],
-      );
+      const lockWarehouse = async (whId) => {
+        const isSource = whId === fromId;
+        const sql = isSource && !canCrossBranches
+          ? `${warehouseSql} AND w.branch_id=? FOR UPDATE OF w`
+          : `${warehouseSql} FOR UPDATE OF w`;
+        const params = isSource && !canCrossBranches ? [whId, req.user.branch_id] : [whId];
+        const [rows] = await c.execute(sql, params);
+        return rows;
+      };
+      // Kunci dua gudang dalam urutan ID menaik agar transfer bolak-balik tidak deadlock.
+      const [firstWhId, secondWhId] = [fromId, toId].sort((a, b) => a - b);
+      const firstRows = await lockWarehouse(firstWhId);
+      const secondRows = await lockWarehouse(secondWhId);
+      const source = firstWhId === fromId ? firstRows : secondRows;
+      const target = firstWhId === toId ? firstRows : secondRows;
       if (
         !source[0] ||
         !target[0] ||
@@ -1034,10 +1048,11 @@ router.post(
       if (prods.length !== productIds.length)
         throw fail(400, "Satu atau lebih produk tidak ditemukan di toko ini");
       const [o] = await c.execute(
-        "INSERT INTO stock_opnames (warehouse_id,branch_id,opname_date,total_items,status,approved_by,approved_at,notes,created_by) VALUES (?, ?, CURDATE(), ?, 'approved', ?, NOW(), ?, ?)",
+        "INSERT INTO stock_opnames (warehouse_id,branch_id,opname_date,total_items,status,approved_by,approved_at,notes,created_by) VALUES (?, ?, ?, ?, 'approved', ?, NOW(), ?, ?)",
         [
           warehouseId,
           branchId,
+          localDateString(),
           items.length,
           req.user.id,
           notes?.trim() || null,

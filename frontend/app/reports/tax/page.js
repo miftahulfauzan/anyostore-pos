@@ -29,41 +29,27 @@ export default function TaxReportPage() {
     setEnd(today);
   }, [start, end]);
 
-  async function fetchPpn(range = { start, end }) {
-    setLoading(true); setMessage('');
-    try {
-      const r = await fetch(`${api}/tax/report?start=${range.start}&end=${range.end}`, { headers: headers() });
-      const b = await r.json();
-      if (!r.ok) throw new Error(b.message);
-      setPpn(b.data);
-    } catch (e) { setMessage(e.message); } finally { setLoading(false); }
-  }
+  const fetchAbortRef = useRef(null);
 
-  async function fetchFaktur(range = { start, end }) {
+  async function fetchTaxEndpoint(endpoint, setter, range = { start, end }) {
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
     setLoading(true); setMessage('');
     try {
-      const r = await fetch(`${api}/tax/faktur-pajak?start=${range.start}&end=${range.end}`, { headers: headers() });
+      const r = await fetch(`${api}${endpoint}?start=${range.start}&end=${range.end}`, { headers: headers(), signal: controller.signal });
       const b = await r.json();
       if (!r.ok) throw new Error(b.message);
-      setFaktur(b.data);
-    } catch (e) { setMessage(e.message); } finally { setLoading(false); }
-  }
-
-  async function fetchPph23(range = { start, end }) {
-    setLoading(true); setMessage('');
-    try {
-      const r = await fetch(`${api}/tax/pph23?start=${range.start}&end=${range.end}`, { headers: headers() });
-      const b = await r.json();
-      if (!r.ok) throw new Error(b.message);
-      setPph23(b.data);
-    } catch (e) { setMessage(e.message); } finally { setLoading(false); }
+      if (!controller.signal.aborted) setter(b.data);
+    } catch (e) {
+      if (e?.name !== 'AbortError') setMessage(e.message);
+    } finally {
+      if (fetchAbortRef.current === controller) setLoading(false);
+    }
   }
 
   function loadTab(t) {
     setTab(t);
-    if (t === 'ppn' && !ppn) fetchPpn();
-    else if (t === 'faktur' && !faktur) fetchFaktur();
-    else if (t === 'pph23' && !pph23) fetchPph23();
   }
 
   useEffect(() => {
@@ -73,9 +59,9 @@ export default function TaxReportPage() {
   }, [start, end, tab]);
 
   function refresh(range = { start, end }) {
-    if (tab === 'ppn') fetchPpn(range);
-    else if (tab === 'faktur') fetchFaktur(range);
-    else if (tab === 'pph23') fetchPph23(range);
+    if (tab === 'ppn') fetchTaxEndpoint('/tax/report', setPpn, range);
+    else if (tab === 'faktur') fetchTaxEndpoint('/tax/faktur-pajak', setFaktur, range);
+    else if (tab === 'pph23') fetchTaxEndpoint('/tax/pph23', setPph23, range);
   }
 
   return (
@@ -92,7 +78,6 @@ export default function TaxReportPage() {
                   setPpn(null);
                   setFaktur(null);
                   setPph23(null);
-                  refresh(range);
                 }
               }} />
             </div>

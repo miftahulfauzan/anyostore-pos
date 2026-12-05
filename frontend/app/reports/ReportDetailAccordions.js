@@ -38,12 +38,15 @@ function detailRowKey(row, index) {
     row.category_id || row.payment_method || row.date || index;
 }
 
-function DetailDisclosureList({ columns, rows, empty, summary, summaryValue }) {
+function DetailDisclosureList({ columns, rows, empty, summary, summaryValue, openAll = false }) {
+  const [visibleLimit, setVisibleLimit] = useState(50);
   const firstColumn = columns[0];
   const lastColumn = columns[columns.length - 1];
+  const allRows = Array.isArray(rows) ? rows : [];
+  const visibleRows = openAll ? allRows : allRows.slice(0, visibleLimit);
   return (
     <div className="report-detail-disclosures">
-      {rows?.length ? rows.map((row, index) => (
+      {visibleRows.length ? visibleRows.map((row, index) => (
         <details className="report-product-disclosure report-detail-disclosure" key={detailRowKey(row, index)}>
           <summary>
             <span className="report-product-disclosure-title">
@@ -64,6 +67,11 @@ function DetailDisclosureList({ columns, rows, empty, summary, summaryValue }) {
           </div>
         </details>
       )) : <p className="report-product-empty">{empty}</p>}
+      {!openAll && allRows.length > visibleRows.length && (
+        <button type="button" className="secondary" onClick={() => setVisibleLimit((n) => n + 50)}>
+          Tampilkan {Math.min(50, allRows.length - visibleRows.length)} lagi ({visibleRows.length}/{allRows.length})
+        </button>
+      )}
     </div>
   );
 }
@@ -84,6 +92,9 @@ function DetailTable({ title, subtitle, columns, rows, empty = 'Belum ada data u
 }
 
 function ProductDetailList({ rows, openAll = false }) {
+  const [visibleLimit, setVisibleLimit] = useState(50);
+  const allRows = Array.isArray(rows) ? rows : [];
+  const visibleRows = openAll ? allRows : allRows.slice(0, visibleLimit);
   return (
     <section className="report-detail-table-block report-detail-product-list">
       <div className="report-detail-table-heading">
@@ -91,10 +102,10 @@ function ProductDetailList({ rows, openAll = false }) {
           <h3>Laporan produk terjual</h3>
           <p>Ketuk produk untuk membuka rincian SKU, stok, pendapatan, modal, dan laba.</p>
         </div>
-        <span className="report-detail-table-count">{rows?.length || 0} data</span>
+        <span className="report-detail-table-count">{allRows.length} data</span>
       </div>
       <div className="report-product-disclosures">
-        {rows?.length ? rows.map((row, index) => {
+        {visibleRows.length ? visibleRows.map((row, index) => {
           const productKey = row.key || row.id || `${row.product_id || 'product'}-${row.variant_detail || index}`;
           return (
             <details className="report-product-disclosure" key={productKey} open={openAll || undefined}>
@@ -122,6 +133,11 @@ function ProductDetailList({ rows, openAll = false }) {
             </details>
           );
         }) : <p className="report-product-empty">Belum ada produk terjual untuk periode ini.</p>}
+        {!openAll && allRows.length > visibleRows.length && (
+          <button type="button" className="secondary" onClick={() => setVisibleLimit((n) => n + 50)}>
+            Tampilkan {Math.min(50, allRows.length - visibleRows.length)} lagi ({visibleRows.length}/{allRows.length})
+          </button>
+        )}
       </div>
     </section>
   );

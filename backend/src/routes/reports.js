@@ -235,19 +235,20 @@ router.get('/overview', async (req, res, next) => {
       db.execute(`SELECT t.id, t.invoice_no, t.offline_invoice_no, t.source_system, t.grand_total, t.cancelled_amount, t.refunded_amount, COALESCE(t.shipping_cost, 0) AS shipping_cost, t.discount, t.status, t.payment_method, t.price_tier, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, b.name AS branch_name FROM transactions t JOIN users u ON u.id = t.user_id JOIN branches b ON b.id = t.branch_id WHERE t.branch_id ${scope} AND t.transaction_date BETWEEN ? AND ? ORDER BY t.transaction_date DESC, t.created_at DESC LIMIT 200`, periodParams),
       db.execute(`SELECT COALESCE(SUM(t.discount), 0) AS transaction_discount, COALESCE((SELECT SUM(ti.discount * (ti.quantity - ti.cancelled_qty - ti.returned_qty) / NULLIF(ti.quantity, 0)) FROM transaction_items ti JOIN transactions tx ON tx.id = ti.transaction_id WHERE tx.branch_id ${scope} AND tx.status IN (${SALES_STATUSES_SQL}) AND tx.transaction_date BETWEEN ? AND ?), 0) AS item_discount FROM transactions t WHERE t.branch_id ${scope} AND t.status IN (${SALES_STATUSES_SQL}) AND t.transaction_date BETWEEN ? AND ?`, [...periodParams, ...periodParams]),
       db.execute(`SELECT COUNT(*) AS transactions, COALESCE(SUM(cancelled_amount), 0) AS amount FROM transactions WHERE branch_id ${scope} AND transaction_date BETWEEN ? AND ? AND cancelled_amount > 0`, periodParams),
-      db.execute(`SELECT t.id, t.invoice_no, t.cancelled_amount, t.cancel_reason, t.status, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, COALESCE(items.cancelled_qty, 0) AS cancelled_qty FROM transactions t JOIN users u ON u.id = t.user_id LEFT JOIN (SELECT transaction_id, SUM(cancelled_qty) AS cancelled_qty FROM transaction_items GROUP BY transaction_id) items ON items.transaction_id = t.id WHERE t.branch_id ${scope} AND t.transaction_date BETWEEN ? AND ? AND t.cancelled_amount > 0 ORDER BY t.transaction_date DESC, t.created_at DESC LIMIT 200`, periodParams),
-      db.execute(`SELECT return_rows.status, COUNT(*) AS returns_count, COALESCE(SUM(CASE WHEN return_rows.status = 'approved' THEN return_rows.refund_amount ELSE 0 END), 0) AS refund_amount, COALESCE(SUM(return_rows.quantity_returned), 0) AS quantity_returned FROM (SELECT r.status, r.refund_amount, COALESCE(items.quantity_returned, 0) AS quantity_returned FROM returns r LEFT JOIN (SELECT return_id, SUM(quantity) AS quantity_returned FROM return_items GROUP BY return_id) items ON items.return_id = r.id WHERE r.branch_id ${scope} AND DATE(CONVERT_TZ(r.created_at, @@session.time_zone, '+07:00')) BETWEEN ? AND ? UNION ALL SELECT 'approved' AS status, -t.grand_total AS refund_amount, COALESCE(SUM(-ti.quantity), 0) AS quantity_returned FROM transactions t LEFT JOIN transaction_items ti ON ti.transaction_id = t.id WHERE t.branch_id ${scope} AND t.source_system = 'olsera' AND t.grand_total < 0 AND t.transaction_date BETWEEN ? AND ? GROUP BY t.id, t.grand_total) return_rows GROUP BY return_rows.status ORDER BY return_rows.status`, [...periodParams, ...periodParams]),
-      db.execute(`SELECT return_rows.id, return_rows.return_no, return_rows.refund_amount, return_rows.reason, return_rows.status, return_rows.created_at, return_rows.invoice_no, return_rows.created_by_name, return_rows.quantity_returned FROM (SELECT r.id, r.return_no, r.refund_amount, r.reason, r.status, r.created_at, t.invoice_no, u.name AS created_by_name, COALESCE(items.quantity_returned, 0) AS quantity_returned FROM returns r JOIN transactions t ON t.id = r.transaction_id JOIN users u ON u.id = r.created_by LEFT JOIN (SELECT return_id, SUM(quantity) AS quantity_returned FROM return_items GROUP BY return_id) items ON items.return_id = r.id WHERE r.branch_id ${scope} AND DATE(CONVERT_TZ(r.created_at, @@session.time_zone, '+07:00')) BETWEEN ? AND ? UNION ALL SELECT t.id, t.source_order_no AS return_no, -t.grand_total AS refund_amount, 'Retur impor Olsera' AS reason, 'approved' AS status, t.created_at, t.invoice_no, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS created_by_name, COALESCE(SUM(-ti.quantity), 0) AS quantity_returned FROM transactions t JOIN users u ON u.id = t.user_id LEFT JOIN transaction_items ti ON ti.transaction_id = t.id WHERE t.branch_id ${scope} AND t.source_system = 'olsera' AND t.grand_total < 0 AND t.transaction_date BETWEEN ? AND ? GROUP BY t.id, t.source_order_no, t.invoice_no, t.grand_total, t.created_at, t.source_cashier, u.name) return_rows ORDER BY return_rows.created_at DESC LIMIT 200`, [...periodParams, ...periodParams]),
+      db.execute(`SELECT t.id, t.invoice_no, t.cancelled_amount, t.cancel_reason, t.status, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, COALESCE(items.cancelled_qty, 0) AS cancelled_qty FROM transactions t JOIN users u ON u.id = t.user_id LEFT JOIN (SELECT ti.transaction_id, SUM(ti.cancelled_qty) AS cancelled_qty FROM transaction_items ti JOIN transactions t2 ON t2.id = ti.transaction_id WHERE t2.branch_id ${scope} AND t2.transaction_date BETWEEN ? AND ? AND t2.cancelled_amount > 0 GROUP BY ti.transaction_id) items ON items.transaction_id = t.id WHERE t.branch_id ${scope} AND t.transaction_date BETWEEN ? AND ? AND t.cancelled_amount > 0 ORDER BY t.transaction_date DESC, t.created_at DESC LIMIT 200`, [...periodParams, ...periodParams]),
+      db.execute(`SELECT return_rows.status, COUNT(*) AS returns_count, COALESCE(SUM(CASE WHEN return_rows.status = 'approved' THEN return_rows.refund_amount ELSE 0 END), 0) AS refund_amount, COALESCE(SUM(return_rows.quantity_returned), 0) AS quantity_returned FROM (SELECT r.status, r.refund_amount, COALESCE(items.quantity_returned, 0) AS quantity_returned FROM returns r LEFT JOIN (SELECT ri.return_id, SUM(ri.quantity) AS quantity_returned FROM return_items ri JOIN returns r2 ON r2.id = ri.return_id WHERE r2.branch_id ${scope} AND DATE(CONVERT_TZ(r2.created_at, @@session.time_zone, '+07:00')) BETWEEN ? AND ? GROUP BY ri.return_id) items ON items.return_id = r.id WHERE r.branch_id ${scope} AND DATE(CONVERT_TZ(r.created_at, @@session.time_zone, '+07:00')) BETWEEN ? AND ? UNION ALL SELECT 'approved' AS status, -t.grand_total AS refund_amount, COALESCE(SUM(-ti.quantity), 0) AS quantity_returned FROM transactions t LEFT JOIN transaction_items ti ON ti.transaction_id = t.id WHERE t.branch_id ${scope} AND t.source_system = 'olsera' AND t.grand_total < 0 AND t.transaction_date BETWEEN ? AND ? GROUP BY t.id, t.grand_total) return_rows GROUP BY return_rows.status ORDER BY return_rows.status`, [...periodParams, ...periodParams, ...periodParams]),
+      db.execute(`SELECT return_rows.id, return_rows.return_no, return_rows.refund_amount, return_rows.reason, return_rows.status, return_rows.created_at, return_rows.invoice_no, return_rows.created_by_name, return_rows.quantity_returned FROM (SELECT r.id, r.return_no, r.refund_amount, r.reason, r.status, r.created_at, t.invoice_no, u.name AS created_by_name, COALESCE(items.quantity_returned, 0) AS quantity_returned FROM returns r JOIN transactions t ON t.id = r.transaction_id JOIN users u ON u.id = r.created_by LEFT JOIN (SELECT ri.return_id, SUM(ri.quantity) AS quantity_returned FROM return_items ri JOIN returns r2 ON r2.id = ri.return_id WHERE r2.branch_id ${scope} AND DATE(CONVERT_TZ(r2.created_at, @@session.time_zone, '+07:00')) BETWEEN ? AND ? GROUP BY ri.return_id) items ON items.return_id = r.id WHERE r.branch_id ${scope} AND DATE(CONVERT_TZ(r.created_at, @@session.time_zone, '+07:00')) BETWEEN ? AND ? UNION ALL SELECT t.id, t.source_order_no AS return_no, -t.grand_total AS refund_amount, 'Retur impor Olsera' AS reason, 'approved' AS status, t.created_at, t.invoice_no, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS created_by_name, COALESCE(SUM(-ti.quantity), 0) AS quantity_returned FROM transactions t JOIN users u ON u.id = t.user_id LEFT JOIN transaction_items ti ON ti.transaction_id = t.id WHERE t.branch_id ${scope} AND t.source_system = 'olsera' AND t.grand_total < 0 AND t.transaction_date BETWEEN ? AND ? GROUP BY t.id, t.source_order_no, t.invoice_no, t.grand_total, t.created_at, t.source_cashier, u.name) return_rows ORDER BY return_rows.created_at DESC LIMIT 200`, [...periodParams, ...periodParams, ...periodParams]),
       owner && selectedBranchId === null
         ? db.execute(`SELECT b.id AS branch_id, b.name AS branch_name, COALESCE(s.transactions, 0) AS transactions, COALESCE(s.revenue, 0) AS revenue, COALESCE(c.cost_of_goods, 0) AS cost_of_goods, COALESCE(f.expenses, 0) AS expenses, COALESCE(f.income, 0) AS income FROM branches b LEFT JOIN (SELECT branch_id, COUNT(*) AS transactions, SUM(GREATEST(grand_total - cancelled_amount - refunded_amount - COALESCE(shipping_cost, 0), 0)) AS revenue FROM transactions WHERE status IN (${SALES_STATUSES_SQL}) AND transaction_date BETWEEN ? AND ? GROUP BY branch_id) s ON s.branch_id = b.id LEFT JOIN (SELECT t.branch_id, SUM(ti.cost * (ti.quantity - ti.cancelled_qty - ti.returned_qty)) AS cost_of_goods FROM transactions t JOIN transaction_items ti ON ti.transaction_id = t.id WHERE t.status IN (${SALES_STATUSES_SQL}) AND t.transaction_date BETWEEN ? AND ? GROUP BY t.branch_id) c ON c.branch_id = b.id LEFT JOIN (SELECT branch_id, SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expenses, SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income FROM expenses WHERE status = 'approved' AND expense_date BETWEEN ? AND ? GROUP BY branch_id) f ON f.branch_id = b.id WHERE b.is_active = TRUE AND b.type = 'toko' ORDER BY revenue DESC`, [start, end, start, end, start, end])
         : Promise.resolve([[]]),
     ]);
-    const [[dailyExpenses], [dailyIncome], [dailyReturns], [salesSources]] = await Promise.all([
-      db.execute(`SELECT DATE_FORMAT(expense_date, '%Y-%m-%d') AS date, COALESCE(SUM(amount), 0) AS amount FROM expenses WHERE branch_id ${scope} AND status = 'approved' AND type = 'expense' AND expense_date BETWEEN ? AND ? GROUP BY expense_date ORDER BY expense_date`, periodParams),
-      db.execute(`SELECT DATE_FORMAT(expense_date, '%Y-%m-%d') AS date, COALESCE(SUM(amount), 0) AS amount FROM expenses WHERE branch_id ${scope} AND status = 'approved' AND type = 'income' AND expense_date BETWEEN ? AND ? GROUP BY expense_date ORDER BY expense_date`, periodParams),
+    const [[dailyFinance], [dailyReturns], [salesSources]] = await Promise.all([
+      db.execute(`SELECT DATE_FORMAT(expense_date, '%Y-%m-%d') AS date, COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expense_amount, COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS income_amount FROM expenses WHERE branch_id ${scope} AND status = 'approved' AND expense_date BETWEEN ? AND ? GROUP BY expense_date ORDER BY expense_date`, periodParams),
       db.execute(`SELECT DATE_FORMAT(CONVERT_TZ(created_at, @@session.time_zone, '+07:00'), '%Y-%m-%d') AS date, COALESCE(SUM(refund_amount), 0) AS amount, COUNT(*) AS count FROM returns WHERE branch_id ${scope} AND status = 'approved' AND DATE(CONVERT_TZ(created_at, @@session.time_zone, '+07:00')) BETWEEN ? AND ? GROUP BY date ORDER BY date`, periodParams),
       db.execute(`SELECT CASE WHEN source_system = 'olsera' THEN 'Olsera' ELSE 'POS' END AS name, COUNT(*) AS transactions, COALESCE(SUM(GREATEST(grand_total - cancelled_amount - refunded_amount - COALESCE(shipping_cost, 0), 0)), 0) AS revenue FROM transactions WHERE branch_id ${scope} AND status IN (${SALES_STATUSES_SQL}) AND transaction_date BETWEEN ? AND ? GROUP BY CASE WHEN source_system = 'olsera' THEN 'Olsera' ELSE 'POS' END ORDER BY revenue DESC`, periodParams),
     ]);
+    const dailyExpenses = dailyFinance.filter((r) => Number(r.expense_amount) > 0).map((r) => ({ date: r.date, amount: r.expense_amount }));
+    const dailyIncome = dailyFinance.filter((r) => Number(r.income_amount) > 0).map((r) => ({ date: r.date, amount: r.income_amount }));
     const comparisonParams = [...branchParams, comparisonPeriod.start, comparisonPeriod.end];
     const [[comparisonSales], [comparisonCosts], [comparisonFinance], [comparisonProducts]] = await Promise.all([
       db.execute(`SELECT COUNT(*) AS transactions, COALESCE(SUM(GREATEST(grand_total - cancelled_amount - refunded_amount - COALESCE(shipping_cost, 0), 0)), 0) AS gross_sales FROM transactions WHERE branch_id ${scope} AND status IN (${SALES_STATUSES_SQL}) AND transaction_date BETWEEN ? AND ?`, comparisonParams),
@@ -524,26 +525,7 @@ router.get('/insights', async (req, res, next) => {
         note: 'Laporan ini menghitung jumlah barang keluar yang dicatat lewat mutasi stok per kanal. Nilai omzet dan laba tidak tersedia untuk catatan tersebut.'
       };
     } else if (view === 'customers') {
-      const [summaryRows] = await db.execute(
-        `WITH customer_stats AS (
-           SELECT t.customer_id, MIN(t.transaction_date) AS first_purchase,
-                  MAX(t.transaction_date) AS last_purchase,
-                  SUM(CASE WHEN t.transaction_date BETWEEN ? AND ? THEN 1 ELSE 0 END) AS period_transactions,
-                  SUM(CASE WHEN t.transaction_date BETWEEN ? AND ? THEN GREATEST(t.grand_total - t.cancelled_amount - t.refunded_amount - COALESCE(t.shipping_cost, 0), 0) ELSE 0 END) AS period_revenue,
-                  SUM(CASE WHEN t.transaction_date < ? THEN 1 ELSE 0 END) AS prior_transactions
-           FROM transactions t
-           WHERE t.customer_id IS NOT NULL AND t.status IN (${SALES_STATUSES_SQL}) AND t.transaction_date <= ? AND t.branch_id ${scope}
-           GROUP BY t.customer_id
-         )
-         SELECT COUNT(CASE WHEN period_transactions > 0 THEN 1 END) AS active_customers,
-                COALESCE(SUM(CASE WHEN period_transactions > 0 AND first_purchase BETWEEN ? AND ? THEN 1 ELSE 0 END), 0) AS new_customers,
-                COALESCE(SUM(CASE WHEN period_transactions > 0 AND prior_transactions > 0 THEN 1 ELSE 0 END), 0) AS repeat_customers,
-                COALESCE(SUM(CASE WHEN period_transactions = 0 AND last_purchase < DATE_SUB(?, INTERVAL 90 DAY) THEN 1 ELSE 0 END), 0) AS lapsed_customers,
-                COALESCE(SUM(CASE WHEN period_transactions > 0 THEN period_revenue ELSE 0 END), 0) AS customer_revenue
-         FROM customer_stats`,
-        [start, end, start, end, start, end, ...branchParams, start, end, end]
-      );
-      const [customers] = await db.execute(
+      const [customerRows] = await db.execute(
         `WITH customer_stats AS (
            SELECT t.customer_id, MIN(t.transaction_date) AS first_purchase,
                   MAX(t.transaction_date) AS last_purchase,
@@ -556,20 +538,49 @@ router.get('/insights', async (req, res, next) => {
          )
          SELECT c.id AS customer_id, c.name, c.phone, s.period_transactions AS transactions,
                 s.period_revenue AS revenue, s.first_purchase, s.last_purchase,
-                CASE WHEN s.first_purchase BETWEEN ? AND ? THEN TRUE ELSE FALSE END AS is_new
-         FROM customer_stats s JOIN customers c ON c.id = s.customer_id
-         WHERE s.period_transactions > 0
-         ORDER BY s.period_revenue DESC, s.period_transactions DESC, c.name ASC LIMIT 100`,
-        [start, end, start, end, start, end, ...branchParams, start, end]
+                s.prior_transactions,
+                CASE WHEN s.first_purchase BETWEEN ? AND ? THEN 1 ELSE 0 END AS is_new,
+                CASE WHEN s.period_transactions = 0 AND s.last_purchase < DATE_SUB(?, INTERVAL 90 DAY) THEN 1 ELSE 0 END AS is_lapsed
+         FROM customer_stats s JOIN customers c ON c.id = s.customer_id`,
+        [start, end, start, end, start, end, ...branchParams, start, end, end]
       );
+      let activeCustomers = 0;
+      let newCustomers = 0;
+      let repeatCustomers = 0;
+      let lapsedCustomers = 0;
+      let customerRevenue = 0;
+      const activeList = [];
+      for (const row of customerRows) {
+        const periodTx = numeric(row.transactions);
+        if (periodTx > 0) {
+          activeCustomers += 1;
+          if (numeric(row.is_new)) newCustomers += 1;
+          if (numeric(row.prior_transactions) > 0) repeatCustomers += 1;
+          customerRevenue += numeric(row.revenue);
+          activeList.push({
+            customer_id: row.customer_id,
+            name: row.name,
+            phone: row.phone,
+            transactions: periodTx,
+            revenue: numeric(row.revenue),
+            first_purchase: row.first_purchase,
+            last_purchase: row.last_purchase,
+            is_new: Boolean(row.is_new),
+          });
+        } else if (numeric(row.is_lapsed)) {
+          lapsedCustomers += 1;
+        }
+      }
+      activeList.sort((a, b) => (b.revenue - a.revenue) || (b.transactions - a.transactions) || String(a.name || '').localeCompare(String(b.name || '')));
       data = {
-        summary: Object.fromEntries(Object.entries(summaryRows[0]).map(([key, value]) => [key, numeric(value)])),
-        customers: customers.map((row) => ({
-          ...row,
-          transactions: numeric(row.transactions),
-          revenue: numeric(row.revenue),
-          is_new: Boolean(row.is_new),
-        })),
+        summary: {
+          active_customers: activeCustomers,
+          new_customers: newCustomers,
+          repeat_customers: repeatCustomers,
+          lapsed_customers: lapsedCustomers,
+          customer_revenue: customerRevenue,
+        },
+        customers: activeList.slice(0, 100),
         note: 'Pelanggan baru dihitung dari transaksi valid pertama dalam cakupan toko. Pelanggan tanpa ID tidak masuk ke hitungan pelanggan berulang.'
       };
     } else {

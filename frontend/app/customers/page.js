@@ -12,6 +12,7 @@ export default function CustomersPage() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', email: '', address: '', expedition: '', price_tier: 'reguler' });
+  const [submitting, setSubmitting] = useState(false);
   const listRequest = useRef(0);
   const h = () => ({ 'Content-Type': 'application/json'});
 
@@ -20,7 +21,7 @@ export default function CustomersPage() {
     setListLoading(true);
     setListError('');
     try {
-      const r = await fetch(api + '/customers?search=' + encodeURIComponent(q), { headers: h() });
+      const r = await fetch(api + '/customers?limit=200&search=' + encodeURIComponent(q), { headers: h() });
       const b = await r.json();
       if (!r.ok) throw new Error(b.message || 'Permintaan tidak berhasil.');
       if (requestId === listRequest.current) setCustomers(Array.isArray(b.data) ? b.data : []);
@@ -46,6 +47,8 @@ export default function CustomersPage() {
   }
   async function submit(e) {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     try {
       const url = editing ? `${api}/customers/${editing}` : api + '/customers';
       const method = editing ? 'PUT' : 'POST';
@@ -55,17 +58,18 @@ export default function CustomersPage() {
       setMessage(editing ? 'Pelanggan diperbarui.' : 'Pelanggan tersimpan.');
       reset();
       await load(search);
-    } catch (e) { setMessage(e.message); }
+    } catch (e) { setMessage(e.message); } finally { setSubmitting(false); }
   }
   async function remove(id) {
-    if (!confirm('Hapus pelanggan ini?')) return;
+    if (submitting || !confirm('Hapus pelanggan ini?')) return;
+    setSubmitting(true);
     try {
       const r = await fetch(`${api}/customers/${id}`, { method: 'DELETE', headers: h() });
       const b = await r.json();
       if (!r.ok) throw new Error(b.message);
       setMessage('Pelanggan dihapus.');
       await load(search);
-    } catch (e) { setMessage(e.message); }
+    } catch (e) { setMessage(e.message); } finally { setSubmitting(false); }
   }
 
   return (

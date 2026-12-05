@@ -23,7 +23,20 @@ const number = (value) => Number(value || 0);
 const fmtNumber = (value) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(number(value));
 const fmtRp = (value) => `Rp ${fmtNumber(value)}`;
 const fmtPercent = (value) => `${number(value).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
-const fmtDate = (value) => value ? String(value).slice(0, 10).split("-").reverse().join("/") : "-";
+const fmtDate = (value) => {
+  if (!value) return "-";
+  const text = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text.split("-").reverse().join("/");
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return text.slice(0, 10).split("-").reverse().join("/");
+  const wib = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(parsed);
+  return wib.split("-").reverse().join("/");
+};
 
 async function fetchReportJson(url, signal) {
   const response = await fetch(url, { credentials: "include", signal });

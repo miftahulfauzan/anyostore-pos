@@ -234,6 +234,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
   Map<String, dynamic>? _preview;
   bool _loading = true;
   bool _saving = false;
+  bool _checkingOut = false;
   bool _autoPrint = true;
   String? _clientHoldId;
   String? _localDraftId;
@@ -1244,14 +1245,13 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       final cart = <CartItem>[];
       final productNames = _catalogProductNames();
       for (final it in items) {
-        final vidRaw = it['variant_id'];
         final productId = int.tryParse(it['product_id'].toString()) ?? 0;
         cart.add(CartItem(
           productId: productId,
-          variantId: vidRaw != null ? int.tryParse(vidRaw.toString()) : null,
+          variantId: null,
           name: _draftProductName(
               productId, it['name'] ?? it['product_name'], productNames),
-          variantLabel: it['variant_label']?.toString(),
+          variantLabel: null,
           photo: it['photo']?.toString(),
           price: asNum(it['price'] ?? it['price_override']),
           priceOverride:
@@ -1665,13 +1665,16 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       expedition: customer?['expedition']?.toString() ?? '',
       items: [
         for (final line in _cart)
-          InvoiceLine(
-            name: line.name,
-            variant: line.variantLabel ?? '',
-            qty: line.qty,
-            price: line.priceOverride ?? line.price,
-            subtotal: (line.priceOverride ?? line.price) * line.qty,
-          ),
+          () {
+            final unitPrice = _effectiveLinePrice(line);
+            return InvoiceLine(
+              name: line.name,
+              variant: line.variantLabel ?? '',
+              qty: line.qty,
+              price: unitPrice,
+              subtotal: unitPrice * line.qty,
+            );
+          }(),
       ],
       subtotal: subtotal,
       discount: discount,
@@ -1857,8 +1860,11 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
   }
 
   Future<void> _checkout() async {
+    if (_checkingOut || _saving) return;
     final branch = _posBranchId ?? _branchId;
     if (_cart.isEmpty) return;
+    _checkingOut = true;
+    try {
     if (branch == 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content:
@@ -2062,6 +2068,9 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+    } finally {
+      _checkingOut = false;
+    }
   }
 
   /// Pesan server saat stok tidak mencukupi.
@@ -2180,6 +2189,8 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     await OfflineStore.insert(payload, tempInvoice, grandTotal: offlineTotal);
     if (!mounted) return;
     _cart.clear();
+    _shareClientTxId = null;
+    _reservedInvoiceNo = null;
     _preview = null;
     _discountCtrl.clear();
     _notesCtrl.clear();

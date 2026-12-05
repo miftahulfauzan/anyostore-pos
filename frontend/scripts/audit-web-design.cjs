@@ -2,9 +2,10 @@
    Jalankan: node scripts/audit-web-design.cjs [url ...] */
 const { chromium } = require('playwright');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
-const OUT = process.env.AUDIT_OUT || '/private/var/folders/lw/42tbp4xs7d94jtz0hrj2cxmr0000gp/T/opencode/webshots';
+const OUT = process.env.AUDIT_OUT || path.join(os.tmpdir(), 'anyostore-webshots');
 const URLS = process.argv.slice(2).length
   ? process.argv.slice(2)
   : ['https://anyostore.id/', 'https://grosir.anyostore.id/', 'https://reseller.anyostore.id/'];

@@ -348,6 +348,8 @@ router.get('/', async (req, res, next) => {
       const totalStock = productRows.reduce((sum, product) => sum + product.total_stock, 0);
       const reservedStock = productRows.reduce((sum, product) => sum + product.reserved_stock, 0);
 
+      const stockStartAt = `${dashboardStart} 00:00:00`;
+      const stockEndAt = `${dashboardEnd} 23:59:59`;
       const [dailyRows] = await db.execute(
         `SELECT DATE(sm.created_at) AS date,
                 COALESCE(SUM(CASE WHEN sm.qty > 0 THEN sm.qty ELSE 0 END), 0) AS total_in,
@@ -355,10 +357,10 @@ router.get('/', async (req, res, next) => {
          FROM stock_mutations sm
          JOIN warehouses w ON w.id = sm.warehouse_id AND w.is_active = TRUE
          JOIN branches b ON b.id = w.branch_id AND b.is_active = TRUE${stockBranchFilter}
-         WHERE DATE(sm.created_at) BETWEEN ? AND ?
+         WHERE sm.created_at >= ? AND sm.created_at <= ?
          GROUP BY DATE(sm.created_at)
          ORDER BY date`,
-        [...stockScope.branchParams, dashboardStart, dashboardEnd]
+        [...stockScope.branchParams, stockStartAt, stockEndAt]
       );
       const [topOutRows] = await db.execute(
         `SELECT p.name, p.sku, COALESCE(SUM(ABS(sm.qty)), 0) AS total
@@ -366,11 +368,11 @@ router.get('/', async (req, res, next) => {
          JOIN products p ON p.id = sm.product_id
          JOIN warehouses w ON w.id = sm.warehouse_id AND w.is_active = TRUE
          JOIN branches b ON b.id = w.branch_id AND b.is_active = TRUE${stockBranchFilter}
-         WHERE sm.qty < 0 AND DATE(sm.created_at) BETWEEN ? AND ?
+         WHERE sm.qty < 0 AND sm.created_at >= ? AND sm.created_at <= ?
          GROUP BY p.id, p.name, p.sku
          ORDER BY total DESC, p.name
          LIMIT 6`,
-        [...stockScope.branchParams, dashboardStart, dashboardEnd]
+        [...stockScope.branchParams, stockStartAt, stockEndAt]
       );
       const [incomingRows] = await db.execute(
         `SELECT p.name, p.sku, COALESCE(SUM(sm.qty), 0) AS quantity, MAX(sm.created_at) AS latest_at
@@ -378,11 +380,11 @@ router.get('/', async (req, res, next) => {
          JOIN products p ON p.id = sm.product_id
          JOIN warehouses w ON w.id = sm.warehouse_id AND w.is_active = TRUE
          JOIN branches b ON b.id = w.branch_id AND b.is_active = TRUE${stockBranchFilter}
-         WHERE sm.qty > 0 AND DATE(sm.created_at) BETWEEN ? AND ?
+         WHERE sm.qty > 0 AND sm.created_at >= ? AND sm.created_at <= ?
          GROUP BY p.id, p.name, p.sku
          ORDER BY latest_at DESC, quantity DESC
          LIMIT 8`,
-        [...stockScope.branchParams, dashboardStart, dashboardEnd]
+        [...stockScope.branchParams, stockStartAt, stockEndAt]
       );
       const lowCount = productRows.filter((product) => product.total_stock > 0 && product.total_stock <= product.min_stock).length;
       const emptyCount = productRows.filter((product) => product.total_stock <= 0).length;

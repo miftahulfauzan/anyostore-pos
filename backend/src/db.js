@@ -3,8 +3,9 @@ const { db } = require('./config');
 
 const pool = mysql.createPool({
   ...db,
+  timezone: '+07:00',
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: 20,
   queueLimit: 0
 });
 

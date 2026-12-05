@@ -51,6 +51,7 @@ class _PaymentSheetState extends State<PaymentSheet> {
   String? _error;
   String? _printStatus;
   bool _printing = false;
+  bool _submitted = false;
 
   @override
   void initState() {
@@ -225,8 +226,12 @@ class _PaymentSheetState extends State<PaymentSheet> {
                   style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(52)),
                   onPressed: () {
+                    if (_submitted) return;
                     final payload = _buildPayload();
-                    if (payload != null) Navigator.pop(context, payload);
+                    if (payload != null) {
+                      _submitted = true;
+                      Navigator.pop(context, payload);
+                    }
                   },
                   child: const Text('Selesaikan pembayaran'),
                 ),

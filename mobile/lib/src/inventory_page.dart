@@ -3581,6 +3581,12 @@ class _BarcodeSectionState extends State<_BarcodeSection> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;

@@ -73,6 +73,9 @@ export default function PosPage() {
   const mediaUrl = (photoPath) => photoPath ? `${apiUrl.replace('/api', '')}${photoPath}` : '';
   const pendingTransactionId = useRef(null);
   const pendingDraftId = useRef(null);
+  const submittingRef = useRef(false);
+  const draftsAbortRef = useRef(null);
+  const previewKeyRef = useRef('');
   const storeLoadSequence = useRef(createRequestSequence());
   const productSearchSequence = useRef(createRequestSequence());
   const customerSearchSequence = useRef(createRequestSequence());
@@ -146,7 +149,7 @@ export default function PosPage() {
     setNotes('');
     setShowCartActions(false);
     setShowCartOptions(false);
-    setSelectedPaymentMethods([defaultPaymentMethod(activeStore?.name, activeStore?.address)]);
+    setSelectedPaymentMethods([defaultPaymentMethod(selected.name, selected.address)]);
     setDualPayment(false);
     setCash('');
     setPaymentAmounts({});
@@ -214,9 +217,33 @@ export default function PosPage() {
   // Preview harga dari server: tier pelanggan dan harga grosir
   // dihitung dengan logika yang sama persis dengan checkout, jadi harga yang
   // tampil = harga yang akan tersimpan (tidak ada duplikasi aturan di klien).
+  const buildPreviewKey = (itemsPayload = transactionItems(cart)) =>
+    JSON.stringify({ branch_id: Number(storeId), customer_id: customerId ? Number(customerId) : null, items: itemsPayload });
+
+  async function fetchFreshPreview(itemsPayload = transactionItems(cart)) {
+    const key = buildPreviewKey(itemsPayload);
+    const response = await fetch(`${apiUrl}/transactions/preview`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({
+        branch_id: Number(storeId),
+        customer_id: customerId ? Number(customerId) : undefined,
+        items: itemsPayload,
+      }),
+    });
+    const body = await response.json();
+    if (response.ok && body.data) {
+      previewKeyRef.current = key;
+      setPreview(body.data);
+      return body.data;
+    }
+    return null;
+  }
+
   useEffect(() => {
-    if (!cart.length || !storeId) { setPreview(null); return undefined; }
+    if (!cart.length || !storeId) { previewKeyRef.current = ''; setPreview(null); return undefined; }
     let cancelled = false;
+    const key = buildPreviewKey();
     const timer = setTimeout(async () => {
       try {
         const items = transactionItems(cart);
@@ -226,9 +253,12 @@ export default function PosPage() {
           body: JSON.stringify({ branch_id: Number(storeId), customer_id: customerId ? Number(customerId) : undefined, items }),
         });
         const body = await response.json();
-        if (!cancelled) setPreview(response.ok ? body.data : null);
+        if (!cancelled) {
+          previewKeyRef.current = response.ok ? key : '';
+          setPreview(response.ok ? body.data : null);
+        }
       } catch {
-        if (!cancelled) setPreview(null);
+        if (!cancelled) { previewKeyRef.current = ''; setPreview(null); }
       }
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -387,21 +417,25 @@ export default function PosPage() {
   }
   async function openDrafts() {
     if (!storeId) return setMessage('Pilih toko terlebih dahulu untuk melihat Draft.');
+    draftsAbortRef.current?.abort();
+    const controller = new AbortController();
+    draftsAbortRef.current = controller;
     setDraftsOpen(true);
     setDraftsLoading(true);
     setDraftsError('');
     try {
-      const response = await fetch(`${apiUrl}/transactions/pending?branch_id=${encodeURIComponent(storeId)}`, { headers: headers() });
+      const response = await fetch(`${apiUrl}/transactions/pending?branch_id=${encodeURIComponent(storeId)}`, { headers: headers(), signal: controller.signal });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Draft tidak dapat dimuat');
-      setDrafts(body.data || []);
+      if (!controller.signal.aborted) setDrafts(body.data || []);
     } catch (error) {
-      setDraftsError(error.message);
+      if (error?.name !== 'AbortError') setDraftsError(error.message);
     } finally {
-      setDraftsLoading(false);
+      if (draftsAbortRef.current === controller) setDraftsLoading(false);
     }
   }
   async function resumeDraft(draftId) {
+    if (draftsLoading) return;
     if (cart.length && !window.confirm('Keranjang saat ini akan diganti dengan Draft yang dipilih. Lanjutkan?')) return;
     setDraftsLoading(true);
     setDraftsError('');
@@ -443,7 +477,9 @@ export default function PosPage() {
     }
   }
   async function deleteDraft(draftId) {
+    if (draftsLoading) return;
     if (!window.confirm('Hapus draft ini? Draft yang dihapus tidak dapat dipulihkan.')) return;
+    setDraftsLoading(true);
     try {
       const response = await fetch(`${apiUrl}/transactions/pending/${draftId}?branch_id=${encodeURIComponent(storeId)}`, { method: 'DELETE', headers: headers() });
       const body = await response.json();
@@ -452,10 +488,13 @@ export default function PosPage() {
       if (Number(pendingDraftId.current) === Number(draftId)) pendingDraftId.current = null;
     } catch (error) {
       setDraftsError(error.message || 'Draft tidak dapat dihapus');
+    } finally {
+      setDraftsLoading(false);
     }
   }
   async function holdCart() {
-    if (!cart.length || !storeId) return;
+    if (submitting || submittingRef.current || !cart.length || !storeId) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setMessage('');
     try {
@@ -497,6 +536,7 @@ export default function PosPage() {
     } catch (error) {
       setMessage(error.message);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -578,6 +618,17 @@ export default function PosPage() {
     setSharingInvoice(true);
     setMessage('');
     try {
+      let activePreview = preview;
+      if (previewKeyRef.current !== buildPreviewKey()) {
+        activePreview = await fetchFreshPreview() || activePreview;
+      }
+      const linePriceFor = (item) => {
+        const line = (activePreview?.lines || []).find((l) => Number(l.product_id) === item.id && (l.variant_id || null) === (item.variant_id || null));
+        return line ? Number(line.price) : Number(item.price_override ?? item.price);
+      };
+      const shareSubtotal = Number(activePreview?.subtotal ?? cart.reduce((sum, item) => sum + linePriceFor(item) * item.quantity, 0));
+      const shareDiscount = requestedDiscount > shareSubtotal ? 0 : requestedDiscount;
+      const shareTotal = Math.max(0, shareSubtotal - shareDiscount);
       if (!pendingTransactionId.current) pendingTransactionId.current = newClientTransactionId();
       const reservationResponse = await fetch(`${apiUrl}/transactions/invoice-preview`, {
         method: 'POST',
@@ -601,11 +652,9 @@ export default function PosPage() {
       // invoice yang dibagikan memakai data terbaru, bukan salinan saat POS dibuka.
       if (customerId) {
         try {
-          const customerResponse = await fetch(`${apiUrl}/customers?limit=500&branch_id=${Number(storeId)}`, { headers: headers() });
+          const customerResponse = await fetch(`${apiUrl}/customers/${Number(customerId)}`, { headers: headers() });
           const customerBody = await customerResponse.json();
-          const rows = customerResponse.ok && Array.isArray(customerBody.data) ? customerBody.data : [];
-          const fresh = rows.find((item) => String(item.id) === String(customerId));
-          if (fresh) customer = fresh;
+          if (customerResponse.ok && customerBody.data) customer = customerBody.data;
         } catch (_) {
           // Offline: tetap pakai data pelanggan yang sudah dimuat.
         }
@@ -617,7 +666,7 @@ export default function PosPage() {
         instagram: instagramFor(storeName),
         logoUrl: storeLogoUrl(settings, apiUrl),
         invoiceNo,
-        dateText: invoiceDate(new Date()),
+        dateText: invoiceDate(transactionDate || new Date()),
         cashier: user?.name || '-',
         customerLabel: customer ? `${customer.name} · ${customerTierLabel(customer.price_tier)}` : 'Umum',
         customerName: customer?.name || '',
@@ -625,7 +674,7 @@ export default function PosPage() {
         customerAddress: customer?.address || '',
         expedition: customer?.expedition || '',
         items: cart.map((item) => {
-          const unitPrice = cartPrice(item);
+          const unitPrice = linePriceFor(item);
           return {
             name: item.name,
             variant: item.variant_label || '',
@@ -634,9 +683,9 @@ export default function PosPage() {
             subtotal: unitPrice * item.quantity,
           };
         }),
-        subtotal,
-        discount,
-        total,
+        subtotal: shareSubtotal,
+        discount: shareDiscount,
+        total: shareTotal,
         notes: notes.trim(),
       });
       if (result === 'downloaded') setMessage('Browser tidak mendukung berbagi file. Gambar invoice sudah diunduh.');
@@ -660,13 +709,26 @@ export default function PosPage() {
     setShowCartOptions(next);
   }
   async function checkout() {
+    if (submitting || submittingRef.current) return;
     if (!storeId || !warehouseId || !cart.length) return setMessage('Pilih toko, gudang, dan tambahkan produk ke keranjang.');
     if (user?.role === 'owner' && !transactionDate) return setMessage('Pilih tanggal transaksi.');
     if (discountExceedsSubtotal) return setMessage('Diskon tidak boleh melebihi subtotal.');
     if (isSplitPayment && !splitPaymentsValid) return setMessage('Jumlah nominal metode pembayaran harus sama dengan total tagihan.');
+    submittingRef.current = true;
     setSubmitting(true); setMessage('');
     try {
       const items = transactionItems(cart);
+      let resolvedTotal = total;
+      let resolvedDiscount = discount;
+      if (previewKeyRef.current !== buildPreviewKey(items)) {
+        const freshPreview = await fetchFreshPreview(items);
+        if (freshPreview) {
+          const freshSubtotal = Number(freshPreview.subtotal || 0);
+          resolvedDiscount = requestedDiscount > freshSubtotal ? 0 : requestedDiscount;
+          resolvedTotal = Math.max(0, freshSubtotal - resolvedDiscount);
+        }
+      }
+      const resolvedAmountPaid = paymentMethod === 'cash' ? Number(cash || 0) : isSplitPayment ? splitTotal : resolvedTotal;
       if (!pendingTransactionId.current) pendingTransactionId.current = newClientTransactionId();
       // Warning stok kurang/kosong: kasir memilih Lanjutkan atau Kembali.
       const lowStock = cart.filter((item) => Number(item.stock_available ?? 0) < Number(item.quantity));
@@ -688,7 +750,7 @@ export default function PosPage() {
         const proceed = window.confirm(`Stok ${label} kurang. Tersedia ${Number(first.stock_available ?? 0)}, diminta ${first.quantity}${extra}. Lanjutkan transaksi?`);
         if (!proceed) return;
       }
-      const bodyPayload = { branch_id: Number(storeId), warehouse_id: Number(warehouseId), items, payment_method: paymentMethod, amount_paid: amountPaid, discount_type: discount > 0 ? 'nominal' : 'none', discount_value: discount, client_transaction_id: pendingTransactionId.current, ...(pendingDraftId.current ? { pending_transaction_id: pendingDraftId.current } : {}), allow_negative_stock: lowStock.length > 0 };
+      const bodyPayload = { branch_id: Number(storeId), warehouse_id: Number(warehouseId), items, payment_method: paymentMethod, amount_paid: resolvedAmountPaid, discount_type: resolvedDiscount > 0 ? 'nominal' : 'none', discount_value: resolvedDiscount, client_transaction_id: pendingTransactionId.current, ...(pendingDraftId.current ? { pending_transaction_id: pendingDraftId.current } : {}), allow_negative_stock: lowStock.length > 0 };
       if (isSplitPayment) bodyPayload.payments = selectedPaymentMethods.map((method) => ({ payment_method: method, amount: Number(paymentAmounts[method]) }));
       if (user?.role === 'owner') bodyPayload.transaction_date = transactionDate;
       if (customerId) bodyPayload.customer_id = Number(customerId);
@@ -711,7 +773,7 @@ export default function PosPage() {
       pendingDraftId.current = null;
       setPrintPrompt(body.data);
       loadStore(storeId).catch(() => setMessage('Transaksi berhasil, tetapi stok terbaru belum dapat dimuat. Muat ulang halaman untuk memperbarui stok.'));
-  } catch (error) { setMessage(error.message); } finally { setSubmitting(false); }
+  } catch (error) { setMessage(error.message); } finally { submittingRef.current = false; setSubmitting(false); }
   }
   function finishPayment(printReceipt) {
     const completed = printPrompt;

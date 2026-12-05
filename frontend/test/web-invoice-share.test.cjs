@@ -125,8 +125,8 @@ test('invoice share menampilkan blok PENGIRIMAN dari data pelanggan', () => {
 test('share invoice memakai pelanggan & catatan terbaru', () => {
   // POS mengambil ulang pelanggan sebelum membuat gambar supaya ekspedisi/
   // alamat yang baru diubah di CRM ikut terpakai.
-  assert.match(pos, /\/customers\?limit=500&branch_id=/);
-  assert.match(pos, /const fresh = rows\.find/);
+  assert.match(pos, /\/customers\/\$\{Number\(customerId\)\}/);
+  assert.match(pos, /customerBody\.data/);
   // Halaman struk juga mengirim catatan transaksi ke generator invoice.
   assert.match(receipt, /notes: data\.notes \|\| ''/);
 });

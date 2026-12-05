@@ -34,5 +34,5 @@ test('dashboard JSON preserves the WIB date of stock movements at both period bo
     { date: '2026-10-06', in: 2, out: 1 },
   ]);
   const movementQuery = calls.find(({ sql }) => sql.includes('AS total_in'));
-  assert.deepEqual(movementQuery.params, ['2026-09-30', '2026-10-06']);
+  assert.deepEqual(movementQuery.params, ['2026-09-30 00:00:00', '2026-10-06 23:59:59']);
 });

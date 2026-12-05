@@ -265,6 +265,10 @@ class ReceiptLayout {
       pair(_text(store, 'receipt_label_discount', 'Diskon'),
           '-${fmtRp(discount)}');
     }
+    final shipping = asNum(data['shipping_cost']);
+    if (shipping > 0) {
+      pair(_text(store, 'receipt_label_shipping', 'Ongkir'), fmtRp(shipping));
+    }
     pair(_text(store, 'receipt_label_total', 'Total'),
         fmtRp(asNum(data['grand_total'])));
     if (!preview) {

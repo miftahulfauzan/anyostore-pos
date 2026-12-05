@@ -57,7 +57,7 @@ router.post('/invoice-preview', authorize('owner', 'manager', 'admin', 'kasir'),
     const transactionDate = req.user.role === 'owner' && req.body?.transaction_date != null ? req.body.transaction_date : localDateString();
     if (!isDateOnly(transactionDate) || transactionDate > localDateString()) throw httpError(400, 'Tanggal transaksi harus valid dan tidak boleh setelah hari ini');
     await connection.beginTransaction();
-    const [branches] = await connection.execute('SELECT id FROM branches WHERE id = ? AND is_active = TRUE FOR UPDATE', [branchId]);
+    const [branches] = await connection.execute('SELECT id FROM branches WHERE id = ? AND is_active = TRUE', [branchId]);
     if (!branches[0]) throw httpError(404, 'Toko tidak ditemukan atau sudah tidak aktif');
     const [existing] = await connection.execute('SELECT invoice_no FROM invoice_reservations WHERE client_transaction_id = ? LIMIT 1', [clientTransactionId]);
     if (existing[0]) {
@@ -107,6 +107,13 @@ router.post('/preview', authorize('owner', 'manager', 'admin', 'kasir'), async (
 
     const lines = [];
     let subtotal = 0;
+    const variantIds = [...new Set(items.map((item) => (item.variant_id ? Number(item.variant_id) : null)).filter(Boolean))];
+    const variantByKey = new Map();
+    if (variantIds.length) {
+      const vPh = variantIds.map(() => '?').join(',');
+      const [variants] = await db.query(`SELECT id, product_id, color FROM product_variants WHERE id IN (${vPh}) AND is_active = TRUE`, variantIds);
+      for (const v of variants) variantByKey.set(`${v.product_id}:${v.id}`, v);
+    }
     for (const input of items) {
       const productId = Number(input.product_id);
       const quantity = Number(input.quantity);
@@ -117,9 +124,8 @@ router.post('/preview', authorize('owner', 'manager', 'admin', 'kasir'), async (
       let variant = null;
       if (variantId) {
         // Varian = pembeda gambar/keterangan; harga & stok selalu dari produk.
-        const [variants] = await db.execute('SELECT id, color FROM product_variants WHERE id = ? AND product_id = ? AND is_active = TRUE', [variantId, productId]);
-        if (!variants[0]) return res.status(400).json({ success: false, message: 'Varian tidak ditemukan' });
-        variant = variants[0];
+        variant = variantByKey.get(`${productId}:${variantId}`) || null;
+        if (!variant) return res.status(400).json({ success: false, message: 'Varian tidak ditemukan' });
       }
       const basePrice = money(product.price);
       let price = basePrice;
@@ -310,7 +316,7 @@ router.get('/pending', async (req, res, next) => {
   try {
     const requestedBranch = Number(req.query.branch_id);
     const branchId = req.user.role === 'owner' && Number.isInteger(requestedBranch) ? requestedBranch : req.user.branch_id;
-    const [rows] = await db.execute('SELECT id, client_hold_id, customer_id, items_json, subtotal, discount_type, discount_value, notes, held_at FROM pending_transactions WHERE branch_id = ? ORDER BY held_at DESC', [branchId]);
+    const [rows] = await db.execute('SELECT id, client_hold_id, customer_id, items_json, subtotal, discount_type, discount_value, notes, held_at FROM pending_transactions WHERE branch_id = ? ORDER BY held_at DESC LIMIT 100', [branchId]);
     res.json({ success: true, data: rows.map((row) => ({ ...row, items: typeof row.items_json === 'string' ? JSON.parse(row.items_json) : row.items_json })) });
   } catch (error) { next(error); }
 });
@@ -359,7 +365,7 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
       throw httpError(400, 'pending_transaction_id tidak valid');
     }
     await connection.beginTransaction();
-    const [branches] = await connection.execute('SELECT id FROM branches WHERE id = ? AND is_active = TRUE FOR UPDATE', [branchId]);
+    const [branches] = await connection.execute('SELECT id FROM branches WHERE id = ? AND is_active = TRUE', [branchId]);
     if (!branches[0]) throw httpError(404, 'Toko tidak ditemukan atau sudah tidak aktif');
     if (clientTransactionId) {
       const [existing] = await connection.execute('SELECT id, invoice_no, grand_total, status FROM transactions WHERE client_transaction_id = ? LIMIT 1', [clientTransactionId]);
@@ -377,12 +383,24 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
       if (!customers[0]) throw httpError(404, 'Pelanggan tidak ditemukan');
       customerTier = customers[0].price_tier || 'reguler';
     }
-    const productIds = [...new Set(items.map((item) => Number(item.product_id)))];
+    const productIds = [...new Set(items.map((item) => Number(item.product_id)))].sort((a, b) => a - b);
     if (productIds.some((id) => !Number.isInteger(id))) throw httpError(400, 'Produk tidak valid');
     const placeholders = productIds.map(() => '?').join(',');
-    const [products] = await connection.query(`SELECT id, name, sku, price, cost, stock FROM products WHERE branch_id = ? AND is_active = TRUE AND id IN (${placeholders}) FOR UPDATE`, [branchId, ...productIds]);
+    const [products] = await connection.query(`SELECT id, name, sku, price, cost, stock FROM products WHERE branch_id = ? AND is_active = TRUE AND id IN (${placeholders}) ORDER BY id ASC FOR UPDATE`, [branchId, ...productIds]);
     if (products.length !== productIds.length) throw httpError(400, 'Satu atau lebih produk tidak ditemukan');
     const productById = new Map(products.map((product) => [product.id, product]));
+    const [balanceRows] = await connection.query(
+      `SELECT id, product_id, quantity FROM warehouse_stocks WHERE warehouse_id = ? AND product_id IN (${placeholders}) AND variant_id IS NULL FOR UPDATE`,
+      [warehouseId, ...productIds]
+    );
+    const balanceByProductId = new Map(balanceRows.map((b) => [b.product_id, Number(b.quantity || 0)]));
+    const variantIds = [...new Set(items.map((item) => (item.variant_id ? Number(item.variant_id) : null)).filter(Boolean))].sort((a, b) => a - b);
+    const variantByKey = new Map();
+    if (variantIds.length) {
+      const vPh = variantIds.map(() => '?').join(',');
+      const [variants] = await connection.query(`SELECT id, product_id, color FROM product_variants WHERE id IN (${vPh}) AND is_active = TRUE ORDER BY id ASC FOR UPDATE`, variantIds);
+      for (const v of variants) variantByKey.set(`${v.product_id}:${v.id}`, v);
+    }
     const lines = [];
     // Akumulasi qty per (produk, varian) dalam 1 transaksi supaya cek stok
     // tidak kelewat bila item sama dikirim dua baris (cegah oversell).
@@ -412,8 +430,7 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
       // Stok dihitung per produk (varian tidak menyimpan stok).
       const stockKey = String(productId);
       const alreadyReserved = reserved.get(stockKey) || 0;
-      const [balances] = await connection.execute('SELECT id, quantity FROM warehouse_stocks WHERE warehouse_id = ? AND product_id = ? AND variant_id IS NULL FOR UPDATE', [warehouseId, productId]);
-      const available = Number(balances[0]?.quantity || 0);
+      const available = balanceByProductId.get(productId) || 0;
       if (!allowNegative && available - alreadyReserved < quantity) {
         throw httpError(400, storeAllowsNegative
             ? `Stok ${product.name} tidak mencukupi (tersedia ${available - alreadyReserved})`
@@ -422,9 +439,8 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
       let variant = null;
       if (variantId) {
         // Varian hanya keterangan (warna) & foto; stok dan harga dari produk.
-        const [variants] = await connection.execute('SELECT id, color FROM product_variants WHERE id = ? AND product_id = ? AND is_active = TRUE FOR UPDATE', [variantId, productId]);
-        if (!variants[0]) throw httpError(400, 'Varian tidak ditemukan');
-        variant = variants[0];
+        variant = variantByKey.get(`${productId}:${variantId}`) || null;
+        if (!variant) throw httpError(400, 'Varian tidak ditemukan');
       }
       reserved.set(stockKey, alreadyReserved + quantity);
       const basePrice = money(product.price);
@@ -651,14 +667,14 @@ router.put('/:id/cancel', authorize('owner', 'manager', 'admin'), async (req, re
       // Update item.
       const newCancelledQty = item.cancelled_qty + cancelQty;
       await connection.execute(
-        'UPDATE transaction_items SET cancelled_qty = ?, cancel_reason = ? WHERE id = ?',
-        [newCancelledQty, itemReason || null, item.id]
+        "UPDATE transaction_items SET cancelled_qty = ?, cancel_reason = COALESCE(NULLIF(?, ''), cancel_reason) WHERE id = ?",
+        [newCancelledQty, itemReason || '', item.id]
       );
     }
 
     // Update status transaksi.
     const [remainingItems] = await connection.execute(
-      'SELECT SUM(quantity - cancelled_qty) AS remaining_qty FROM transaction_items WHERE transaction_id = ?',
+      'SELECT SUM(GREATEST(quantity - cancelled_qty - COALESCE(returned_qty, 0), 0)) AS remaining_qty FROM transaction_items WHERE transaction_id = ?',
       [transactions[0].id]
     );
     const remainingQty = Number(remainingItems[0].remaining_qty) || 0;

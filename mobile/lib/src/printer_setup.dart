@@ -44,6 +44,7 @@ class _PrinterSetupSheetState extends State<PrinterSetupSheet> {
   }
 
   Future<void> _scan() async {
+    if (_scanning) return;
     setState(() {
       _scanning = true;
       _error = null;
@@ -124,7 +125,7 @@ class _PrinterSetupSheetState extends State<PrinterSetupSheet> {
                         ?.copyWith(fontWeight: FontWeight.w800)),
                 const Spacer(),
                 IconButton(
-                    onPressed: _scan,
+                    onPressed: _scanning ? null : _scan,
                     icon: const Icon(Icons.refresh),
                     tooltip: 'Scan ulang'),
               ],

@@ -25,9 +25,25 @@ const money = (value) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 export function invoiceDate(value) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    const [year, month, day] = value.trim().split('-').map(Number);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${day} ${monthNames[month - 1]} ${year}`;
+    }
+  }
   const date = new Date(value || Date.now());
   if (Number.isNaN(date.getTime())) return '-';
-  return `${date.getDate()} ${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(date);
+  const year = Number(parts.find((p) => p.type === 'year')?.value || 0);
+  const month = Number(parts.find((p) => p.type === 'month')?.value || 0);
+  const day = Number(parts.find((p) => p.type === 'day')?.value || 0);
+  if (!year || month < 1 || month > 12 || !day) return '-';
+  return `${day} ${monthNames[month - 1]} ${year}`;
 }
 
 export const showsAnyostoreBrand = (storeName) => !String(storeName || '').toUpperCase().includes('BASIK');
@@ -70,20 +86,6 @@ export function customerTierLabel(tier) {
 
 function font(size, weight = 600) {
   return `${weight} ${size}px "Plus Jakarta Sans", "Inter", system-ui, sans-serif`;
-}
-
-function drawStoreIcon(ctx, x, y, size, color) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1.6, size / 10);
-  ctx.lineCap = 'round';
-  ctx.strokeRect(x, y + size * 0.35, size, size * 0.65);
-  ctx.beginPath();
-  ctx.moveTo(x, y + size * 0.35);
-  ctx.lineTo(x + size / 2, y);
-  ctx.lineTo(x + size, y + size * 0.35);
-  ctx.stroke();
-  ctx.restore();
 }
 
 function drawWhatsAppIcon(ctx, x, y, size, color, background) {
@@ -165,8 +167,6 @@ export function renderInvoiceCanvas(payload) {
     OUTPUT_HEIGHT,
     1180 + itemEstimate * 52 + 38 + (noteLinesEstimate ? 42 + noteLinesEstimate * 28 : 0) + shippingEstimate,
   );
-  canvas.height = canvasHeight;
-
   canvas.height = canvasHeight;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#ffffff';
@@ -369,7 +369,6 @@ export function renderInvoiceCanvas(payload) {
   ctx.stroke();
 
   // Satu baris per barang: nama (kiri) · harga/pcs + varian (kanan) · qty · jumlah.
-  const detailRight = colPrice;
   rows.forEach((item, index) => {
     y += 38;
     ctx.textAlign = 'left';
