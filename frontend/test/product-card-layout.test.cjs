@@ -52,6 +52,14 @@ test('product card omits SKU and renders variant color dots', () => {
   assert.match(css, /\.variant-dot\s*\{/);
 });
 
+test('products without variants still render a dominant color dot from primary photo', () => {
+  const landing = fs.readFileSync(path.join(root, 'LandingClient.js'), 'utf8');
+  assert.match(page, /dominantImageColor/);
+  assert.match(page, /Tanpa varian/);
+  assert.match(landing, /primarySwatchKey/);
+  assert.match(landing, /Warna utama produk/);
+});
+
 test('touch layouts restore full-size action targets and avoid card overflow', () => {
   assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.product-list\.grid-view\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.product-list\.grid-view \.product-card \.icon-action\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px/);

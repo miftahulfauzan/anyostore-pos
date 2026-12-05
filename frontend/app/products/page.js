@@ -11,6 +11,7 @@ import { getProductSelectionPlacement } from './view-utils.cjs';
 import { productsQuery, productBranchQuery, bulkDeleteProducts } from './catalog-state.cjs';
 import { formatRackLocationLabels } from './rack-location-labels.cjs';
 import { resolveVariantDotColor } from './variant-colors.cjs';
+import { dominantImageColor } from '../catalog/dominant-color';
 import { useAppSession } from '../components/AppStateProvider';
 import categoryStyles from './product-categories.module.css';
 
@@ -31,6 +32,62 @@ function ProductRackLocations({ product, includeBranchName }) {
         const location = product.rack_locations[index];
         return <span className="product-rack-location" key={`${location?.warehouse_id || 'warehouse'}-${location?.variant_id || 'product'}-${index}`}>{label}</span>;
       })}
+    </div>
+  </div>;
+}
+
+function ProductVariantSummary({ product, photoSrc }) {
+  const variantCount = Number(product.variant_count) || 0;
+  const [inView, setInView] = useState(false);
+  const [primaryColor, setPrimaryColor] = useState('');
+  const summaryRef = useRef(null);
+
+  useEffect(() => {
+    if (variantCount > 0 || !photoSrc) return undefined;
+    const element = summaryRef.current;
+    if (!element) return undefined;
+    if (typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setInView(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '320px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [variantCount, photoSrc]);
+
+  useEffect(() => {
+    if (variantCount > 0 || !photoSrc || !inView) return undefined;
+    let active = true;
+    dominantImageColor(photoSrc).then((color) => {
+      if (active && color) setPrimaryColor(color);
+    });
+    return () => { active = false; };
+  }, [variantCount, photoSrc, inView]);
+
+  if (variantCount > 0) {
+    const colors = String(product.variant_colors || '').split('|').filter(Boolean);
+    const shown = colors.slice(0, 4);
+    const extra = Math.max(0, variantCount - shown.length);
+    return <div className="variant-summary" aria-label={`${variantCount} varian`}>
+      <span>{variantCount} varian</span>
+      <div className="variant-summary-dots">
+        {shown.map((color) => <i key={color} className="variant-dot" style={{ background: resolveVariantDotColor(color) }} title={color} aria-label={color} />)}
+        {extra > 0 && <em className="variant-dot-more">+{extra}</em>}
+      </div>
+    </div>;
+  }
+
+  if (!photoSrc) return null;
+
+  return <div ref={summaryRef} className="variant-summary" aria-label="Warna utama produk">
+    <span>Tanpa varian</span>
+    <div className="variant-summary-dots">
+      <i className="variant-dot" style={{ background: primaryColor || '#8292a1' }} title="Warna utama produk" aria-label="Warna utama produk" />
     </div>
   </div>;
 }
@@ -323,18 +380,7 @@ export default function ProductsPage() {
             <button type="button" className="icon-action danger" aria-label={`Hapus ${product.name}`} disabled={mutating || !product.capabilities?.delete} title={product.capabilities?.delete ? 'Hapus produk' : 'Tidak memiliki izin hapus di cabang produk ini'} onClick={() => deleteProduct(product)}><Trash2 size={15} /></button>
           </div>
           <ProductRackLocations product={product} includeBranchName={effectiveBranchId === 'all'} />
-          {Number(product.variant_count) > 0 && (() => {
-            const colors = String(product.variant_colors || '').split('|').filter(Boolean);
-            const shown = colors.slice(0, 4);
-            const extra = Math.max(0, Number(product.variant_count) - shown.length);
-            return <div className="variant-summary" aria-label={`${product.variant_count} varian`}>
-              <span>{product.variant_count} varian</span>
-              <div className="variant-summary-dots">
-                {shown.map((color) => <i key={color} className="variant-dot" style={{ background: resolveVariantDotColor(color) }} title={color} aria-label={color} />)}
-                {extra > 0 && <em className="variant-dot-more">+{extra}</em>}
-              </div>
-            </div>;
-          })()}
+          <ProductVariantSummary product={product} photoSrc={mediaUrl(product.photo_path)} />
           {(!product.capabilities?.edit || !product.capabilities?.copy || !product.capabilities?.delete) && <small className="product-permissions">Aksi yang redup tidak diizinkan untuk akun Anda di cabang produk ini.</small>}
         </div>
         <div className="product-card__inventory"><strong>Rp{Number(product.price).toLocaleString('id-ID')}</strong><span>Stok {product.stock}</span></div>

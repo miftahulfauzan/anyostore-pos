@@ -122,7 +122,13 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
     }
     return images;
   }, [product.variant_color_images]);
-  const swatchEntries = useMemo(() => colors.slice(0, 5).map((color) => ({ color, path: colorImages.get(normalizeVariantColor(color)) || '' })), [colors, colorImages]);
+  const mainPhotoPath = photos[0]?.path || product.photo_path || '';
+  const primarySwatchKey = '__primary__';
+  const swatchEntries = useMemo(() => (
+    colors.length
+      ? colors.slice(0, 5).map((color) => ({ key: normalizeVariantColor(color), path: colorImages.get(normalizeVariantColor(color)) || '' }))
+      : (mainPhotoPath ? [{ key: primarySwatchKey, path: mainPhotoPath }] : [])
+  ), [colors, colorImages, mainPhotoPath]);
   const [cardInView, setCardInView] = useState(false);
   const [dominantSwatches, setDominantSwatches] = useState({});
   const cardRef = useRef(null);
@@ -145,8 +151,8 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
   useEffect(() => {
     if (!cardInView) return undefined;
     let active = true;
-    Promise.all(swatchEntries.map(async ({ color, path }) => [
-      normalizeVariantColor(color),
+    Promise.all(swatchEntries.map(async ({ key, path }) => [
+      key,
       path ? await dominantImageColor(catalogPhotoSrc(path)) : null,
     ])).then((results) => {
       if (!active) return;
@@ -190,11 +196,14 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
         <span className={`${catalogStyles.productCategory} pcard-category`}>{product.category_name || '\u00a0'}</span>
         <a href={`/produk/${product.id}`} className="pcard-title"><strong>{product.name}</strong></a>
         <span className="pcard-price">{fmtRp(product.price)} / pcs</span>
-        <div className="pcard-colors" role={colors.length || hasVariants ? 'img' : undefined} aria-label={colors.length ? `Warna tersedia: ${colors.join(', ')}` : hasVariants ? 'Varian produk tersedia' : undefined}>
+        <div className="pcard-colors" role={colors.length || hasVariants || mainPhotoPath ? 'img' : undefined} aria-label={colors.length ? `Warna tersedia: ${colors.join(', ')}` : hasVariants ? 'Varian produk tersedia' : mainPhotoPath ? 'Warna utama produk' : undefined}>
           {shownColors.map((color) => {
             const sampled = dominantSwatches[normalizeVariantColor(color)];
             return <span key={color} className="pcard-swatch" style={{ background: sampled || fallbackVariantSwatch(color) }} title={color} aria-label={`Warna ${color}`} />;
           })}
+          {colors.length === 0 && mainPhotoPath && (
+            <span className="pcard-swatch" style={{ background: dominantSwatches[primarySwatchKey] || '#8292a1' }} title="Warna utama produk" aria-label="Warna utama produk" />
+          )}
           {colors.length === 1 && <span className="pcard-color-label">{colors[0]}</span>}
           {colors.length > 1 && colors.length <= 5 && <span className="pcard-color-label">{colors.length} warna</span>}
           {colors.length > 5 && <span className="pcard-color-label">+{colors.length - 5}</span>}
@@ -917,7 +926,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           <div onClick={(e) => e.stopPropagation()} className="wa-modal-in" style={{ background: T.card, borderRadius: 14, padding: 28, maxWidth: 400, width: '100%', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>Pilih Admin WhatsApp</h3>
-              <button type="button" onClick={() => setWaPicker(false)} style={{ width: 32, height: 32, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, fontSize: 16, lineHeight: 1, cursor: 'pointer', color: T.muted, display: 'grid', placeItems: 'center' }} aria-label="Tutup">×</button>
+              <button type="button" onClick={() => setWaPicker(false)} style={{ width: 34, height: 34, minHeight: 34, flex: '0 0 auto', padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }} aria-label="Tutup"><I.close aria-hidden="true" style={{ width: 16, height: 16, display: 'block' }} /></button>
             </div>
             <div style={{ display: 'grid', gap: 10 }}>
               {waPhones.map((ph, idx) => (
