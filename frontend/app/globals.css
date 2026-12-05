@@ -3389,7 +3389,7 @@ html[data-theme="green"] .link-button.danger:hover, html[data-theme="blue"] .lin
 .stock-donut-empty { display: grid; place-items: center; gap: 6px; min-height: 190px; padding: 20px; color: var(--muted-foreground); text-align: center; }
 .stock-donut-empty strong { color: var(--foreground); font-size: 14px; }
 .stock-donut-empty span { max-width: 24ch; font-size: 12px; line-height: 1.5; }
-.warehouse-summary-triplet span { display: inline-flex; align-items: center; gap: 4px; }
+.warehouse-summary-triplet span { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 button.hero-btn,
 button.pcard-btn { font-family: inherit; }
 
@@ -9338,8 +9338,10 @@ html[data-theme] .dark .app-main button.secondary {
 .tax-report-date-fields input[type="date"] { min-width: 0; width: 100%; }
 .tax-report-date-fields .period-filter-loading { grid-column: 1 / -1; white-space: normal; font-weight: 600; }
 
-/* Kartu dashboard gudang tidak saling memanjangkan tinggi. */
-.warehouse-lower-grid { align-items: start; }
+/* Kartu baris bawah dashboard gudang sejajar tinggi dengan daftar dapat digulir. */
+.warehouse-lower-grid { align-items: stretch; }
+.warehouse-lower-grid > .panel { align-content: start; }
+.warehouse-lower-grid .warehouse-list { max-height: 240px; overflow-y: auto; padding-right: 4px; }
 
 /* Tombol hapus keras: merah, bukan denim (paritas dengan halaman Pegawai). */
 button.danger, .button-link.danger {
@@ -9504,6 +9506,10 @@ button.danger:hover { background: #ffe4e6; }
 .stock-status-legend [data-stock-status="low"] i { background: #f1b85c; }
 .stock-status-legend [data-stock-status="out"] i { background: #ed7771; }
 .stock-status-legend strong { color: #fff; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.warehouse-status-panel .stock-status-legend { width: min(100%, 225px); }
+.warehouse-status-panel .stock-status-legend i.status-safe { background: #2563eb; }
+.warehouse-status-panel .stock-status-legend i.status-low { background: #f59e0b; }
+.warehouse-status-panel .stock-status-legend i.status-empty { background: #ef4444; }
 
 .stock-toolbar { position: relative; display: flex; align-items: center; gap: 8px; margin: 12px 0; }
 .stock-status-filter { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--background, #f5f7fa); }
