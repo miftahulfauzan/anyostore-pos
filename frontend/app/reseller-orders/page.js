@@ -214,11 +214,9 @@ export default function ResellerOrdersPage() {
   }, [orders]);
 
   const actions = (
-    <div className="header-action-links">
-      <button type="button" className="secondary" onClick={() => (tab === 'orders' ? loadOrders() : loadAccounts())} disabled={busy}>
-        Muat ulang
-      </button>
-    </div>
+    <button type="button" className="secondary" onClick={() => (tab === 'orders' ? loadOrders() : loadAccounts())} disabled={busy}>
+      Muat ulang
+    </button>
   );
 
   return (

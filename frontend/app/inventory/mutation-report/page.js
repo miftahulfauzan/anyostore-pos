@@ -41,7 +41,9 @@ export default function MutationReportPage() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [mobileVisibleCount, setMobileVisibleCount] = useState(6);
+  const [printDate, setPrintDate] = useState('');
   const loadSeq = useRef(0);
+  useEffect(() => { setPrintDate(new Date().toLocaleString('id-ID')); }, []);
   const headers = () => ({ 'Content-Type': 'application/json'});
 
   async function load(next = {}) {
@@ -166,7 +168,7 @@ export default function MutationReportPage() {
           </div>
           <div className="print-meta">
             <span>Periode: {start} s/d {end}</span>
-            <span>Dicetak: {new Date().toLocaleString('id-ID')}</span>
+            <span>Dicetak: {printDate || '-'}</span>
             <span>Total Produk: {summary.product_count.toLocaleString('id-ID')}</span>
             <span>Total Qty: {summary.total_qty.toLocaleString('id-ID')}</span>
           </div>

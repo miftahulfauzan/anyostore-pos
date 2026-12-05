@@ -390,7 +390,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     final branch = BranchScope.active.value ?? _branchId;
     _api.activeBranchId = branch > 0 ? branch : null;
     if (branch > 0 && branch != _posBranchId) {
-      if (BranchScope.active.value != null) unawaited(_saveDraft());
+      unawaited(_saveDraft());
       setState(() {
         _posBranchId = branch;
         _warehouseId = '';
@@ -1658,7 +1658,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       storeLogoUrl: _invoiceLogoUrl,
       instagram: invoiceInstagram(store.name, store.address),
       invoiceNo: invoiceNo,
-      dateText: invoiceDateText(DateTime.now().toIso8601String()),
+      dateText: invoiceDateText(DateTime.now().toUtc().toIso8601String()),
       cashier: context.read<AuthStore>().userName ?? '-',
       customerLabel: _invoiceCustomerLabel(),
       customerName: customer?['name']?.toString() ?? '',

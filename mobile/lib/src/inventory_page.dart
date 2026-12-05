@@ -3114,35 +3114,39 @@ class _OpnameSectionState extends State<_OpnameSection> {
 
   Future<void> _editItem(Map<String, dynamic> item) async {
     final ctrl = TextEditingController(text: '${item['physical_stock'] ?? 0}');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Ubah stok fisik · ${item['name'] ?? ''}'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration:
-              appFieldDecoration(context, label: 'Stok fisik (dihitung)'),
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Ubah stok fisik · ${item['name'] ?? ''}'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration:
+                appFieldDecoration(context, label: 'Stok fisik (dihitung)'),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Simpan')),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Simpan')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final value = int.tryParse(ctrl.text) ?? -1;
-    if (value < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Jumlah harus angka 0 atau lebih')));
-      return;
+      );
+      if (ok != true || !mounted) return;
+      final value = int.tryParse(ctrl.text) ?? -1;
+      if (value < 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Jumlah harus angka 0 atau lebih')));
+        return;
+      }
+      setState(() => item['physical_stock'] = value);
+    } finally {
+      ctrl.dispose();
     }
-    setState(() => item['physical_stock'] = value);
   }
 
   Future<void> _submit() async {

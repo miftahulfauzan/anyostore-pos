@@ -6,6 +6,7 @@ const { parseCatalogMinStock, readCatalogStockSettings } = require('../catalog-s
 const { CATALOG_SORT_SQL, readCatalogRules } = require('../catalog-rules');
 const { findCatalogOverride, resolveDefaultGrosirBranch, resolveGrosirBranch, resolveDefaultResellerBranch } = require('../catalog-sources');
 const { serializeWhatsAppCatalogCsv } = require('../whatsapp-catalog-feed');
+const { money } = require('../money');
 
 const router = express.Router();
 
@@ -329,7 +330,7 @@ router.post('/voucher', voucherLimiter, async (req, res, next) => {
       discount = Number(promo.discount_value);
     }
     if (promo.max_discount !== null) discount = Math.min(discount, Number(promo.max_discount));
-    discount = Math.min(Math.round(discount), subtotal);
+    discount = Math.min(money(discount), subtotal);
     res.json({
       success: true,
       data: {

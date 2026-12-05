@@ -844,10 +844,13 @@ String invoiceDateText(Object? raw) {
     'Nov',
     'Des'
   ];
-  final parsed = DateTime.tryParse('${raw ?? ''}');
+  final text = '${raw ?? ''}'.trim();
+  final parsed = DateTime.tryParse(text);
   if (parsed == null) return '-';
-  final local = parsed.toLocal();
-  return '${local.day} ${months[local.month - 1]} ${local.year}';
+  final wib = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)
+      ? parsed
+      : parsed.toUtc().add(const Duration(hours: 7));
+  return '${wib.day} ${months[wib.month - 1]} ${wib.year}';
 }
 
 /// Ikon merek pada header invoice (digambar sendiri agar bentuknya mirip logo

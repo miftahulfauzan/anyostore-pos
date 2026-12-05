@@ -24,8 +24,26 @@ async function approveReturnInTx(connection, { returnId, transactionId, branchId
     [branchId]
   );
   const fallbackWarehouse = mainWarehouses[0]?.id;
-  const [items] = await connection.execute('SELECT id, product_id, variant_id, quantity FROM return_items WHERE return_id = ?', [returnId]);
+  const [items] = await connection.execute('SELECT id, transaction_item_id, product_id, variant_id, quantity FROM return_items WHERE return_id = ?', [returnId]);
   for (const item of items) {
+    if (item.transaction_item_id) {
+      const [soldItems] = await connection.execute(
+        'SELECT id, quantity, COALESCE(cancelled_qty, 0) AS cancelled_qty FROM transaction_items WHERE id = ? FOR UPDATE',
+        [item.transaction_item_id]
+      );
+      if (soldItems[0]) {
+        const [approvedRows] = await connection.execute(
+          `SELECT COALESCE(SUM(ri.quantity), 0) AS quantity FROM return_items ri
+           JOIN returns r ON r.id = ri.return_id
+           WHERE ri.transaction_item_id = ? AND r.status = 'approved' AND r.id <> ?`,
+          [item.transaction_item_id, returnId]
+        );
+        const approvedQty = Number(approvedRows[0]?.quantity || 0);
+        if (approvedQty + Number(item.quantity) + Number(soldItems[0].cancelled_qty || 0) > Number(soldItems[0].quantity)) {
+          throw error(400, 'Jumlah retur melebihi item terjual yang tersisa');
+        }
+      }
+    }
     const [mutations] = await connection.execute(
       'SELECT warehouse_id FROM stock_mutations WHERE reference_type=? AND reference_id=? AND product_id=? AND variant_id<=>? ORDER BY id DESC LIMIT 1',
       ['transaction', transactionId, item.product_id, item.variant_id]
@@ -160,7 +178,7 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
       const itemId = Number(input.transaction_item_id);
       const quantity = Number(input.quantity);
       if (!Number.isInteger(itemId) || !Number.isInteger(quantity) || quantity <= 0) throw error(400, 'Item retur tidak valid');
-      const [sold] = await connection.execute('SELECT id, product_id, variant_id, quantity, price, discount, subtotal FROM transaction_items WHERE id = ? AND transaction_id = ? FOR UPDATE', [itemId, transactionId]);
+      const [sold] = await connection.execute('SELECT id, product_id, variant_id, quantity, COALESCE(cancelled_qty, 0) AS cancelled_qty, price, discount, subtotal FROM transaction_items WHERE id = ? AND transaction_id = ? FOR UPDATE', [itemId, transactionId]);
       if (!sold[0]) throw error(400, 'Item bukan bagian dari transaksi');
       const [returned] = await connection.execute(
         `SELECT COALESCE(SUM(ri.quantity), 0) AS quantity FROM return_items ri
@@ -170,9 +188,9 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
       const alreadyRequested = requestedByItem.get(sold[0].id) || 0;
       // SUM() dari MySQL bisa kembali sebagai string (DECIMAL) -> wajib Number()
       // supaya 1 + "0" tidak jadi "10" (concat) yang memicu false-positive.
-      if (quantity + alreadyRequested + Number(returned[0].quantity) >
+      if (quantity + alreadyRequested + Number(returned[0].quantity) + Number(sold[0].cancelled_qty || 0) >
           Number(sold[0].quantity)) {
-        throw error(400, 'Jumlah retur melebihi item terjual');
+        throw error(400, 'Jumlah retur melebihi item terjual yang tersisa');
       }
       requestedByItem.set(sold[0].id, alreadyRequested + quantity);
       const lineTotal = money(

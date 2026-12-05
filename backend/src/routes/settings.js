@@ -6,6 +6,7 @@ const { parseCatalogMinStock, isCatalogLowStockMode, readCatalogStockSettings } 
 const { catalogRuleValidators, readCatalogRules } = require('../catalog-rules');
 const { assertValidUpload, createMediaUpload, decodeDataUpload, discardUploadedFile, persistUploadedFile, removeMedia, copyMediaFile } = require('../media-storage');
 const { runBulkProductSync } = require('../product-sync');
+const { money } = require('../money');
 
 const router = express.Router();
 router.use(authenticate);
@@ -257,7 +258,7 @@ router.post('/branches', authorize('owner'), async (req, res, next) => {
       );
 
       for (const p of products) {
-        const newPrice = Math.round((Number(p.price) * multiplier + Number.EPSILON) * 100) / 100;
+        const newPrice = money(Number(p.price) * multiplier);
         // avoid duplicate SKU globally (unique) – prefix with B- + branchId
         const baseSku = (p.sku || '').trim();
         const newSku = baseSku ? `B${newBranchId}-${baseSku}`.slice(0, 50) : null;
@@ -280,17 +281,16 @@ router.post('/branches', authorize('owner'), async (req, res, next) => {
         const [variants] = await connection.execute('SELECT id, color, size, sku, barcode, stock, price FROM product_variants WHERE product_id=? AND is_active=TRUE', [p.id]);
         const variantMap = new Map();
         for (const v of variants) {
-          const vp = v.price != null ? Math.round((Number(v.price) * multiplier + Number.EPSILON) * 100) / 100 : null;
           const [vr] = await connection.execute(
-            'INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price, is_active) VALUES (?,?,?,?,?,0,?,TRUE)',
-            [newProductId, v.size || null, v.color || null, null, null, vp]
+            'INSERT INTO product_variants (product_id, size, color, sku, barcode, stock, price, is_active) VALUES (?,?,?,?,?,0,NULL,TRUE)',
+            [newProductId, v.size || null, v.color || null, null, null]
           );
           variantMap.set(v.id, vr.insertId);
         }
 
         const [wholesale] = await connection.execute('SELECT min_qty, max_qty, price, variant_id FROM wholesale_prices WHERE product_id=? AND is_active=TRUE', [p.id]);
         for (const w of wholesale) {
-          const wp = Math.round((Number(w.price) * multiplier + Number.EPSILON) * 100) / 100;
+          const wp = money(Number(w.price) * multiplier);
           const mappedVariantId = w.variant_id != null ? (variantMap.get(w.variant_id) || null) : null;
           await connection.execute('INSERT INTO wholesale_prices (product_id, variant_id, min_qty, max_qty, price, is_active) VALUES (?,?,?,?,?,TRUE)', [newProductId, mappedVariantId, w.min_qty, w.max_qty, wp]);
         }

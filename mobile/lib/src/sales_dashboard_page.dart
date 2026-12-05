@@ -65,7 +65,7 @@ class _SalesDashboardPageState extends State<SalesDashboardPage> {
   (String, String) get _range {
     final range = mobileDateFilterRange(
       preset: _preset,
-      now: DateTime.now(),
+      now: DateTime.now().toUtc().add(const Duration(hours: 7)),
       customStart: _from,
       customEnd: _to,
     );
