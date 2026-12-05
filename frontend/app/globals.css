@@ -2732,6 +2732,19 @@ html[data-theme="purple"] .sidebar {
 .warehouse-date-filter { display: flex; align-items: end; gap: 7px; }
 .warehouse-date-filter label { min-width: 132px; gap: 4px; font-size: 10px; color: var(--muted-foreground); }
 .warehouse-date-filter input { min-height: 35px; padding: 6px 8px; font-size: 11px; }
+.warehouse-date-filter > span {
+  display: grid;
+  min-width: 26px;
+  min-height: 35px;
+  align-self: end;
+  place-items: center;
+  padding: 0 3px;
+  color: var(--muted-foreground);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
 .warehouse-date-filter button { min-height: 35px; padding: 6px 11px; font-size: 11px; }
 .warehouse-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .warehouse-stat { position: relative; display: grid; gap: 3px; min-height: 92px; padding: 13px 14px; overflow: hidden; border: 1px solid var(--border); border-radius: 7px; background: var(--card); box-shadow: 0 5px 16px rgba(15,23,42,.05); }
