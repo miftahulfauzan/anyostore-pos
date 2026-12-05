@@ -83,7 +83,7 @@ class _CommissionsPageState extends State<CommissionsPage> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now().toUtc().add(const Duration(hours: 7)),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     String d(DateTime x) =>
         '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
     setState(() {
@@ -232,7 +232,7 @@ class _CommissionsPageState extends State<CommissionsPage> {
             double.tryParse(grosir.text.replaceAll('.', '')) ?? 0,
         'start_date': todayWib(),
       });
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -260,7 +260,7 @@ class _CommissionsPageState extends State<CommissionsPage> {
     if (ok != true || !mounted) return;
     try {
       await widget.api.deleteCommissionRule(int.parse('${rule['id']}'));
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

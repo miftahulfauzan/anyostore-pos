@@ -209,7 +209,7 @@ class _PromotionsPageState extends State<PromotionsPage> {
         if (usageLimit.text.trim().isNotEmpty)
           'usage_limit': int.tryParse(usageLimit.text) ?? 0,
       });
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -221,7 +221,7 @@ class _PromotionsPageState extends State<PromotionsPage> {
   Future<void> _toggle(Map<String, dynamic> row) async {
     try {
       await widget.api.togglePromotion(int.parse('${row['id']}'));
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

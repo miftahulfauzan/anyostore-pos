@@ -438,7 +438,7 @@ class _StockSectionState extends State<_StockSection> {
       return;
     }
     await _loadWarehouses();
-    _load();
+    if (mounted) _load();
   }
 
   @override

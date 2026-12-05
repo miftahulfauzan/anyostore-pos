@@ -23,11 +23,10 @@ export default function TaxReportPage() {
   const headers = () => ({ 'Content-Type': 'application/json'});
 
   useEffect(() => {
-    if (start && end) return;
     const today = localDateString();
-    setStart(today);
-    setEnd(today);
-  }, [start, end]);
+    setStart((current) => current || today);
+    setEnd((current) => current || today);
+  }, []);
 
   const fetchAbortRef = useRef(null);
 

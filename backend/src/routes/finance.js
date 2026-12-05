@@ -106,7 +106,7 @@ router.post('/expenses', authorize('owner', 'manager', 'admin', 'kasir'), async 
     const { category_id: categoryId, name, amount: raw, payment_method: method = 'cash', expense_date: date, notes, type = 'expense' } = req.body;
     const amount = money(raw);
     const entryType = type === 'income' ? 'income' : 'expense';
-    if (!Number.isFinite(amount) || amount <= 0 || !['cash', 'transfer', 'debit'].includes(method) || !date) {
+    if (!Number.isFinite(amount) || amount <= 0 || !['cash', 'transfer', 'debit'].includes(method) || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) {
       throw fail(400, 'Data pengeluaran/pemasukan tidak valid');
     }
     const branchId = await writableBranchId(req, req.body.branch_id);
@@ -176,7 +176,7 @@ router.put('/expenses/:id', authorize('owner', 'manager', 'admin'), async (req, 
     const { category_id: categoryId, name, amount: raw, payment_method: method = 'cash', expense_date: date, notes, type = 'expense' } = req.body;
     const amount = money(raw);
     const entryType = type === 'income' ? 'income' : 'expense';
-    if (!Number.isFinite(amount) || amount <= 0 || !['cash', 'transfer', 'debit'].includes(method) || !date) {
+    if (!Number.isFinite(amount) || amount <= 0 || !['cash', 'transfer', 'debit'].includes(method) || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) {
       throw fail(400, 'Data pengeluaran/pemasukan tidak valid');
     }
     const safeCategoryId = Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? Number(categoryId) : null;
@@ -207,11 +207,11 @@ router.post('/journals', authorize('owner', 'manager', 'admin'), async (req, res
     if (!date || !Array.isArray(items) || items.length < 2) throw fail(400, 'Jurnal tidak valid');
     const debit = money(items.reduce((s, i) => s + Number(i.debit || 0), 0));
     const credit = money(items.reduce((s, i) => s + Number(i.credit || 0), 0));
-    if (debit <= 0 || debit !== credit || items.some((i) => !Number.isInteger(Number(i.account_id)) || Number(i.debit || 0) < 0 || Number(i.credit || 0) < 0)) throw fail(400, 'Debit dan kredit harus seimbang');
+    if (debit <= 0 || debit !== credit || items.some((i) => !Number.isInteger(Number(i.account_id)) || Number(i.account_id) <= 0 || Number(i.debit || 0) < 0 || Number(i.credit || 0) < 0)) throw fail(400, 'Debit dan kredit harus seimbang');
     await c.beginTransaction();
     const no = `JRN-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     const [j] = await c.execute('INSERT INTO journal_entries (branch_id, journal_no, journal_date, description, total_debit, total_credit, is_posted, created_by) VALUES (?,?,?,?,?,?,TRUE,?)', [req.user.branch_id, no, date, description?.trim() || null, debit, credit, req.user.id]);
-    for (const i of items) await c.execute('INSERT INTO journal_entry_items (journal_id, account_id, debit, credit) VALUES (?,?,?,?)', [j.insertId, i.account_id, money(i.debit || 0), money(i.credit || 0)]);
+    for (const i of items) await c.execute('INSERT INTO journal_entry_items (journal_id, account_id, debit, credit) VALUES (?,?,?,?)', [j.insertId, Number(i.account_id), money(i.debit || 0), money(i.credit || 0)]);
     await c.commit();
     res.status(201).json({ success: true, data: { id: j.insertId, journal_no: no } });
   } catch (e) {
@@ -226,6 +226,9 @@ router.get('/profit-loss', authorize('owner', 'manager', 'admin'), async (req, r
   try {
     const start = req.query.start || localMonthStartString();
     const end = req.query.end || localDateString();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start > end) {
+      throw fail(400, 'Rentang tanggal tidak valid');
+    }
     const salesScope = await branchScope(req, req.query.branch_id, 'branch_id');
     const costScope = await branchScope(req, req.query.branch_id, 't.branch_id');
     const expenseScope = await branchScope(req, req.query.branch_id, 'branch_id');

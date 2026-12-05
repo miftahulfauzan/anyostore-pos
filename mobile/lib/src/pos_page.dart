@@ -469,6 +469,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     bool isCurrent() => mounted && generation == _loadGeneration;
     _api.activeBranchId = _isOwner ? branch : null;
     await PrinterService.setActiveBranch(branch);
+    if (!isCurrent()) return;
 
     // Tampilkan cache langsung, lalu cek apakah pengelompokan produk berubah.
     if (!silent && _products.isEmpty) {
@@ -1460,7 +1461,8 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
                           ],
                         ),
                       );
-                      if (result != null) {
+                      controller.dispose();
+                      if (result != null && mounted) {
                         setState(() => item.priceOverride = result);
                         _sheetRefresh?.call(() {});
                         _schedulePreview();

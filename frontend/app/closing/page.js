@@ -23,12 +23,12 @@ const longDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { 
 const shortStamp = (s) => {
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return String(s || '');
-  return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 const clock = (s) => {
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
 };
 
 export default function ClosingPage() {

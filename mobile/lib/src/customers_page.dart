@@ -221,7 +221,7 @@ class _CustomersPageState extends State<CustomersPage> {
       } else {
         await widget.api.updateCustomer(int.parse('${existing['id']}'), body);
       }
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -251,7 +251,7 @@ class _CustomersPageState extends State<CustomersPage> {
     if (ok != true || !mounted) return;
     try {
       await widget.api.deleteCustomer(int.parse('${row['id']}'));
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

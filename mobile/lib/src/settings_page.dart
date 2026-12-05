@@ -323,7 +323,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (ok != true || !mounted) return;
     try {
       await widget.api.deleteBranch(int.parse('${branch['id']}'));
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

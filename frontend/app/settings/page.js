@@ -41,6 +41,7 @@ export default function SettingsPage() {
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState('');
   const [pricingBranchSaving, setPricingBranchSaving] = useState('');
+  const [deletingBranchId, setDeletingBranchId] = useState('');
 
   const jsonHeaders = () => ({ 'Content-Type': 'application/json'});
   const mediaUrl = (value) => value ? api.replace('/api', '') + value : '';
@@ -369,12 +370,14 @@ export default function SettingsPage() {
                     </td>
                     <td data-label="Aktif">{s.is_active ? <span className="status paid">aktif</span> : <span className="status pending">nonaktif</span>}</td>
                     <td data-label="Aksi">
-                      <button type="button" className="small secondary" disabled={String(s.id) === String(branch)} onClick={async () => {
+                      <button type="button" className="small secondary" disabled={String(s.id) === String(branch) || deletingBranchId === String(s.id)} onClick={async () => {
+                        if (deletingBranchId) return;
                         const isPermanent = !s.is_active;
                         const msg = isPermanent
                           ? `Hapus PERMANEN toko "${s.name}"? Semua produk, foto, dan data toko akan dihapus selamanya. Tidak bisa dibatalkan.`
                           : `Nonaktifkan toko "${s.name}"? Tidak bisa jika ada transaksi.`;
                         if (!confirm(msg)) return;
+                        setDeletingBranchId(String(s.id));
                         try {
                           const r = await fetch(`${api}/settings/branches/${s.id}`, { method: 'DELETE', headers: jsonHeaders() });
                           const b = await r.json();
@@ -383,7 +386,7 @@ export default function SettingsPage() {
                           const fresh = await loadBranches();
                           const nextId = fresh.find((x) => x.is_active)?.id || fresh[0]?.id;
                           if (nextId) { setBranch(String(nextId)); load(String(nextId)); }
-                        } catch (e) { setMessage(e.message); }
+                        } catch (e) { setMessage(e.message); } finally { setDeletingBranchId(''); }
                       }}>{s.is_active ? 'Nonaktifkan' : 'Hapus Permanen'}</button>
                     </td>
                   </tr>

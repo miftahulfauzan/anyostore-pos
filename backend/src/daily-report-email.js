@@ -117,16 +117,24 @@ async function getAllBranchesReport(reportDate) {
 }
 
 async function sendEmail(config, report) {
-  const response = await fetch(config.apiUrl, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: config.from,
-      to: [config.to],
-      subject: `Laporan stok semua toko dan gudang — ${report.reportDate}`,
-      html: buildDailyEmailHtml(report),
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  let response;
+  try {
+    response = await fetch(config.apiUrl, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: config.from,
+        to: [config.to],
+        subject: `Laporan stok semua toko dan gudang — ${report.reportDate}`,
+        html: buildDailyEmailHtml(report),
+      }),
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!response.ok) throw new Error(`provider email mengembalikan HTTP ${response.status}`);
 }
 
@@ -191,7 +199,18 @@ async function runDailyReportEmail(now = new Date()) {
 }
 
 function startDailyReportEmail() {
-  const run = () => runDailyReportEmail().catch((error) => console.error('[daily-email] gagal mengirim laporan:', error.message));
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await runDailyReportEmail();
+    } catch (error) {
+      console.error('[daily-email] gagal mengirim laporan:', error.message);
+    } finally {
+      running = false;
+    }
+  };
   const timer = setInterval(run, 60_000);
   timer.unref?.();
   setTimeout(run, 5_000).unref?.();

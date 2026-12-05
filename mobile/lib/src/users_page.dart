@@ -245,7 +245,7 @@ class _UsersPageState extends State<UsersPage> {
       } else {
         await widget.api.updateUser(int.parse('${existing['id']}'), body);
       }
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -275,11 +275,12 @@ class _UsersPageState extends State<UsersPage> {
         ],
       ),
     );
+    final passwordText = controller.text;
+    controller.dispose();
     if (ok != true || !mounted) return;
-    if (controller.text.length < 8) return;
+    if (passwordText.length < 8) return;
     try {
-      await widget.api
-          .resetPassword(int.parse('${row['id']}'), controller.text);
+      await widget.api.resetPassword(int.parse('${row['id']}'), passwordText);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Password direset')));
@@ -295,7 +296,7 @@ class _UsersPageState extends State<UsersPage> {
   Future<void> _toggle(Map<String, dynamic> row) async {
     try {
       await widget.api.toggleUser(int.parse('${row['id']}'));
-      _load();
+      if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
