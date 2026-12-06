@@ -6,7 +6,7 @@ import { ShopeeMark, TikTokMark } from './lib/brand-icons';
 import SafeImage from './components/SafeImage';
 import TurnstileWidget from './components/TurnstileWidget';
 import { APP_ORIGIN, CatalogFooter, CatalogHeader } from './catalog/CatalogChrome';
-import { catalogApi as api, catalogPhotoSrc, photoStyle } from './catalog/photo';
+import { catalogApi as api, catalogPhotoSrc, catalogThumbSrc, photoStyle } from './catalog/photo';
 import { dominantImageColor } from './catalog/dominant-color';
 import { fallbackVariantSwatch, normalizeVariantColor } from './catalog/variant-color';
 import catalogStyles from './catalog/catalog.module.css';
@@ -55,7 +55,7 @@ function parseVariantColorImages(value) {
     return [];
   }
 }
-function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
+function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false }) {
   const photos = useMemo(() => {
     const seen = new Set();
     const list = parsePhotos(product.photo_paths).filter((p) => {
@@ -153,7 +153,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
     let active = true;
     Promise.all(swatchEntries.map(async ({ key, path }) => [
       key,
-      path ? await dominantImageColor(catalogPhotoSrc(path)) : null,
+      path ? await dominantImageColor(catalogThumbSrc(path, 240)) : null,
     ])).then((results) => {
       if (!active) return;
       const resolved = Object.fromEntries(results.filter(([, color]) => color));
@@ -177,7 +177,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace }) {
         aria-label={`Lihat detail ${product.name}`}
       >
         {photo ? (
-          <SafeImage key={photo.path} src={catalogPhotoSrc(photo.path)} alt={product.name} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
+          <SafeImage key={photo.path} src={catalogThumbSrc(photo.path, 480)} alt={product.name} eager={eager} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
         ) : (
           <span className="pcard-photo-placeholder">
             <span className="pcard-photo-placeholder-icon"><I.box style={{ width: 22, height: 22 }} /></span>
@@ -898,7 +898,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           <span className="sr-only" role="status">{loading ? 'Memuat produk' : `${total} produk ${showLowStock ? 'dengan stok kurang' : 'tersedia'}`}</span>
           <div className={catalogStyles.grid}>
             {loading && Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard-skeleton" aria-hidden="true" />)}
-            {!loading && products.map((p) => <ProductCard key={p.id} product={p} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
+            {!loading && products.map((p, index) => <ProductCard key={p.id} product={p} eager={index < 4} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
           </div>
           {!loading && !products.length && <p style={{ textAlign: 'center', color: T.muted, marginTop: 32, fontSize: 15 }}>Tidak ada produk ditemukan.</p>}
           {!loading && totalPages > 1 && (
@@ -963,7 +963,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                       {cart.map((it) => (
                         <li key={it.key} className={catalogStyles.cartItem}>
                           {it.photo
-                            ? <img src={catalogPhotoSrc(it.photo)} alt="" className={catalogStyles.cartThumb} />
+                            ? <img src={catalogThumbSrc(it.photo, 240)} alt="" className={catalogStyles.cartThumb} />
                             : <span aria-hidden="true" className={catalogStyles.cartThumb} />}
                           <div className={catalogStyles.cartItemInfo}>
                             <strong>{it.name}</strong>

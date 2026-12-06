@@ -37,6 +37,7 @@ const resellerAdminRouter = require('./routes/reseller-admin');
 const fs = require('fs');
 const path = require('path');
 const { serveBlob } = require('./media-storage');
+const { serveThumbnail } = require('./media-thumbnail');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -83,7 +84,7 @@ function sniffMediaContentType(filePath) {
   return null;
 }
 
-app.use('/uploads', serveBlob, express.static(path.join(process.cwd(), 'uploads'), {
+app.use('/uploads', serveThumbnail, serveBlob, express.static(path.join(process.cwd(), 'uploads'), {
   maxAge: '7d',
   setHeaders: (res, filePath) => {
     const ext = path.extname(filePath).toLowerCase();

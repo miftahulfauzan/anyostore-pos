@@ -161,6 +161,7 @@ async function persistUploadedPath(filePath, folder, mimetype) {
 async function removeMedia(publicPath) {
   if (!publicPath?.startsWith('/uploads/')) return;
   if (publicPath.includes('..')) return;
+  await require('./media-thumbnail').removeThumbnails(publicPath).catch(() => {});
   if (useDatabase()) {
     await db.execute('DELETE FROM media_files WHERE `key` = ?', [publicPath.slice('/uploads/'.length)]);
     return;

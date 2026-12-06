@@ -265,8 +265,10 @@ function AdjModal({ photo, mediaUrl, onClose, onSave }) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(image, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H);
-      const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat gambar hasil crop'))), 'image/jpeg', 0.9));
-      const file = new File([blob], 'crop-1200x1200.jpg', { type: 'image/jpeg' });
+      const webpBlob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b && b.type === 'image/webp' ? b : null), 'image/webp', 0.85));
+      const blob = webpBlob || await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat gambar hasil crop'))), 'image/jpeg', 0.88));
+      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const file = new File([blob], `crop-1200x1200.${ext}`, { type: blob.type || 'image/jpeg' });
       await onSave(file);
       onClose();
     } catch (err) {

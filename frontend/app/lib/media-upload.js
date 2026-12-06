@@ -1,5 +1,6 @@
 const MAX_DATA_UPLOAD_SIZE = 3 * 1024 * 1024;
-const MAX_COMPRESS_DIMENSION = 1600;
+const AUTO_WEBP_COMPRESS_BYTES = 200 * 1024;
+const MAX_COMPRESS_DIMENSION = 1200;
 export const MAX_PRODUCT_VIDEO_SIZE = 512 * 1024 * 1024;
 
 function effectiveMimeType(file) {
@@ -29,11 +30,11 @@ export function fileToDataUrl(file) {
   });
 }
 
-// Kompres gambar >3 MB (atau > MAX_COMPRESS_DIMENSION) menjadi JPEG/WebP
-// yang muat di bawah batas upload. Gambar kecil dikembalikan apa adanya.
+// Kompres & konversi gambar ke WebP (fallback JPEG) dengan dimensi maks 1200px.
+// Gambar WebP kecil (< 200 KB) dikembalikan apa adanya.
 export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimension = MAX_COMPRESS_DIMENSION } = {}) {
   if (!file || !file.type.startsWith('image/')) return Promise.resolve(file);
-  if (file.size <= maxBytes) return Promise.resolve(file);
+  if (file.type === 'image/webp' && file.size <= AUTO_WEBP_COMPRESS_BYTES) return Promise.resolve(file);
 
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -51,19 +52,26 @@ export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimens
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        // Coba format yang paling kecil: WebP > JPEG. Turunkan kualitas sampai muat.
-        const tryFormats = file.type === 'image/webp' ? ['image/webp', 'image/jpeg'] : ['image/webp', 'image/jpeg'];
+        const formatResult = (dataUrl, type, bytes) => {
+          const ext = type === 'image/webp' ? '.webp' : '.jpg';
+          const baseName = (file.name || 'image').replace(/\.(jpe?g|png|webp)$/i, '');
+          return { dataUrl, bytes, name: `${baseName}${ext}`, type };
+        };
+
+        // Prioritaskan WebP; fallback ke JPEG hanya jika browser tidak bisa encode WebP atau hasil melebihi batas.
+        const tryFormats = ['image/webp', 'image/jpeg'];
         const attempts = [];
         let quality = 0.82;
         for (let i = 0; i < 6; i++) {
           for (const type of tryFormats) {
             try {
               const dataUrl = canvas.toDataURL(type, quality);
-              const bytes = Math.round((dataUrl.length - 'data:'.length) * 3 / 4);
+              if (!dataUrl.startsWith(`data:${type};`)) continue;
+              const bytes = Math.round((dataUrl.length - `data:${type};base64,`.length) * 3 / 4);
               if (bytes <= maxBytes) {
-                return resolve({ dataUrl, bytes, name: file.name.replace(/\.(jpe?g|png|webp)$/i, '.jpg'), type: 'image/jpeg' });
+                return resolve(formatResult(dataUrl, type, bytes));
               }
-              attempts.push({ type, quality, bytes });
+              attempts.push({ type, quality, bytes, dataUrl });
             } catch { /* format tidak didukung → coba berikutnya */ }
           }
           quality -= 0.12;
@@ -71,8 +79,7 @@ export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimens
         // Jika semua percobaan masih terlalu besar, ambil yang paling kecil.
         if (attempts.length) {
           const best = attempts.sort((a, b) => a.bytes - b.bytes)[0];
-          const dataUrl = canvas.toDataURL(best.type, best.quality);
-          return resolve({ dataUrl, bytes: best.bytes, name: file.name.replace(/\.(jpe?g|png|webp)$/i, '.jpg'), type: 'image/jpeg' });
+          return resolve(formatResult(best.dataUrl, best.type, best.bytes));
         }
         reject(new Error('Gambar tidak dapat dikompres. Silakan pilih gambar lain.'));
       } catch (e) { reject(e); }
@@ -82,7 +89,7 @@ export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimens
   });
 }
 
-// Upload media. Gambar besar otomatis dikompres sebelum dikirim.
+// Upload media. Gambar otomatis dikonversi ke WebP dan dikompres sebelum dikirim.
 export async function uploadMediaData(url, file, videoOptions) {
   if (isVideoFile(file)) {
     const videoUrl = url.replace(/\/media-data(?=\?|$)/, '/video');
@@ -92,11 +99,12 @@ export async function uploadMediaData(url, file, videoOptions) {
   let dataUrl;
   let contentType = file.type;
   let filename = file.name;
-  if (file.type.startsWith('image/') && file.size > MAX_DATA_UPLOAD_SIZE) {
+  const shouldCompress = file.type.startsWith('image/') && (file.type !== 'image/webp' || file.size > AUTO_WEBP_COMPRESS_BYTES);
+  if (shouldCompress) {
     const compressed = await compressImage(file);
-    if (compressed.dataUrl) {
+    if (compressed.dataUrl && (file.size > MAX_DATA_UPLOAD_SIZE || compressed.bytes < file.size)) {
       dataUrl = compressed.dataUrl;
-      contentType = compressed.type || 'image/jpeg';
+      contentType = compressed.type || 'image/webp';
       filename = compressed.name || filename;
     } else {
       dataUrl = await fileToDataUrl(file);

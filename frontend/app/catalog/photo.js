@@ -5,6 +5,13 @@ export function catalogPhotoSrc(path) {
   return `${catalogApi.replace(/\/api\/?$/, '')}/${path.replace(/^\/+/, '')}`;
 }
 
+export function catalogThumbSrc(path, width = 480) {
+  const full = catalogPhotoSrc(path);
+  if (!full || !path || /^https?:\/\//i.test(path) || full.includes('?')) return full;
+  if (!/^\/?uploads\/.+\.(jpe?g|png|webp)$/i.test(path)) return full;
+  return `${full}?w=${width}`;
+}
+
 export function photoStyle(transform, base) {
   const values = String(transform || '').split(',').map(Number);
   const [scale, x, y] = values;

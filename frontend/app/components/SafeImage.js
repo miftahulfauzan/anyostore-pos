@@ -10,5 +10,5 @@ export default function SafeImage({ src, alt, style, className, eager }) {
       </div>
     );
   }
-  return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} style={style} className={className} onError={() => setErr(true)} />;
+  return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} style={style} className={className} onError={() => setErr(true)} />;
 }
