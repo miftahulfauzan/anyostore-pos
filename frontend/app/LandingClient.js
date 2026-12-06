@@ -55,6 +55,15 @@ function parseVariantColorImages(value) {
     return [];
   }
 }
+function categoryParamSlug(key) {
+  return String(key || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, '-');
+}
+function matchCategoryKey(groups, rawValue) {
+  const norm = String(rawValue || '').trim().toLocaleLowerCase('id-ID');
+  if (!norm) return '';
+  const found = groups.find((g) => g.key === norm || categoryParamSlug(g.key) === norm);
+  return found ? found.key : '';
+}
 function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false }) {
   const photos = useMemo(() => {
     const seen = new Set();
@@ -299,6 +308,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [cat, setCat] = useState('');
+  const [pendingUrlCat, setPendingUrlCat] = useState('');
   const categoryGroups = useMemo(() => {
     const groups = new Map();
     categories.forEach((category) => {
@@ -312,6 +322,30 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     });
     return Array.from(groups.values());
   }, [categories]);
+  function selectCategory(nextCat) {
+    setCat(nextCat);
+    setPage(1);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (nextCat) url.searchParams.set('kategori', categoryParamSlug(nextCat));
+      else url.searchParams.delete('kategori');
+      url.searchParams.delete('category');
+      const nextHref = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(null, '', nextHref);
+    }
+  }
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const initial = params.get('kategori') || params.get('category') || '';
+    if (initial) setPendingUrlCat(initial);
+  }, []);
+  useEffect(() => {
+    if (!pendingUrlCat || settings === undefined) return;
+    const matched = matchCategoryKey(categoryGroups, pendingUrlCat);
+    if (matched) setCat(matched);
+    setPendingUrlCat('');
+  }, [pendingUrlCat, settings, categoryGroups]);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('');
   const selectedSort = sort || settings?.catalog_default_sort || 'newest';
@@ -809,7 +843,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   }, [buyerAccount]);
 
   useEffect(() => {
-    if (!branchReady || settings === undefined) return;
+    if (!branchReady || settings === undefined || pendingUrlCat) return;
     const controller = new AbortController();
     setLoading(true);
     const pageSize = [12, 24, 48].includes(Number(settings?.landing_page_size)) ? Number(settings.landing_page_size) : 24;
@@ -881,14 +915,14 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           <div className="product-controls">
             {categoryGroups.length > 0 && (
               <div className="category-strip" role="group" aria-label="Filter kategori">
-                <button type="button" className={'category-chip' + (!cat ? ' active' : '')} aria-pressed={!cat} onClick={() => { setCat(''); setPage(1); }}>Semua</button>
+                <button type="button" className={'category-chip' + (!cat ? ' active' : '')} aria-pressed={!cat} onClick={() => selectCategory('')}>Semua</button>
                 {categoryGroups.map((category) => (
                   <button
                     type="button"
                     key={category.key}
                     className={'category-chip' + (category.key === cat ? ' active' : '')}
                     aria-pressed={category.key === cat}
-                    onClick={() => { setCat(category.key); setPage(1); }}
+                    onClick={() => selectCategory(category.key)}
                   >
                     {category.label}
                   </button>
