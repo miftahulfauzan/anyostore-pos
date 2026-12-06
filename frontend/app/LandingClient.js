@@ -222,7 +222,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false 
             )}
             {onWa && (
               <button type="button" className="pcard-chat-icon" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`} title="Chat WhatsApp">
-                <I.chat style={{ width: 16, height: 16 }} />
+                <I.chat style={{ width: 17, height: 17 }} />
               </button>
             )}
           </div>
@@ -1244,11 +1244,12 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       <style>{`
         .pcard { display: flex; height: 100%; min-width: 0; flex-direction: column; border: 1px solid var(--catalog-line); border-radius: 16px; background: var(--catalog-paper); overflow: hidden; transition: transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s ease, border-color .2s ease; }
         .pcard:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgba(15, 23, 42, .16); }
-        .pcard-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; }
-        .pcard-add { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); cursor: pointer; transition: background-color .16s ease, border-color .16s ease; }
+        .pcard-actions { display: flex; align-items: stretch; gap: 6px; margin-top: auto; padding-top: 6px; }
+        .pcard-add { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; gap: 6px; height: 38px; min-height: 38px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); line-height: 1; cursor: pointer; transition: background-color .16s ease, border-color .16s ease; }
         .pcard-add:hover, .pcard-add.has { border-color: var(--catalog-denim); background: rgba(30,58,95,.05); }
         .pcard-add-badge { color: var(--catalog-denim); font-size: var(--fs-xs); }
-        .pcard-chat-icon { display: inline-flex; width: 38px; height: 38px; flex: 0 0 38px; align-items: center; justify-content: center; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-muted); cursor: pointer; transition: border-color .16s ease, color .16s ease, background-color .16s ease; }
+        .pcard-chat-icon { display: inline-flex; width: 38px; height: 38px; min-height: 38px; flex: 0 0 38px; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-muted); cursor: pointer; transition: border-color .16s ease, color .16s ease, background-color .16s ease; }
+        .pcard-chat-icon svg { width: 17px; height: 17px; flex: 0 0 auto; display: block; }
         .pcard-chat-icon:hover { border-color: var(--catalog-denim); color: var(--catalog-denim); background: rgba(30,58,95,.05); }
         .qty-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid rgba(30,58,95,.3); background: #fff; color: ${T.blue}; display: grid; place-items: center; cursor: pointer; transition: all .2s; }
         .qty-btn:hover:not(:disabled) { background: rgba(30,58,95,.07); border-color: ${T.blue}; }
@@ -1308,7 +1309,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .public-catalog-search { width: 100%; font-size: max(16px, var(--fs-md)); }
           .catalog-sort { width: 112px; }
           .pcard-body { padding: 10px 11px; }
-          .public-catalog-search, .catalog-sort, .pcard-add, .pcard-chat-icon { min-height: 44px; }
+          .public-catalog-search, .catalog-sort, .pcard-add, .pcard-chat-icon { height: 44px; min-height: 44px; }
           .pcard-chat-icon { width: 44px; height: 44px; flex-basis: 44px; }
           .pcard-market { gap: 4px; }
           .pcard-market-links { gap: 8px; }
