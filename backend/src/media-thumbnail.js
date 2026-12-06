@@ -8,7 +8,7 @@ const db = require('./db');
 const { decodeMediaFromStorage } = require('./media-storage');
 
 const execFileAsync = promisify(execFile);
-const ALLOWED_WIDTHS = new Set([240, 480]);
+const ALLOWED_WIDTHS = new Set([240, 480, 800]);
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const pendingJobs = new Map();
 
@@ -73,10 +73,12 @@ async function generateWebpThumb(relPath, width, thumbPath) {
           '-hide_banner',
           '-loglevel', 'error',
           '-i', sourcePath,
-          '-vf', `scale='min(${width},iw)':-2`,
+          '-vf', `scale='min(${width},iw)':-2:flags=lanczos`,
           '-vframes', '1',
           '-c:v', 'libwebp',
-          '-quality', '78',
+          '-preset', 'picture',
+          '-compression_level', '6',
+          '-quality', '88',
           '-y', tempOut,
         ],
         { timeout: 10000 }

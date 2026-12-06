@@ -177,7 +177,7 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false 
         aria-label={`Lihat detail ${product.name}`}
       >
         {photo ? (
-          <SafeImage key={photo.path} src={catalogThumbSrc(photo.path, 480)} alt={product.name} eager={eager} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
+          <SafeImage key={photo.path} src={catalogThumbSrc(photo.path, 800)} alt={product.name} eager={eager} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
         ) : (
           <span className="pcard-photo-placeholder">
             <span className="pcard-photo-placeholder-icon"><I.box style={{ width: 22, height: 22 }} /></span>
@@ -209,43 +209,53 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false 
           {colors.length > 5 && <span className="pcard-color-label">+{colors.length - 5}</span>}
           {colors.length === 0 && hasVariants && <span className="pcard-color-label">Ada varian</span>}
         </div>
-        {onAdd ? (
-          <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={hasVariants ? `Pilih varian ${product.name}` : `Tambah ${product.name} ke keranjang`} title={hasVariants ? 'Pilih varian' : 'Tambah ke keranjang'}>
-            <I.cart style={{ width: 15, height: 15 }} />
-            <span>{hasVariants ? 'Pilih varian' : 'Tambah'}</span>
-            {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
-          </button>
-        ) : (
-          <span className={catalogStyles.note}>{Number(product.available_stock) > 0 ? `Sisa ${product.available_stock} pcs` : 'Stok habis'}</span>
-        )}
-          <div className="pcard-market">
-            {marketplace?.shopee && (
-              <a
-                className="pcard-market-tag pcard-market-shopee"
-                href={marketplace.shopee}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                title="Cari produk ini di toko Shopee kami"
-              >
-                <ShopeeMark size={18} /> Shopee
-              </a>
+        {onAdd || onWa ? (
+          <div className="pcard-actions">
+            {onAdd ? (
+              <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={hasVariants ? `Pilih varian ${product.name}` : `Tambah ${product.name} ke keranjang`} title={hasVariants ? 'Pilih varian' : 'Tambah ke keranjang'}>
+                <I.cart style={{ width: 15, height: 15 }} />
+                <span>{hasVariants ? 'Pilih varian' : 'Tambah'}</span>
+                {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
+              </button>
+            ) : (
+              <span className={catalogStyles.note} style={{ flex: 1 }}>{Number(product.available_stock) > 0 ? `Sisa ${product.available_stock} pcs` : 'Stok habis'}</span>
             )}
-            {marketplace?.tiktok && (
-              <a
-                className="pcard-market-tag pcard-market-tiktok"
-                href={marketplace.tiktok}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                title="Buka toko TikTok kami"
-              >
-                <TikTokMark size={18} /> TikTok
-              </a>
+            {onWa && (
+              <button type="button" className="pcard-chat-icon" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`} title="Chat WhatsApp">
+                <I.chat style={{ width: 16, height: 16 }} />
+              </button>
             )}
-            {onWa && <button type="button" className="pcard-market-chat" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`}>
-              <I.chat style={{ width: 14, height: 14 }} /> Chat
-            </button>}
-            {!marketplace?.shopee && !marketplace?.tiktok && !onWa && <span className="pcard-market-empty" aria-hidden="true" />}
           </div>
+        ) : null}
+        {(marketplace?.shopee || marketplace?.tiktok) && (
+          <div className="pcard-market">
+            <span className="pcard-market-label">Tersedia di:</span>
+            <div className="pcard-market-links">
+              {marketplace?.shopee && (
+                <a
+                  className="pcard-market-tag pcard-market-shopee"
+                  href={marketplace.shopee}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  title="Cari produk ini di toko Shopee kami"
+                >
+                  <ShopeeMark size={16} /> <span className="pcard-market-text">Shopee</span>
+                </a>
+              )}
+              {marketplace?.tiktok && (
+                <a
+                  className="pcard-market-tag pcard-market-tiktok"
+                  href={marketplace.tiktok}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  title={product.tiktok_url ? 'Buka produk ini di TikTok' : 'Buka toko TikTok kami'}
+                >
+                  <TikTokMark size={16} /> <span className="pcard-market-text">TikTok</span>
+                </a>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -898,7 +908,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           <span className="sr-only" role="status">{loading ? 'Memuat produk' : `${total} produk ${showLowStock ? 'dengan stok kurang' : 'tersedia'}`}</span>
           <div className={catalogStyles.grid}>
             {loading && Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard-skeleton" aria-hidden="true" />)}
-            {!loading && products.map((p, index) => <ProductCard key={p.id} product={p} eager={index < 4} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
+            {!loading && products.map((p, index) => <ProductCard key={p.id} product={p} eager={index < 4} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name, p.tiktok_url) : null} />)}
           </div>
           {!loading && !products.length && <p style={{ textAlign: 'center', color: T.muted, marginTop: 32, fontSize: 15 }}>Tidak ada produk ditemukan.</p>}
           {!loading && totalPages > 1 && (
@@ -1232,10 +1242,14 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       )}
 
       <style>{`
-        .pcard { display: flex; height: 100%; min-width: 0; flex-direction: column; }
-        .pcard-add { display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin-top: 3px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 4px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); cursor: pointer; }
-        .pcard-add:hover, .pcard-add.has { border-color: var(--catalog-denim); background: rgba(30,58,95,.04); }
+        .pcard { display: flex; height: 100%; min-width: 0; flex-direction: column; border: 1px solid var(--catalog-line); border-radius: 16px; background: var(--catalog-paper); overflow: hidden; transition: transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s ease, border-color .2s ease; }
+        .pcard:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgba(15, 23, 42, .16); }
+        .pcard-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; }
+        .pcard-add { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); cursor: pointer; transition: background-color .16s ease, border-color .16s ease; }
+        .pcard-add:hover, .pcard-add.has { border-color: var(--catalog-denim); background: rgba(30,58,95,.05); }
         .pcard-add-badge { color: var(--catalog-denim); font-size: var(--fs-xs); }
+        .pcard-chat-icon { display: inline-flex; width: 38px; height: 38px; flex: 0 0 38px; align-items: center; justify-content: center; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-muted); cursor: pointer; transition: border-color .16s ease, color .16s ease, background-color .16s ease; }
+        .pcard-chat-icon:hover { border-color: var(--catalog-denim); color: var(--catalog-denim); background: rgba(30,58,95,.05); }
         .qty-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid rgba(30,58,95,.3); background: #fff; color: ${T.blue}; display: grid; place-items: center; cursor: pointer; transition: all .2s; }
         .qty-btn:hover:not(:disabled) { background: rgba(30,58,95,.07); border-color: ${T.blue}; }
         .qty-btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -1248,14 +1262,16 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .pcard-dot { width: 5px; height: 5px; border-radius: 999px; background: rgba(255,255,255,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.18); transition: all .25s cubic-bezier(.4,0,.2,1); }
         .pcard-dot.active { width: 14px; background: #fff; }
         @keyframes photoIn { from { opacity: .25; } to { opacity: 1; } }
-        .pcard-body { flex: 1 1 auto; min-width: 0; padding-top: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+        .pcard-body { flex: 1 1 auto; min-width: 0; padding: 12px 14px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
         .pcard-category { min-height: 1.35em; }
         .pcard-body strong { font-size: var(--fs-md); line-height: 1.35; overflow-wrap: anywhere; }
         .pcard-title { display: block; overflow: hidden; }
         .pcard-title strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
         .pcard-price { min-height: 1.4em; color: var(--catalog-denim); font-size: var(--fs-md); }
-        .pcard-market { display: flex; min-height: 34px; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 2px; }
-        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 32px; color: ${T.muted}; font-size: var(--fs-2xs); font-weight: 650; line-height: 1; text-decoration: none; }
+        .pcard-market { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--catalog-line); white-space: nowrap; overflow: hidden; }
+        .pcard-market-label { flex: 0 0 auto; color: var(--catalog-muted); font-size: var(--fs-xs); }
+        .pcard-market-links { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; flex: 0 0 auto; }
+        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; min-height: 28px; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 650; line-height: 1; text-decoration: none; white-space: nowrap; }
         .pcard-market-tag:hover { color: ${T.blue}; text-decoration: underline; }
         /* Mark brand memakai file gambar; radius mengikuti bentuk logonya. */
         .pcard-market-shopee img { border-radius: 999px; }
@@ -1291,10 +1307,14 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           .catalog-search-wrap { flex: 1; }
           .public-catalog-search { width: 100%; font-size: max(16px, var(--fs-md)); }
           .catalog-sort { width: 112px; }
-          .public-catalog-search, .catalog-sort, .pcard-add { min-height: 44px; }
-          .pcard-market { gap: 2px 10px; }
-          .pcard-market-tag { min-height: 36px; font-size: var(--fs-2xs); }
-          .pcard-market-tag img { width: 16px !important; height: 16px !important; }
+          .pcard-body { padding: 10px 11px; }
+          .public-catalog-search, .catalog-sort, .pcard-add, .pcard-chat-icon { min-height: 44px; }
+          .pcard-chat-icon { width: 44px; height: 44px; flex-basis: 44px; }
+          .pcard-market { gap: 4px; }
+          .pcard-market-links { gap: 8px; }
+          .pcard-market-text { display: none; }
+          .pcard-market-tag { min-height: 30px; font-size: var(--fs-2xs); }
+          .pcard-market-tag img { width: 18px !important; height: 18px !important; }
           .pcard-btn { height: 36px; min-height: 36px; padding: 0 4px; border-radius: 9px; font-size: var(--fs-xs); }
         }
         @media (max-width: 360px) {

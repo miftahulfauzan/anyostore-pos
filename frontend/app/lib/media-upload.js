@@ -1,6 +1,6 @@
 const MAX_DATA_UPLOAD_SIZE = 3 * 1024 * 1024;
-const AUTO_WEBP_COMPRESS_BYTES = 200 * 1024;
-const MAX_COMPRESS_DIMENSION = 1200;
+const AUTO_WEBP_COMPRESS_BYTES = 350 * 1024;
+const MAX_COMPRESS_DIMENSION = 1600;
 export const MAX_PRODUCT_VIDEO_SIZE = 512 * 1024 * 1024;
 
 function effectiveMimeType(file) {
@@ -61,7 +61,7 @@ export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimens
         // Prioritaskan WebP; fallback ke JPEG hanya jika browser tidak bisa encode WebP atau hasil melebihi batas.
         const tryFormats = ['image/webp', 'image/jpeg'];
         const attempts = [];
-        let quality = 0.82;
+        let quality = 0.90;
         for (let i = 0; i < 6; i++) {
           for (const type of tryFormats) {
             try {
@@ -74,7 +74,7 @@ export function compressImage(file, { maxBytes = MAX_DATA_UPLOAD_SIZE, maxDimens
               attempts.push({ type, quality, bytes, dataUrl });
             } catch { /* format tidak didukung → coba berikutnya */ }
           }
-          quality -= 0.12;
+          quality -= 0.08;
         }
         // Jika semua percobaan masih terlalu besar, ambil yang paling kecil.
         if (attempts.length) {

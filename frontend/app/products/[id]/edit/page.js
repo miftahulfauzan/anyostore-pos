@@ -265,8 +265,8 @@ function AdjModal({ photo, mediaUrl, onClose, onSave }) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(image, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H);
-      const webpBlob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b && b.type === 'image/webp' ? b : null), 'image/webp', 0.85));
-      const blob = webpBlob || await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat gambar hasil crop'))), 'image/jpeg', 0.88));
+      const webpBlob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b && b.type === 'image/webp' ? b : null), 'image/webp', 0.92));
+      const blob = webpBlob || await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat gambar hasil crop'))), 'image/jpeg', 0.92));
       const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
       const file = new File([blob], `crop-1200x1200.${ext}`, { type: blob.type || 'image/jpeg' });
       await onSave(file);
@@ -395,7 +395,7 @@ export default function EditProductPage() {
         setMedia(itemBody.data.media || []);
         const categoryId = String(itemBody.data.category_id ?? '');
         const additionalCategoryIds = (itemBody.data.category_ids || []).map(String).filter((id) => id !== categoryId);
-        setForm({ branch_id: itemBody.data.branch_id, name: itemBody.data.name || '', category_id: categoryId, additionalCategoryIds, sku: itemBody.data.sku || '', barcode: itemBody.data.barcode || '', price: String(itemBody.data.price || ''), cost: String(itemBody.data.cost || ''), min_stock: String(itemBody.data.min_stock || 0), weight_gram: String(itemBody.data.weight_gram || 0), gender: itemBody.data.gender || 'unisex', description: itemBody.data.description || '' });
+        setForm({ branch_id: itemBody.data.branch_id, name: itemBody.data.name || '', category_id: categoryId, additionalCategoryIds, sku: itemBody.data.sku || '', barcode: itemBody.data.barcode || '', price: String(itemBody.data.price || ''), cost: String(itemBody.data.cost || ''), min_stock: String(itemBody.data.min_stock || 0), weight_gram: String(itemBody.data.weight_gram || 0), gender: itemBody.data.gender || 'unisex', tiktok_url: itemBody.data.tiktok_url || '', description: itemBody.data.description || '' });
       })
       .catch((error) => setMessage(error.message || 'Produk tidak dapat dimuat'));
   }, [productId, branchQuery]);
@@ -707,6 +707,7 @@ export default function EditProductPage() {
             <div className="two-fields"><label>SKU<input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></label><label>Barcode<input value={form.barcode} onChange={(event) => setForm({ ...form, barcode: event.target.value })} /></label></div>
             <div className="two-fields"><label>Harga jual<input type="number" min="0" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></label><label>Harga beli<input type="number" min="0" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} /></label></div>
             <div className="two-fields"><label>Stok minimum<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: event.target.value })} required /></label><label>Berat (gram)<input type="number" min="0" value={form.weight_gram} onChange={(event) => setForm({ ...form, weight_gram: event.target.value })} placeholder="0" /></label></div>
+            <label>Link Produk TikTok (opsional)<input type="url" value={form.tiktok_url} onChange={(event) => setForm({ ...form, tiktok_url: event.target.value })} placeholder="https://... (kosongkan untuk memakai link toko TikTok)" /></label>
           <div className="two-fields"><label>Target pengguna<select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="unisex">Unisex</option><option value="male">Pria</option><option value="female">Wanita</option><option value="kids">Anak</option></select></label></div>
             <label>Deskripsi<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={5} style={{ resize: 'vertical', minHeight: 100 }} /></label>
             <ProductVariantsField
