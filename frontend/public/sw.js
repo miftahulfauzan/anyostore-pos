@@ -1,9 +1,8 @@
-// Service worker PWA: HTML selalu dari jaringan (dengan fallback offline),
-// aset kode memakai network-first agar deploy baru langsung terpakai.
-//
-// Cache hanya menjadi fallback saat perangkat offline. Versi cache dinaikkan
-// agar cache shell lama dibersihkan saat service worker baru aktif.
-const CACHE_NAME = 'anyostore-shell-v3';
+// Service worker PWA: HTML selalu diambil segar dari jaringan (no-store)
+// supaya referensi CSS/JS tidak basi setelah deploy baru.
+// Aset /_next/static/* sudah memiliki content-hash immutable sehingga aman cache-first.
+// Aset non-hash memakai network-first dengan fallback cache saat offline.
+const CACHE_NAME = 'anyostore-shell-v4';
 const STATIC_DESTINATIONS = new Set(['script', 'style', 'font', 'image']);
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -25,11 +24,28 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match('/dashboard')),
+      fetch(request, { cache: 'no-store' }).catch(() => caches.match('/dashboard')),
     );
     return;
   }
   if (!STATIC_DESTINATIONS.has(request.destination)) return;
+
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        try {
+          const fresh = await fetch(request);
+          if (fresh.ok) await cache.put(request, fresh.clone());
+          return fresh;
+        } catch {
+          return Response.error();
+        }
+      }),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {

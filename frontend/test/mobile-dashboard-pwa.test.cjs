@@ -59,13 +59,18 @@ test('web app exposes an installable iOS-compatible PWA shell', () => {
   assert.match(register, /navigator\.serviceWorker\.register\(['"]\/sw\.js['"]/);
   assert.match(serviceWorker, /event\.respondWith/);
   assert.match(serviceWorker, /\/api\//);
-  // Aset kode memakai network-first agar bundle baru langsung terpakai setelah
-  // deploy; cache hanya menjadi fallback saat perangkat offline.
-  assert.match(serviceWorker, /anyostore-shell-v3/);
+  // HTML selalu diambil segar (no-store) agar referensi hash CSS/JS tidak basi
+  // setelah deploy baru; /_next/static/* memakai cache-first karena immutable,
+  // dan aset non-hash memakai network-first dengan fallback cache saat offline.
+  assert.match(serviceWorker, /anyostore-shell-v4/);
   assert.match(serviceWorker, /url\.pathname === '\/sw\.js'/);
+  assert.match(serviceWorker, /request\.mode === 'navigate'[\s\S]*fetch\(request,\s*\{\s*cache:\s*'no-store'\s*\}\)/);
+  assert.match(serviceWorker, /url\.pathname\.startsWith\('\/_next\/static\/'\)/);
   assert.match(serviceWorker, /const fresh = await fetch\(request, \{ cache: 'no-store' \}\)/);
   assert.match(serviceWorker, /return \(await cache\.match\(request\)\) \|\| Response\.error\(\)/);
   assert.match(serviceWorker, /cache\.put\(request, fresh\.clone\(\)\)/);
+  assert.match(register, /updateViaCache:\s*'none'/);
+  assert.match(register, /hasBrokenStaticStylesheet/);
 });
 
 test('mobile header clears the iOS status bar safe area in standalone PWA', () => {
