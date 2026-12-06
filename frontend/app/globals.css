@@ -677,7 +677,8 @@ a, .photo-upload { color:var(--expressive-secondary); }
 
 @theme inline { --font-heading: var(--font-sans); --font-sans: var(--font-sans); --color-sidebar-ring: var(--sidebar-ring); --color-sidebar-border: var(--sidebar-border); --color-sidebar-accent-foreground: var(--sidebar-accent-foreground); --color-sidebar-accent: var(--sidebar-accent); --color-sidebar-primary-foreground: var(--sidebar-primary-foreground); --color-sidebar-primary: var(--sidebar-primary); --color-sidebar-foreground: var(--sidebar-foreground); --color-sidebar: var(--sidebar); --color-chart-5: var(--chart-5); --color-chart-4: var(--chart-4); --color-chart-3: var(--chart-3); --color-chart-2: var(--chart-2); --color-chart-1: var(--chart-1); --color-ring: var(--ring); --color-input: var(--input); --color-border: var(--border); --color-destructive: var(--destructive); --color-accent-foreground: var(--accent-foreground); --color-accent: var(--accent); --color-muted-foreground: var(--muted-foreground); --color-muted: var(--muted); --color-secondary-foreground: var(--secondary-foreground); --color-secondary: var(--secondary); --color-primary-foreground: var(--primary-foreground); --color-primary: var(--primary); --color-popover-foreground: var(--popover-foreground); --color-popover: var(--popover); --color-card-foreground: var(--card-foreground); --color-card: var(--card); --color-foreground: var(--foreground); --color-background: var(--background); --radius-sm: calc(var(--radius) * 0.6); --radius-md: calc(var(--radius) * 0.8); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); --radius-3xl: calc(var(--radius) * 2.2); --radius-4xl: calc(var(--radius) * 2.6); }
 
-.dark {
+:root.dark {
+  color-scheme: dark;
   --background: #0f172a;
   --foreground: #e2e8f0;
   --card: #1e293b;
@@ -709,8 +710,14 @@ a, .photo-upload { color:var(--expressive-secondary); }
   --sidebar-accent-foreground: #e2e8f0;
   --sidebar-border: #334155;
   --sidebar-ring: #60a5fa;
+  --expressive-surface: #1e293b;
+  --expressive-text: #e2e8f0;
   --ui-bg: var(--background);
   --ui-surface: var(--card);
+  --ui-primary: #60a5fa;
+  --ui-accent: #3b82f6;
+  --ui-warning: #fbbf24;
+  --ui-danger: #f87171;
   --ui-ink: var(--foreground);
   --ui-muted: var(--muted-foreground);
   --ui-border: var(--border);
@@ -2841,9 +2848,9 @@ html[data-theme="purple"] .sidebar .side-nav a.active { background: #8b5cf6 !imp
   .settings-save-bar button { min-width: 0; }
 }
 .dark .sidebar,
-.dark html[data-theme="green"] .sidebar,
-.dark html[data-theme="blue"] .sidebar,
-.dark html[data-theme="purple"] .sidebar {
+html.dark[data-theme="green"] .sidebar,
+html.dark[data-theme="blue"] .sidebar,
+html.dark[data-theme="purple"] .sidebar {
   background: #111827 !important;
   color: #f8fafc !important;
   border: 1px solid rgba(255,255,255,.08) !important;
@@ -6241,6 +6248,9 @@ html[data-theme] .sidebar:not(.sidebar-warehouse) {
   color: #fff !important;
 }
 .dark html[data-theme] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #1b3556 0%, #142945 45%, #101f33 100%) !important;
+}
+html.dark[data-theme] .sidebar:not(.sidebar-warehouse) {
   background: linear-gradient(180deg, #1b3556 0%, #142945 45%, #101f33 100%) !important;
 }
 html[data-theme] .sidebar .brand {
@@ -9926,4 +9936,206 @@ button, a, summary, [role="button"], input, select, textarea { touch-action: man
     min-height: 44px;
     width: 100%;
   }
+}
+
+/* ========================================================================
+   Dark mode: surface, badge, status, dan komponen yang tersisa terang
+   ======================================================================== */
+.dark body,
+.dark .workspace,
+.dark .pos-workspace {
+  background: var(--background);
+  color: var(--foreground);
+}
+.dark .message:not(.success) {
+  background: #2a1418;
+  color: #fecaca;
+  border-color: #7f1d1d;
+}
+.dark .message.success {
+  background: #132a1f;
+  color: #bbf7d0;
+  border-color: #166534;
+}
+.dark .tag,
+.dark .item-count {
+  background: #1e3a5f;
+  color: #bfdbfe !important;
+}
+.dark .payment-option,
+.dark .view-button {
+  background: #182135;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+.dark .payment-option.selected,
+.dark .view-button.selected {
+  background: var(--action-bg);
+  color: #fff;
+  border-color: var(--action-bg);
+}
+.dark .view-segmented {
+  background: #182135;
+  border-color: #334155;
+}
+.dark .product-photo,
+.dark .pos-photo-placeholder,
+.dark .edit-photo-row,
+.dark .new-product-preview,
+.dark .wholesale-row,
+.dark .stock-picker-media,
+.dark .stock-picker-ph {
+  background: #182135;
+  border-color: #334155;
+}
+.dark .stock-picker-card {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.dark .stock-picker-badge {
+  background: #1e3a5f;
+  color: #bfdbfe;
+}
+.dark .remove-tier {
+  background: #2a1418;
+  color: #fca5a5;
+}
+.dark .payment-bar {
+  background: #29384d;
+}
+.dark .mutation-type {
+  background: #1b2d47;
+  color: #93c5fd;
+}
+.dark .mutation-type.decrease {
+  background: #2a1418;
+  color: #fca5a5;
+}
+.dark .payment-breakdown-status {
+  background: #2a1418;
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+.dark .payment-breakdown-status.is-valid {
+  background: #132a1f;
+  border-color: #166534;
+  color: #bbf7d0;
+}
+.dark .media-grid.drop-files-over,
+.dark .media-counter,
+.dark .media-slot:hover,
+.dark .variant-photo-upload,
+.dark .pos-variant-picker,
+.dark .pos-customer-add {
+  background: #18263d;
+  border-color: #3b82f6;
+  color: #bfdbfe;
+}
+.dark .media-slot {
+  background: #151e30;
+  border-color: #334155;
+  color: #93c5fd;
+}
+.dark .media-slot.video-slot {
+  background: #1b1631;
+  border-color: #4c1d95;
+  color: #c4b5fd;
+}
+.dark .status-badge.status-inactive {
+  background: #29384d;
+  color: #cbd5e1;
+}
+.dark .unallocated-stock {
+  background: #2b1d12;
+  color: #fdba74;
+}
+.dark .notification-icon {
+  background: #1b2d47;
+  color: #93c5fd;
+}
+.dark .notification-popup.success .notification-icon {
+  background: #132a1f;
+  color: #86efac;
+}
+.dark .notification-popup.error .notification-icon {
+  background: #2a1418;
+  color: #fca5a5;
+}
+.dark .notification-close:hover {
+  background: #253347 !important;
+}
+.dark .cart-actions-toggle,
+.dark .mobile-menu-button,
+.dark .analytics-report-export {
+  background: var(--card);
+  border-color: #334155;
+  color: var(--foreground);
+}
+.dark .analytics-report-export:hover {
+  background: #253347;
+}
+.dark .analytics-report-error {
+  background: #2a1418;
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+.dark .metric-card:nth-child(4) .metric-icon,
+.dark .dashboard-metrics .expense-metric .metric-icon,
+.dark .warehouse-stat.stat-amber .warehouse-stat-icon {
+  background: #2b1d12;
+  color: #fdba74 !important;
+}
+.dark .warehouse-stat-icon,
+.dark .warehouse-stat.stat-sky .warehouse-stat-icon {
+  background: #1b2d47;
+  color: #93c5fd;
+}
+.dark .warehouse-stat.stat-red .warehouse-stat-icon {
+  background: #2a1418;
+  color: #fca5a5;
+}
+.dark .list-warning,
+.dark .link-settings-status.is-draft {
+  background: #2b1d12;
+  color: #fcd34d;
+}
+.dark .list-danger,
+.dark .opname-difference.negative {
+  background: #2a1418;
+  color: #fca5a5;
+}
+.dark .report-row-payment,
+.dark .dashboard-finance-payment .dashboard-finance-icon {
+  background: #132a1f;
+  color: #86efac;
+}
+.dark .report-row-expense,
+.dark .dashboard-finance-expense .dashboard-finance-icon {
+  background: #2b1d12;
+  color: #fdba74;
+}
+.dark .report-row-return,
+.dark .dashboard-finance-return .dashboard-finance-icon {
+  background: #1f1938;
+  color: #c4b5fd;
+}
+.dark .report-product-disclosure-body,
+.dark .report-detail-disclosure-body {
+  background: var(--card);
+  border-color: var(--border);
+}
+.dark .commission-empty-note {
+  background: #2b1d12;
+  border-color: #9a3412;
+  color: #fed7aa;
+}
+.dark .source-detail-heading-badge {
+  background: color-mix(in srgb, var(--source-detail-tone, #60a5fa) 22%, #182135);
+}
+.dark .tabs button:not(.active),
+html.dark[data-theme] .app-main .tabs button:not(.active) {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
 }

@@ -85,13 +85,13 @@ export default function StockMovementsPage() {
     {message && <p className="message records" role="status">{message}</p>}
 
     <div style={{ display: 'grid', gap: '.75rem' }}>
-      {loading && Array.from({ length: 5 }).map((_, i) => <div key={i} className="panel" style={{ height: 80, borderRadius: 10, background: '#f1f5f9' }} />)}
+      {loading && Array.from({ length: 5 }).map((_, i) => <div key={i} className="panel" style={{ height: 80, borderRadius: 10, background: 'var(--muted)' }} />)}
       {!loading && rows.slice(0, visible).map((row) => (
         <article key={row.id} className="panel movement-card" onClick={() => setSelected(selected?.id === row.id ? null : row)} style={{ cursor: 'pointer', borderRadius: 10, padding: '14px 16px', display: 'grid', gridTemplateColumns: '1fr auto', gap: '12px', alignItems: 'start', borderLeft: row.qty >= 0 ? '3px solid #16a34a' : '3px solid #dc2626' }}>
           <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <strong style={{ fontSize: 14 }}>{row.product_name}</strong>
-              <span className={`mutation-type ${row.qty >= 0 ? 'increase' : 'decrease'}`} style={{ padding: '2px 8px', borderRadius: 999, fontSize: 'var(--fs-xs)', fontWeight: 600, background: row.qty >= 0 ? '#dcfce7' : '#fef2f2', color: row.qty >= 0 ? '#16a34a' : '#dc2626' }}>{typeLabels[row.type] || row.type}</span>
+              <span className={`mutation-type ${row.qty >= 0 ? 'increase' : 'decrease'}`} style={{ padding: '2px 8px', borderRadius: 999, fontSize: 'var(--fs-xs)', fontWeight: 600 }}>{typeLabels[row.type] || row.type}</span>
             </div>
             <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: '#64748b' }}>
               {row.product_sku || ''}{row.variant_color ? ` · ${row.variant_color}` : ''} • {new Date(row.created_at).toLocaleString('id-ID')}

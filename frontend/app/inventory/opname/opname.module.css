@@ -225,6 +225,20 @@
   font-weight: 800;
 }
 
+:global(.dark) .productAction {
+  background: #1b2d47;
+  color: #93c5fd;
+}
+
+:global(.dark) .selectedProduct .productAction {
+  background: #233b5c;
+}
+
+:global(.dark) .selectedCount {
+  background: #1b2d47;
+  color: #93c5fd;
+}
+
 .cartIntro {
   margin: -7px 0 0;
   font-size: var(--fs-sm);

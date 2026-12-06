@@ -225,8 +225,8 @@ export default function BulkPhotoUploadPage() {
               </div>
 
               {uploading && (
-                <div style={{ background: '#f1f5f9', borderRadius: 8, overflow: 'hidden', marginBottom: 12 }}>
-                  <div style={{ width: `${percent}%`, height: 8, background: '#1e3a5f', transition: 'width .25s' }} />
+                <div style={{ background: 'var(--muted, #f1f5f9)', borderRadius: 8, overflow: 'hidden', marginBottom: 12 }}>
+                  <div style={{ width: `${percent}%`, height: 8, background: 'var(--action-bg, #1e3a5f)', transition: 'width .25s' }} />
                 </div>
               )}
 
@@ -234,13 +234,13 @@ export default function BulkPhotoUploadPage() {
                 {files.map((item) => {
                   const product = findProduct(item.file);
                   return (
-                    <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 8, border: '1px solid #e2e8f0', borderRadius: 8, background: '#fff' }}>
-                      <img src={item.preview} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, background: '#f1f5f9' }} />
+                    <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 8, border: '1px solid var(--border, #e2e8f0)', borderRadius: 8, background: 'var(--card, #fff)' }}>
+                      <img src={item.preview} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, background: 'var(--muted, #f1f5f9)' }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <strong style={{ fontSize: 'var(--fs-sm)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.file.webkitRelativePath || item.file.name}</strong>
                         {product
-                          ? <span style={{ fontSize: 'var(--fs-xs)', color: '#475569' }}>{product.name} · SKU {product.sku}</span>
-                          : <span style={{ fontSize: 'var(--fs-xs)', color: '#dc2626' }}>Tidak cocok dengan SKU produk mana pun</span>}
+                          ? <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted-foreground, #475569)' }}>{product.name} · SKU {product.sku}</span>
+                          : <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--destructive, #dc2626)' }}>Tidak cocok dengan SKU produk mana pun</span>}
                       </div>
                       {item.status === 'berhasil' ? <CheckCircle2 size={16} color="#16a34a" />
                         : item.status === 'gagal' ? <XCircle size={16} color="#dc2626" />
@@ -254,8 +254,8 @@ export default function BulkPhotoUploadPage() {
           )}
 
           {!files.length && (
-            <div style={{ marginTop: 18, padding: 14, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0', fontSize: 'var(--fs-sm)', color: '#475569' }}>
-              <strong style={{ display: 'block', marginBottom: 6, color: '#1e293b' }}>Contoh penamaan file</strong>
+            <div style={{ marginTop: 18, padding: 14, background: 'var(--muted, #f8fafc)', borderRadius: 10, border: '1px solid var(--border, #e2e8f0)', fontSize: 'var(--fs-sm)', color: 'var(--muted-foreground, #475569)' }}>
+              <strong style={{ display: 'block', marginBottom: 6, color: 'var(--foreground, #1e293b)' }}>Contoh penamaan file</strong>
               <div style={{ display: 'grid', gap: 3 }}>
                 <span><code>A100.jpg</code> → produk A100</span>
                 <span><code>AB12-2.jpg</code> → produk AB12 (foto ke-2)</span>
@@ -266,9 +266,9 @@ export default function BulkPhotoUploadPage() {
           )}
 
           {failures.length > 0 && (
-            <div style={{ marginTop: 12, padding: 12, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10 }}>
-              <strong style={{ fontSize: 'var(--fs-md)', color: '#991b1b' }}>Upload gagal</strong>
-              {failures.map((f) => <p key={f.name} style={{ margin: '4px 0 0', fontSize: 'var(--fs-sm)', color: '#7f1d1d' }}>{f.name} ({f.sku}): {f.error}</p>)}
+            <div className="message" style={{ marginTop: 12, padding: 12, borderRadius: 10 }}>
+              <strong style={{ fontSize: 'var(--fs-md)' }}>Upload gagal</strong>
+              {failures.map((f) => <p key={f.name} style={{ margin: '4px 0 0', fontSize: 'var(--fs-sm)' }}>{f.name} ({f.sku}): {f.error}</p>)}
             </div>
           )}
         </div>

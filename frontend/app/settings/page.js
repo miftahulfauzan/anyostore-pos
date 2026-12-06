@@ -445,10 +445,10 @@ export default function SettingsPage() {
           {waList.map((num, i) => (
             <div key={i} style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
               <input type="tel" value={num} placeholder={`WA Admin ${i + 1}`} onChange={(e) => { const next = [...waList]; next[i] = e.target.value; setWaList(next); }} style={{ flex: 1 }} />
-              <button type="button" onClick={() => setWaList(waList.filter((_, j) => j !== i))} aria-label="Hapus nomor" style={{ minWidth: 40, minHeight: 40, borderRadius: '.45rem', border: '1px solid var(--border)', background: '#fff', color: '#dc2626', fontWeight: 800, cursor: 'pointer' }}>×</button>
+              <button type="button" className="danger" onClick={() => setWaList(waList.filter((_, j) => j !== i))} aria-label="Hapus nomor" style={{ minWidth: 40, minHeight: 40, borderRadius: '.45rem', fontWeight: 800, cursor: 'pointer' }}>×</button>
             </div>
           ))}
-          <button type="button" onClick={() => setWaList([...waList, ''])} style={{ justifySelf: 'start', minHeight: 38, padding: '0 14px', borderRadius: '.45rem', border: '1px dashed #2563eb', background: '#eff6ff', color: '#1e3a5f', fontWeight: 700, cursor: 'pointer' }}>+ Tambah nomor WA</button>
+          <button type="button" className="secondary" onClick={() => setWaList([...waList, ''])} style={{ justifySelf: 'start', minHeight: 38, padding: '0 14px', borderRadius: '.45rem', fontWeight: 700, cursor: 'pointer' }}>+ Tambah nomor WA</button>
           <p className="muted" style={{ fontSize: 'var(--fs-sm)', margin: 0 }}>Nomor dipakai di landing grosir (bisa lebih dari 1 admin, tampil popup pilih admin). Format 08... otomatis jadi 62...</p>
         </div>
         {input('store_tax_id', 'NPWP')}

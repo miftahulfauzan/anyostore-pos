@@ -223,9 +223,9 @@ export default function MyAccount() {
                     <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted-foreground)', fontWeight: 600, textTransform: 'uppercase' }}>Transaksi</span>
                     <strong style={{ fontSize: '1.2rem' }}>{live?.total_transactions}</strong>
                   </div>
-                  <div style={{ display: 'grid', placeItems: 'center', gap: '.35rem', padding: '1rem', border: '1px solid #bbf7d0', borderRadius: '.5rem', background: '#f0fdf4', textAlign: 'center' }}>
-                    <span style={{ fontSize: 'var(--fs-xs)', color: '#15803d', fontWeight: 700, textTransform: 'uppercase' }}>Estimasi Komisi</span>
-                    <strong style={{ fontSize: '1.15rem', color: '#16a34a' }}>{rp(live?.estimated)}</strong>
+                  <div className="message success" style={{ display: 'grid', placeItems: 'center', gap: '.35rem', padding: '1rem', borderRadius: '.5rem', textAlign: 'center' }}>
+                    <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase' }}>Estimasi Komisi</span>
+                    <strong style={{ fontSize: '1.15rem' }}>{rp(live?.estimated)}</strong>
                   </div>
                   <div style={{ display: 'grid', placeItems: 'center', gap: '.2rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: '.5rem', background: 'var(--card)', textAlign: 'center' }}>
                     <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted-foreground)', fontWeight: 600 }}>Total pcs</span>
@@ -260,7 +260,7 @@ export default function MyAccount() {
                     </table>
                   </div>
                 ) : (
-                  <div className="panel" style={{ background: '#fff7ed', borderColor: '#fed7aa' }}>
+                  <div className="panel commission-empty-note">
                     <p style={{ margin: 0 }}>
                       {rules.length === 0
                         ? <>Belum ada aturan komisi untuk role <strong>{profile?.role}</strong>. Owner buat di <a href="/commissions">Komisi Staf</a> → Berlaku untuk = Semua / role {profile?.role}.</>

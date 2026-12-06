@@ -278,18 +278,18 @@ function AdjModal({ photo, mediaUrl, onClose, onSave }) {
     }
   }
 
-  const toolBtn = { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', color: '#1e293b', fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: 'pointer' };
+  const toolBtn = { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)', background: 'var(--card, #fff)', color: 'var(--foreground, #1e293b)', fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: 'pointer' };
   const toolBtnActive = { ...toolBtn, background: ACCENT, borderColor: ACCENT, color: '#fff' };
 
   return createPortal((
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, .62)', backdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', zIndex: 120, padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Ubah Foto Produk" style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 920, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', overscrollBehavior: 'contain', boxShadow: '0 24px 60px rgba(15, 23, 42, .35)' }}>
-        <div style={{ position: 'sticky', top: 0, zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid #eef1f5', background: '#fff' }}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Ubah Foto Produk" style={{ background: 'var(--card, #fff)', color: 'var(--foreground, #0f172a)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 16, width: '100%', maxWidth: 920, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', overscrollBehavior: 'contain', boxShadow: '0 24px 60px rgba(15, 23, 42, .35)' }}>
+        <div style={{ position: 'sticky', top: 0, zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border, #eef1f5)', background: 'var(--card, #fff)' }}>
           <div>
-            <strong style={{ fontSize: 16, color: '#0f172a' }}>Ubah Foto Produk</strong>
-            <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)', color: '#94a3b8' }}>Geser untuk posisi · gulir / pinch untuk zoom · hasil 1200×1200 (1:1)</p>
+            <strong style={{ fontSize: 16, color: 'var(--foreground, #0f172a)' }}>Ubah Foto Produk</strong>
+            <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--muted-foreground, #94a3b8)' }}>Geser untuk posisi · gulir / pinch untuk zoom · hasil 1200×1200 (1:1)</p>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Tutup" style={{ flex: '0 0 auto', width: 36, height: 36, padding: 0, borderRadius: 10, border: 'none', background: '#f1f5f9', cursor: 'pointer', color: '#475569', display: 'grid', placeItems: 'center' }}><X aria-hidden="true" size={18} /></button>
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Tutup" style={{ flex: '0 0 auto', width: 36, height: 36, padding: 0, borderRadius: 10, border: 'none', background: 'var(--muted, #f1f5f9)', cursor: 'pointer', color: 'var(--muted-foreground, #475569)', display: 'grid', placeItems: 'center' }}><X aria-hidden="true" size={18} /></button>
         </div>
 
         <div style={{ display: 'flex', gap: 18, padding: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -321,30 +321,30 @@ function AdjModal({ photo, mediaUrl, onClose, onSave }) {
 
           {/* Kanan: preview realtime */}
           <div style={{ flex: '1 1 220px', minWidth: 0, display: 'grid', gap: 8, alignContent: 'start' }}>
-            <strong style={{ fontSize: 'var(--fs-sm)', color: '#334155', textTransform: 'uppercase', letterSpacing: '.05em' }}>Preview · 1200×1200</strong>
-            <div ref={previewRef} style={{ position: 'relative', width: '100%', maxWidth: 180, margin: '0 auto', aspectRatio: '1/1', overflow: 'hidden', borderRadius: 10, background: '#fff', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(15,23,42,.12)' }}>
+            <strong style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted-foreground, #334155)', textTransform: 'uppercase', letterSpacing: '.05em' }}>Preview · 1200×1200</strong>
+            <div ref={previewRef} style={{ position: 'relative', width: '100%', maxWidth: 180, margin: '0 auto', aspectRatio: '1/1', overflow: 'hidden', borderRadius: 10, background: 'var(--muted, #fff)', border: '1px solid var(--border, #e2e8f0)', boxShadow: '0 4px 16px rgba(15,23,42,.12)' }}>
               <canvas ref={previewCanvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
             </div>
-            <p style={{ margin: 0, fontSize: 'var(--fs-xs)', color: '#64748b', textAlign: 'center' }}>Hasil crop otomatis mengikuti preview. Tersimpan sebagai JPEG 1200×1200.</p>
+            <p style={{ margin: 0, fontSize: 'var(--fs-xs)', color: 'var(--muted-foreground, #64748b)', textAlign: 'center' }}>Hasil crop otomatis mengikuti preview. Tersimpan sebagai JPEG 1200×1200.</p>
           </div>
         </div>
 
         {/* Toolbar + aksi */}
-        <div style={{ padding: '14px 20px 18px', borderTop: '1px solid #eef1f5', display: 'grid', gap: 12 }}>
+        <div style={{ padding: '14px 20px 18px', borderTop: '1px solid var(--border, #eef1f5)', display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button type="button" onClick={() => zoomBy(1 / 1.2)} style={toolBtn}><ZoomOut size={15} /> Perkecil</button>
-            <span style={{ fontSize: 'var(--fs-sm)', color: '#475569', minWidth: 46, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{zoom.toFixed(2)}×</span>
+            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted-foreground, #475569)', minWidth: 46, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{zoom.toFixed(2)}×</span>
             <button type="button" onClick={() => zoomBy(1.2)} style={toolBtn}><ZoomIn size={15} /> Perbesar</button>
-            <span style={{ width: 1, height: 24, background: '#e2e8f0' }} />
+            <span style={{ width: 1, height: 24, background: 'var(--border, #e2e8f0)' }} />
             <button type="button" onClick={() => setRotation((r) => (r + 270) % 360)} style={toolBtn}><RotateCcw size={15} /> Putar Kiri</button>
             <button type="button" onClick={() => setRotation((r) => (r + 90) % 360)} style={toolBtn}><RotateCw size={15} /> Putar Kanan</button>
             <button type="button" onClick={() => setFlipH((v) => !v)} style={flipH ? toolBtnActive : toolBtn}><FlipHorizontal2 size={15} /> Horizontal</button>
             <button type="button" onClick={() => setFlipV((v) => !v)} style={flipV ? toolBtnActive : toolBtn}><FlipVertical2 size={15} /> Vertikal</button>
             <button type="button" onClick={reset} style={toolBtn}>Reset</button>
           </div>
-          {error && <p style={{ margin: 0, color: '#b91c1c', fontSize: 'var(--fs-sm)' }}>{error}</p>}
+          {error && <p style={{ margin: 0, color: 'var(--destructive, #b91c1c)', fontSize: 'var(--fs-sm)' }}>{error}</p>}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button type="button" onClick={onClose} disabled={saving} style={{ minHeight: 44, padding: '0 18px', borderRadius: 10, border: '1px solid #e2e8f0', background: '#fff', color: '#1e293b', fontWeight: 600, fontSize: 'var(--fs-md)', cursor: 'pointer' }}>Tutup</button>
+            <button type="button" onClick={onClose} disabled={saving} style={{ minHeight: 44, padding: '0 18px', borderRadius: 10, border: '1px solid var(--border, #e2e8f0)', background: 'var(--card, #fff)', color: 'var(--foreground, #1e293b)', fontWeight: 600, fontSize: 'var(--fs-md)', cursor: 'pointer' }}>Tutup</button>
             <button type="button" onClick={handleSave} disabled={!image || saving || status !== 'ready'} style={{ flex: 1, minHeight: 44, borderRadius: 10, border: 'none', background: ACCENT, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', opacity: !image || status !== 'ready' ? .55 : 1 }}>{saving ? 'Menyimpan…' : 'Simpan Hasil Crop'}</button>
           </div>
         </div>

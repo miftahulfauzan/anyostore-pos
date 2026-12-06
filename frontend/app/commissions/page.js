@@ -333,7 +333,7 @@ export default function CommissionsPage() {
                     </table>
                   </div>
                 ) : (
-                  <div className="panel" style={{ background: '#fff7ed', borderColor: '#fed7aa', marginTop: '1rem' }}>
+                  <div className="panel commission-empty-note" style={{ marginTop: '1rem' }}>
                     <p style={{ margin: 0 }}>
                       {mineRules.length === 0
                         ? <>Belum ada aturan komisi untuk peran <strong>{role}</strong>. Owner membuatnya di halaman ini (masuk sebagai owner) → Berlaku untuk = Semua / role {role}.</>
@@ -504,7 +504,7 @@ export default function CommissionsPage() {
                             : r.calculation_type.startsWith('percentage') ? `${r.percentage}%` : rupiah(r.flat_amount)
                           }
                         </td>
-                        <td><button type="button" className="small danger" style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca' }} onClick={() => deleteRule(r.id, r.name)}>Hapus</button></td>
+                        <td><button type="button" className="small danger" onClick={() => deleteRule(r.id, r.name)}>Hapus</button></td>
                       </tr>
                     ))}
                     {!rules.length && <tr><td colSpan={6}>Belum ada aturan.</td></tr>}
