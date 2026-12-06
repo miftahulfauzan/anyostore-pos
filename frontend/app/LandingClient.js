@@ -908,7 +908,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
           <span className="sr-only" role="status">{loading ? 'Memuat produk' : `${total} produk ${showLowStock ? 'dengan stok kurang' : 'tersedia'}`}</span>
           <div className={catalogStyles.grid}>
             {loading && Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard-skeleton" aria-hidden="true" />)}
-            {!loading && products.map((p, index) => <ProductCard key={p.id} product={p} eager={index < 4} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name) : null} />)}
+            {!loading && products.map((p, index) => <ProductCard key={p.id} product={p} eager={index < 4} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name, p.tiktok_url) : null} />)}
           </div>
           {!loading && !products.length && <p style={{ textAlign: 'center', color: T.muted, marginTop: 32, fontSize: 15 }}>Tidak ada produk ditemukan.</p>}
           {!loading && totalPages > 1 && (

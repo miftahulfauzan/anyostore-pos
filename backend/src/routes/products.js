@@ -23,6 +23,13 @@ const { syncProductsAfterChange } = require('../product-sync');
 const router = express.Router();
 router.use(authenticate);
 
+function normalizeOptionalUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) return raw.slice(0, 500);
+  return `https://${raw}`.slice(0, 500);
+}
+
 const upload = createMediaUpload('products', {
   fileSize: 30 * 1024 * 1024,
   mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'],
@@ -516,7 +523,7 @@ router.get('/', async (req, res, next) => {
               (SELECT JSON_ARRAYAGG(JSON_OBJECT('min_qty', wp.min_qty, 'max_qty', wp.max_qty, 'price', wp.price))
                FROM wholesale_prices wp WHERE wp.product_id = p.id AND wp.is_active = TRUE) AS wholesale_prices` : '';
     const [rows] = await db.execute(
-      `SELECT p.id, p.branch_id, p.name, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.category_id,
+      `SELECT p.id, p.branch_id, p.name, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.tiktok_url, p.category_id,
               b.type AS branch_type, b.is_active AS branch_active, b.warehouse_catalog_delete_enabled,
               c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
               ${additionalCategoriesSql},
@@ -555,7 +562,7 @@ router.get('/:id', async (req, res, next) => {
       ? " AND p.branch_id IN (SELECT id FROM branches WHERE type = 'gudang' AND is_active = TRUE)"
       : ' AND p.branch_id = ?';
     const [rows] = await db.execute(
-      `SELECT p.id, p.branch_id, p.name, p.description, p.category_id, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.weight_gram,
+      `SELECT p.id, p.branch_id, p.name, p.description, p.category_id, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.weight_gram, p.tiktok_url,
               c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
               ${additionalCategoriesSql},
                (SELECT pp.path FROM product_photos pp WHERE pp.product_id = p.id AND pp.variant_id IS NULL AND pp.media_type = 'image' ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_path,
@@ -872,7 +879,8 @@ router.post('/:id/variants/:variantId/photo-data', authorize('owner', 'manager',
 router.post('/', authorize('owner', 'manager', 'admin', 'gudang'), async (req, res, next) => {
   let connection;
   try {
-    const { name, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
+    const { name, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, tiktok_url: tiktokUrl, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
+    const normalizedTiktokUrl = normalizeOptionalUrl(tiktokUrl);
     const categoryIds = categoryIdsFromBody(req.body);
     if (!name?.trim() || !categoryIds || !positiveNumber(price) || !positiveNumber(cost) || !positiveNumber(minStock)) {
       return res.status(400).json({ success: false, message: 'Nama, kategori, harga, biaya, dan stok minimum tidak valid' });
@@ -886,9 +894,9 @@ router.post('/', authorize('owner', 'manager', 'admin', 'gudang'), async (req, r
     await connection.beginTransaction();
     await validateProductCategories(connection, categoryIds);
     const [result] = await connection.execute(
-      `INSERT INTO products (branch_id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, weight_gram)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [branchId, categoryId, name.trim(), description?.trim() || null, sku?.trim() || null, barcode?.trim() || null, Number(price), Number(cost), Number(minStock), gender, Math.max(0, Number(weightGram) || 0)]
+      `INSERT INTO products (branch_id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, weight_gram, tiktok_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [branchId, categoryId, name.trim(), description?.trim() || null, sku?.trim() || null, barcode?.trim() || null, Number(price), Number(cost), Number(minStock), gender, Math.max(0, Number(weightGram) || 0), normalizedTiktokUrl]
     );
     await insertAdditionalCategories(connection, result.insertId, additionalIds);
     for (const tier of tiers) await connection.execute('INSERT INTO wholesale_prices (product_id, min_qty, max_qty, price) VALUES (?, ?, ?, ?)', [result.insertId, tier.min_qty, tier.max_qty, tier.price]);
@@ -914,7 +922,7 @@ router.post('/:id/copy', authorize('owner', 'manager', 'admin', 'gudang'), async
     const branchId = writableBranchId(req);
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      'SELECT id, category_id, name, description, sku, barcode, price, cost, min_stock, gender FROM products WHERE id = ? AND branch_id = ? AND is_active = TRUE FOR UPDATE',
+      'SELECT id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, tiktok_url FROM products WHERE id = ? AND branch_id = ? AND is_active = TRUE FOR UPDATE',
       [productId, branchId]
     );
     if (!rows[0]) throw Object.assign(new Error('Produk tidak ditemukan'), { status: 404 });
@@ -932,9 +940,9 @@ router.post('/:id/copy', authorize('owner', 'manager', 'admin', 'gudang'), async
     }
 
     const [ins] = await connection.execute(
-      `INSERT INTO products (branch_id, category_id, name, description, sku, barcode, price, cost, stock, min_stock, gender, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, TRUE)`,
-      [branchId, p.category_id, `${p.name} (Salinan)`, p.description, newSku, null, p.price, p.cost || 0, p.min_stock, p.gender]
+      `INSERT INTO products (branch_id, category_id, name, description, sku, barcode, price, cost, stock, min_stock, gender, tiktok_url, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, TRUE)`,
+      [branchId, p.category_id, `${p.name} (Salinan)`, p.description, newSku, null, p.price, p.cost || 0, p.min_stock, p.gender, p.tiktok_url || null]
     );
     const newId = ins.insertId;
     await copyAdditionalCategories(connection, productId, newId);
@@ -978,7 +986,8 @@ router.post('/:id/copy', authorize('owner', 'manager', 'admin', 'gudang'), async
 router.put('/:id', authorize('owner', 'manager', 'admin', 'gudang'), async (req, res, next) => {
   let connection;
   try {
-    const { name, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
+    const { name, sku, barcode, price, cost = 0, min_stock: minStock = 5, gender = 'unisex', description, weight_gram: weightGram = 0, tiktok_url: tiktokUrl, wholesale_prices: wholesalePrices, variants: inputVariants } = req.body;
+    const normalizedTiktokUrl = normalizeOptionalUrl(tiktokUrl);
     const categoryIds = categoryIdsFromBody(req.body);
     if (!name?.trim() || !categoryIds || !positiveNumber(price) || !positiveNumber(cost) || !positiveNumber(minStock)) return res.status(400).json({ success: false, message: 'Nama, kategori, harga, biaya, dan stok minimum tidak valid' });
     if (!['male', 'female', 'unisex', 'kids'].includes(gender)) return res.status(400).json({ success: false, message: 'Target pengguna tidak valid' });
@@ -996,9 +1005,9 @@ router.put('/:id', authorize('owner', 'manager', 'admin', 'gudang'), async (req,
     );
     if (!oldProducts[0]) throw Object.assign(new Error('Produk tidak ditemukan'), { status: 404 });
     await connection.execute(
-      `UPDATE products SET category_id = ?, name = ?, description = ?, sku = ?, barcode = ?, price = ?, cost = ?, min_stock = ?, gender = ?, weight_gram = ?, updated_at = CURRENT_TIMESTAMP
+      `UPDATE products SET category_id = ?, name = ?, description = ?, sku = ?, barcode = ?, price = ?, cost = ?, min_stock = ?, gender = ?, weight_gram = ?, tiktok_url = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND branch_id = ?`,
-      [Number(categoryId), name.trim(), description?.trim() || null, sku?.trim() || null, barcode?.trim() || null, Number(price), Number(cost), Number(minStock), gender, Math.max(0, Number(weightGram) || 0), req.params.id, branchId]
+      [Number(categoryId), name.trim(), description?.trim() || null, sku?.trim() || null, barcode?.trim() || null, Number(price), Number(cost), Number(minStock), gender, Math.max(0, Number(weightGram) || 0), normalizedTiktokUrl, req.params.id, branchId]
     );
     if (req.body.category_ids === undefined) {
       await removeAdditionalCategory(connection, req.params.id, categoryId);

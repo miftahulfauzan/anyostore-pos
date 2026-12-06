@@ -260,8 +260,8 @@ async function syncSingleProduct({
     }
     const newSku = await generateUniqueTargetSku(connection, targetBranchId, sourceProduct.sku);
     const [ins] = await connection.execute(
-      `INSERT INTO products (branch_id, category_id, name, description, sku, barcode, price, cost, stock, min_stock, gender, weight_gram, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, TRUE)`,
+      `INSERT INTO products (branch_id, category_id, name, description, sku, barcode, price, cost, stock, min_stock, gender, weight_gram, tiktok_url, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, TRUE)`,
       [
         targetBranchId,
         sourceProduct.category_id,
@@ -274,6 +274,7 @@ async function syncSingleProduct({
         Number(sourceProduct.min_stock || 0),
         sourceProduct.gender || 'unisex',
         Math.max(0, Number(sourceProduct.weight_gram || 0)),
+        sourceProduct.tiktok_url || null,
       ],
     );
     targetProductId = ins.insertId;
@@ -298,7 +299,7 @@ async function syncSingleProduct({
     if (syncInfo) {
       await connection.execute(
         `UPDATE products
-         SET category_id = ?, name = ?, description = ?, min_stock = ?, gender = ?, weight_gram = ?, updated_at = CURRENT_TIMESTAMP
+         SET category_id = ?, name = ?, description = ?, min_stock = ?, gender = ?, weight_gram = ?, tiktok_url = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND branch_id = ?`,
         [
           sourceProduct.category_id,
@@ -307,6 +308,7 @@ async function syncSingleProduct({
           Number(sourceProduct.min_stock || 0),
           sourceProduct.gender || 'unisex',
           Math.max(0, Number(sourceProduct.weight_gram || 0)),
+          sourceProduct.tiktok_url || null,
           targetProductId,
           targetBranchId,
         ],
@@ -400,7 +402,7 @@ async function syncProductsAfterChange({
   if (!rules.length) return [];
 
   const [sourceRows] = await pool.execute(
-    `SELECT id, branch_id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, weight_gram
+    `SELECT id, branch_id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, weight_gram, tiktok_url
      FROM products WHERE id = ? AND branch_id = ? AND is_active = TRUE`,
     [sourceProductId, sourceBranchId],
   );
@@ -473,7 +475,7 @@ async function runBulkProductSync({
   batchSize = BULK_BATCH_SIZE,
 }) {
   const [sourceProducts] = await pool.execute(
-    `SELECT id, branch_id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, weight_gram
+    `SELECT id, branch_id, category_id, name, description, sku, barcode, price, cost, min_stock, gender, weight_gram, tiktok_url
      FROM products WHERE branch_id = ? AND is_active = TRUE ORDER BY id`,
     [sourceBranchId],
   );

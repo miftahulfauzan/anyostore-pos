@@ -218,7 +218,7 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
   const isPortraitVideo = activeMedia?.media_type === 'video' && videoAspectRatio < 1;
   const mediaOrigin = api.replace(/\/api\/?$/, '');
   const firstProductImage = productImages[0]?.path ? `${mediaOrigin}${productImages[0].path}` : undefined;
-  const market = marketplaceLinks(settings || {}, product.name);
+  const market = marketplaceLinks(settings || {}, product.name, product.tiktok_url);
   const waPhones = [...(settings?.whatsapp_numbers || [])];
   const waPhone = settings?.whatsapp || settings?.store_phone || '';
   if (!waPhones.length && waPhone) waPhones.push(waPhone);

@@ -96,6 +96,23 @@ test('marketplaceLinks menggabungkan keduanya dan hormati toggle kartu', () => {
     'https://shopee.co.id/mall/search?keyword=ROK&shop=5046365',
   );
   assert.equal(links.tiktok, 'https://www.tiktok.com/@anyostore');
+  // Link produk TikTok per produk mengalahkan link toko; jika kosong fallback ke link toko.
+  assert.equal(
+    marketplaceLinks(
+      { marketplace_tiktok_shop_url: 'https://www.tiktok.com/@anyostore' },
+      'B08',
+      'https://vt.tiktok.com/ZS12345/',
+    ).tiktok,
+    'https://vt.tiktok.com/ZS12345/',
+  );
+  assert.equal(
+    marketplaceLinks(
+      { marketplace_tiktok_shop_url: 'https://www.tiktok.com/@anyostore' },
+      'B08',
+      '',
+    ).tiktok,
+    'https://www.tiktok.com/@anyostore',
+  );
   assert.equal(showMarketplaceOnCards({ marketplace_show_on_cards: 'true' }), true);
   assert.equal(showMarketplaceOnCards({ marketplace_show_on_cards: 'false' }), false);
   assert.equal(showMarketplaceOnCards({}), false);
@@ -103,11 +120,11 @@ test('marketplaceLinks menggabungkan keduanya dan hormati toggle kartu', () => {
 
 test('kartu produk dan detail memakai builder yang sama', () => {
   assert.match(landing, /from '\.\/lib\/marketplace'/);
-  assert.match(landing, /marketplaceLinks\(settings, p\.name\)/);
+  assert.match(landing, /marketplaceLinks\(settings, p\.name, p\.tiktok_url\)/);
   assert.match(landing, /showMarketplaceOnCards\(settings\)/);
   assert.match(landing, /rel="noopener noreferrer nofollow"/);
   assert.match(detail, /from '\.\.\/\.\.\/lib\/marketplace'/);
-  assert.match(detail, /marketplaceLinks\(settings \|\| \{\}, product\.name\)/);
+  assert.match(detail, /marketplaceLinks\(settings \|\| \{\}, product\.name, product\.tiktok_url\)/);
   assert.match(detail, /Beli di Shopee/);
   assert.match(detail, /Beli di TikTok/);
 });

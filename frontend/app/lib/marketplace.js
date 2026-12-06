@@ -71,14 +71,15 @@ export function tiktokShopUrl(value) {
  * Dua tautan siap pakai untuk satu produk.
  * Kosong berarti tombolnya tidak ditampilkan (setelan belum diisi).
  */
-export function marketplaceLinks(settings = {}, productName = '') {
+export function marketplaceLinks(settings = {}, productName = '', productTikTokUrl = '') {
+  const directTikTok = tiktokShopUrl(productTikTokUrl);
   return {
     shopee: shopeeSearchUrl(
       settings?.marketplace_shopee_shop_id,
       marketplaceKeyword(productName),
       settings?.marketplace_shopee_search_url,
     ),
-    tiktok: tiktokShopUrl(settings?.marketplace_tiktok_shop_url),
+    tiktok: directTikTok || tiktokShopUrl(settings?.marketplace_tiktok_shop_url),
   };
 }
 

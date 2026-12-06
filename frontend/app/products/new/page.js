@@ -8,7 +8,7 @@ import ProductVariantsField from '../ProductVariantsField';
 import ProductCategoriesField from '../ProductCategoriesField';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-const emptyForm = { name: '', category_id: '', additionalCategoryIds: [], sku: '', barcode: '', price: '', cost: '', min_stock: '5', weight_gram: '0', gender: 'unisex', description: '' };
+const emptyForm = { name: '', category_id: '', additionalCategoryIds: [], sku: '', barcode: '', price: '', cost: '', min_stock: '5', weight_gram: '0', gender: 'unisex', tiktok_url: '', description: '' };
 
 export default function NewProductPage() {
   const [categories, setCategories] = useState([]);
@@ -316,6 +316,7 @@ export default function NewProductPage() {
           <div className="two-fields"><label>SKU<input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></label><label>Barcode<input value={form.barcode} onChange={(event) => setForm({ ...form, barcode: event.target.value })} /></label></div>
           <div className="two-fields"><label>Harga jual<input type="number" min="0" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></label><label>Harga beli<input type="number" min="0" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} /></label></div>
           <div className="two-fields"><label>Stok minimum<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: event.target.value })} required /></label><label>Berat (gram)<input type="number" min="0" value={form.weight_gram} onChange={(event) => setForm({ ...form, weight_gram: event.target.value })} placeholder="0" /></label></div>
+          <label>Link Produk TikTok (opsional)<input type="url" value={form.tiktok_url} onChange={(event) => setForm({ ...form, tiktok_url: event.target.value })} placeholder="https://... (kosongkan untuk memakai link toko TikTok)" /></label>
           <div className="two-fields"><label>Target pengguna<select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="unisex">Unisex</option><option value="male">Pria</option><option value="female">Wanita</option><option value="kids">Anak</option></select></label></div>
           <label>Deskripsi<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={5} style={{ resize: 'vertical', minHeight: 100 }} /></label>
           <ProductVariantsField variants={variants} setVariants={setVariants} setMessage={setMessage} disabled={saving || Boolean(mediaRecovery)} />

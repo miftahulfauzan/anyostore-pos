@@ -173,7 +173,7 @@ router.get('/products', async (req, res, next) => {
     const total = Number(countRows[0].total);
 
     const [rows] = await db.execute(
-      `SELECT p.id, p.name, p.sku, p.price, p.weight_gram, p.category_id, c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
+      `SELECT p.id, p.name, p.sku, p.price, p.weight_gram, p.tiktok_url, p.category_id, c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
               ${additionalCategoriesSql},
               (SELECT pp.path FROM product_photos pp WHERE pp.product_id=p.id AND pp.variant_id IS NULL ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC LIMIT 1) AS photo_path,
               (SELECT GROUP_CONCAT(pp.path ORDER BY pp.is_primary DESC, pp.sort_order ASC, pp.id DESC SEPARATOR '||') FROM product_photos pp WHERE pp.product_id=p.id AND pp.variant_id IS NULL AND pp.media_type='image') AS photo_paths,
@@ -248,7 +248,7 @@ router.get('/products/:id', async (req, res, next) => {
     if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'ID tidak valid' });
     const branchId = Number(req.query.branch_id) || null;
 
-    let sql = `SELECT p.id, p.branch_id, p.name, p.description, p.sku, p.price, p.weight_gram, p.category_id, c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order, b.name AS branch_name,
+    let sql = `SELECT p.id, p.branch_id, p.name, p.description, p.sku, p.price, p.weight_gram, p.tiktok_url, p.category_id, c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order, b.name AS branch_name,
                       ${additionalCategoriesSql},
                       (SELECT COALESCE(SUM(GREATEST(ws.quantity-COALESCE(ws.reserved_quantity,0),0)),0)
                          FROM warehouse_stocks ws JOIN warehouses w ON w.id=ws.warehouse_id
