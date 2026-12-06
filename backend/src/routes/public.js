@@ -7,6 +7,7 @@ const { CATALOG_SORT_SQL, readCatalogRules } = require('../catalog-rules');
 const { findCatalogOverride, resolveDefaultGrosirBranch, resolveGrosirBranch, resolveDefaultResellerBranch } = require('../catalog-sources');
 const { serializeWhatsAppCatalogCsv } = require('../whatsapp-catalog-feed');
 const { money } = require('../money');
+const { localDateString } = require('../local-date');
 
 const router = express.Router();
 
@@ -29,6 +30,13 @@ const shippingLimiter = rateLimit({
   windowMs: 60_000,
   max: 30,
   handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak permintaan cek ongkir, coba lagi dalam 1 menit' }),
+});
+
+const visitLimiter = rateLimit({
+  ...limiterBase,
+  windowMs: 60_000,
+  max: 60,
+  handler: (_req, res) => res.status(429).json({ success: false, message: 'Terlalu banyak permintaan' }),
 });
 
 // GET /api/public/branches – list active branches for landing selector
@@ -427,6 +435,36 @@ router.post('/shipping/cost', shippingLimiter, async (req, res, next) => {
       .sort((a, b) => a.cost - b.cost)
       .slice(0, 12);
     res.json({ success: true, data: { weight, options } });
+  } catch (e) { next(e); }
+});
+
+// POST /api/public/visits – catat kunjungan harian katalog grosir / reseller.
+router.post('/visits', visitLimiter, async (req, res, next) => {
+  try {
+    const site = String(req.body?.site || '').trim().toLowerCase();
+    if (site !== 'grosir' && site !== 'reseller') {
+      return res.status(400).json({ success: false, message: 'Parameter site harus grosir atau reseller' });
+    }
+    const visitDate = localDateString();
+    await db.execute(
+      `INSERT INTO catalog_visit_daily (site, visit_date, views)
+       VALUES (?, ?, 1)
+       ON DUPLICATE KEY UPDATE views = views + 1`,
+      [site, visitDate]
+    );
+    const productId = Number(req.body?.product_id);
+    if (Number.isInteger(productId) && productId > 0) {
+      const productName = String(req.body?.product_name || '').trim().slice(0, 255);
+      await db.execute(
+        `INSERT INTO catalog_product_views (site, product_id, product_name, views, last_viewed_at)
+         VALUES (?, ?, ?, 1, NOW())
+         ON DUPLICATE KEY UPDATE views = views + 1,
+           product_name = IF(VALUES(product_name) <> '', VALUES(product_name), product_name),
+           last_viewed_at = NOW()`,
+        [site, productId, productName]
+      );
+    }
+    res.json({ success: true });
   } catch (e) { next(e); }
 });
 

@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Eye,
   History,
   LayoutDashboard,
   ShoppingCart,
@@ -81,6 +82,7 @@ const navigation = [
     label: 'Bisnis',
     items: [
       { href: '/reports', label: 'Laporan', icon: ChartNoAxesCombined, roles: ['owner', 'manager', 'admin'] },
+      { href: '/reports/visits', label: 'Statistik Kunjungan', icon: Eye, roles: ['owner', 'manager', 'admin'] },
       { href: '/finance', label: 'Keuangan', icon: WalletCards, roles: ['owner', 'manager', 'admin'], matchSubpaths: true },
       { href: '/reseller-orders', label: 'Pesanan Reseller', icon: PackageSearch, roles: ['owner', 'manager', 'admin'] },
       { href: '/customers', label: 'Pelanggan', icon: Users, roles: ['owner', 'manager', 'admin'] },

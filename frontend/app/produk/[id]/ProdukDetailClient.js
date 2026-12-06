@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import FloatingWA from '../../components/FloatingWA';
 import SafeImage from '../../components/SafeImage';
@@ -87,9 +87,27 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
     try { localStorage.setItem('landing_cart', JSON.stringify(cart)); } catch { /* storage may be unavailable in private browsing */ }
   }
 
+  const trackedProductIdRef = useRef(null);
+
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!product?.id || trackedProductIdRef.current === product.id) return;
+    trackedProductIdRef.current = product.id;
+    const isResellerHost = typeof window !== 'undefined' && window.location.hostname.toLowerCase().startsWith('reseller.');
+    fetch(`${api}/public/visits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        site: isResellerHost ? 'reseller' : 'grosir',
+        product_id: product.id,
+        product_name: product.name || '',
+      }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [product]);
 
   useEffect(() => {
     if (!product) return;

@@ -275,6 +275,18 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   // (orderMode="reseller") menambahkan akun pembeli, info pembayaran QRIS/
   // rekening, dan tombol "Kirim Pesanan ke Sistem".
   const isResellerOrder = orderMode === 'reseller';
+  const visitSite = isResellerOrder ? 'reseller' : 'grosir';
+  const visitTrackedRef = useRef(false);
+  useEffect(() => {
+    if (visitTrackedRef.current) return;
+    visitTrackedRef.current = true;
+    fetch(`${api}/public/visits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ site: visitSite }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [visitSite]);
   // Landing cabang: cari id cabang berdasarkan potongan nama (mis. "Blok B").
   const [selectedBranchId, setBranchId] = useState(null);
   const [settings, setSettings] = useState(undefined);

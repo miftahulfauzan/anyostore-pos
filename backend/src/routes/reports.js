@@ -662,4 +662,98 @@ router.get('/insights', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+function formatVisitDate(value) {
+  if (value instanceof Date) return localDateString(value);
+  return String(value || '').slice(0, 10);
+}
+
+// GET /api/reports/catalog-visits — statistik kunjungan katalog grosir & reseller
+router.get('/catalog-visits', async (req, res, next) => {
+  try {
+    const { start, end } = dateRange(req.query);
+    const today = localDateString();
+    const [[dailyRows], [allTimeRows], [todayRows], [topGrosir], [topReseller]] = await Promise.all([
+      db.execute(
+        'SELECT site, visit_date, views FROM catalog_visit_daily WHERE visit_date BETWEEN ? AND ? ORDER BY visit_date ASC',
+        [start, end]
+      ),
+      db.execute('SELECT site, COALESCE(SUM(views), 0) AS total FROM catalog_visit_daily GROUP BY site'),
+      db.execute('SELECT site, COALESCE(SUM(views), 0) AS total FROM catalog_visit_daily WHERE visit_date = ? GROUP BY site', [today]),
+      db.execute('SELECT product_id, product_name, views, last_viewed_at FROM catalog_product_views WHERE site = ? ORDER BY views DESC, last_viewed_at DESC LIMIT 15', ['grosir']),
+      db.execute('SELECT product_id, product_name, views, last_viewed_at FROM catalog_product_views WHERE site = ? ORDER BY views DESC, last_viewed_at DESC LIMIT 15', ['reseller']),
+    ]);
+
+    const byDate = new Map();
+    for (const row of dailyRows) {
+      const date = formatVisitDate(row.visit_date);
+      if (!byDate.has(date)) byDate.set(date, { date, grosir: 0, reseller: 0 });
+      const entry = byDate.get(date);
+      if (row.site === 'grosir') entry.grosir += Number(row.views || 0);
+      if (row.site === 'reseller') entry.reseller += Number(row.views || 0);
+    }
+
+    const daily = [];
+    let cursor = start;
+    let guard = 0;
+    while (cursor <= end && guard < 366) {
+      const entry = byDate.get(cursor) || { date: cursor, grosir: 0, reseller: 0 };
+      daily.push({ ...entry, total: entry.grosir + entry.reseller });
+      cursor = shiftBusinessDate(cursor, 1);
+      guard += 1;
+    }
+
+    const periodGrosir = daily.reduce((s, d) => s + d.grosir, 0);
+    const periodReseller = daily.reduce((s, d) => s + d.reseller, 0);
+    const toSiteTotals = (rows) => {
+      const map = { grosir: 0, reseller: 0 };
+      for (const r of rows) {
+        if (r.site === 'grosir' || r.site === 'reseller') map[r.site] = Number(r.total || 0);
+      }
+      return { ...map, total: map.grosir + map.reseller };
+    };
+    const mapProducts = (rows) => rows.map((r) => ({
+      product_id: Number(r.product_id),
+      product_name: r.product_name || `Produk #${r.product_id}`,
+      views: Number(r.views || 0),
+      last_viewed_at: r.last_viewed_at,
+    }));
+
+    res.json({
+      success: true,
+      data: {
+        start,
+        end,
+        today,
+        period: { grosir: periodGrosir, reseller: periodReseller, total: periodGrosir + periodReseller },
+        today_totals: toSiteTotals(todayRows),
+        all_time: toSiteTotals(allTimeRows),
+        daily,
+        top_products: {
+          grosir: mapProducts(topGrosir),
+          reseller: mapProducts(topReseller),
+        },
+      },
+    });
+  } catch (error) { next(error); }
+});
+
+// POST /api/reports/catalog-visits/reset — reset statistik kunjungan (owner saja)
+router.post('/catalog-visits/reset', authorize('owner'), async (req, res, next) => {
+  try {
+    const site = String(req.body?.site || 'all').trim().toLowerCase();
+    if (site === 'grosir' || site === 'reseller') {
+      await Promise.all([
+        db.execute('DELETE FROM catalog_visit_daily WHERE site = ?', [site]),
+        db.execute('DELETE FROM catalog_product_views WHERE site = ?', [site]),
+      ]);
+    } else {
+      await Promise.all([
+        db.execute('DELETE FROM catalog_visit_daily'),
+        db.execute('DELETE FROM catalog_product_views'),
+      ]);
+    }
+    res.json({ success: true, message: 'Statistik kunjungan berhasil direset' });
+  } catch (error) { next(error); }
+});
+
 module.exports = router;
