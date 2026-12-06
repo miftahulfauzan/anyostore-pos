@@ -5547,7 +5547,7 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
   max-width: 100%;
   margin: 0;
 }
-.tax-report-date-fields > span {
+.tax-report-date-fields > span:not(.period-filter-loading) {
   display: grid;
   place-items: center;
   width: 38px;
@@ -5581,7 +5581,7 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
   margin-bottom: 20px;
 }
 .tax-report-summary-card { min-width: 0; overflow: hidden; }
-.dark .tax-report-date-fields > span { background: #22304b; color: #dbeafe; }
+.dark .tax-report-date-fields > span:not(.period-filter-loading) { background: #22304b; color: #dbeafe; }
 
 @media (max-width: 760px) {
   .tax-report-date-fields { grid-template-columns: minmax(0, 1fr) 38px minmax(0, 1fr); }
@@ -9359,7 +9359,7 @@ html[data-theme] .dark .app-main button.secondary {
 /* Laporan Pajak: tanggal boleh menyusut; status pindah baris (tidak terpotong). */
 .tax-report-date-fields { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); }
 .tax-report-date-fields input[type="date"] { min-width: 0; width: 100%; }
-.tax-report-date-fields .period-filter-loading { grid-column: 1 / -1; white-space: normal; font-weight: 600; }
+.tax-report-date-fields .period-filter-loading { grid-column: 1 / -1; width: auto; min-width: 0; min-height: 0; background: transparent; justify-self: start; white-space: normal; font-weight: 600; }
 
 /* Kartu baris bawah dashboard gudang sejajar tinggi dengan daftar dapat digulir. */
 .warehouse-lower-grid { align-items: stretch; }
