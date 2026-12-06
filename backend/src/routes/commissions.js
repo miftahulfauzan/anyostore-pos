@@ -8,7 +8,6 @@ const router = express.Router();
 const allowedTypes = new Set(['percentage_sales', 'percentage_profit', 'per_transaction', 'flat_monthly', 'per_pcs_customer_tier']);
 const allowedTargets = new Set(['all', 'role', 'user']);
 const allowedRoles = new Set(['owner', 'manager', 'admin', 'kasir', 'gudang']);
-const customerTiers = new Set(['reguler', 'semi_grosir', 'grosir_seri']);
 
 const allowedScopes = new Set(['self', 'team', 'branch', 'company']);
 const ruleScope = (rule) => (allowedScopes.has(String(rule?.scope)) ? String(rule.scope) : 'self');
@@ -279,7 +278,6 @@ router.post('/rules', authenticate, authorize('owner'), async (req, res, next) =
     if (!name?.trim() || !allowedTargets.has(appliesTo) || !allowedTypes.has(calculationType) || !startDate || Number(percentage) < 0 || Number(flatAmount) < 0 || Number(minTarget) < 0 || Number(minTransactions) < 0) return res.status(400).json({ success: false, message: 'Data aturan komisi tidak valid' });
     if (appliesTo === 'role' && !allowedRoles.has(role)) return res.status(400).json({ success: false, message: 'Pilih peran staf yang valid' });
     if (appliesTo === 'user' && !Number.isInteger(Number(userId))) return res.status(400).json({ success: false, message: 'Pilih staf untuk aturan ini' });
-    const effectiveBranchId = targetBranchId != null ? targetBranchId : req.user.branch_id;
     if (appliesTo === 'user') {
       const [staff] = await db.execute('SELECT id, branch_id FROM users WHERE id = ?', [userId]);
       if (!staff[0]) return res.status(400).json({ success: false, message: 'Staf tidak ditemukan' });

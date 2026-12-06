@@ -128,6 +128,9 @@ router.delete('/branches/:id', authorize('owner'), async (req, res, next) => {
         }
 
         // 4. Tabel child tanpa branch_id → hapus lewat parent milik cabang ini
+        await connection.execute('DELETE FROM reseller_order_items WHERE order_id IN (SELECT id FROM reseller_orders WHERE branch_id=?)', [id]);
+        await connection.execute('DELETE FROM reseller_sessions WHERE account_id IN (SELECT id FROM reseller_accounts WHERE branch_id=?)', [id]);
+        await connection.execute('DELETE FROM customer_addresses WHERE account_id IN (SELECT id FROM reseller_accounts WHERE branch_id=?)', [id]);
         await connection.execute('DELETE FROM commission_items WHERE record_id IN (SELECT id FROM commission_records WHERE branch_id=?)', [id]);
         await connection.execute('DELETE FROM journal_entry_items WHERE journal_id IN (SELECT id FROM journal_entries WHERE branch_id=?)', [id]);
         await connection.execute('DELETE FROM expense_schedules WHERE expense_id IN (SELECT id FROM expenses WHERE branch_id=?)', [id]);
@@ -146,6 +149,8 @@ router.delete('/branches/:id', authorize('owner'), async (req, res, next) => {
         await connection.execute('DELETE FROM stock_mutations WHERE branch_id=?', [id]);
 
         const branchTables = [
+          'reseller_stock_reservations', 'reseller_orders', 'reseller_accounts', 'reseller_sequences',
+          'shipping_rates', 'invoice_reservations',
           'promotions', 'commission_rules',
           'purchase_orders', 'stock_transfers', 'stock_opnames',
           'cash_drawers', 'returns',

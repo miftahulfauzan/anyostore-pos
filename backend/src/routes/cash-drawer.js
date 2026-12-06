@@ -17,8 +17,8 @@ async function expectedCash(connection, drawer) {
   const [sales] = await connection.execute(
     `SELECT COALESCE(SUM(tp.amount - (t.cancelled_amount * tp.amount / NULLIF(t.grand_total, 0))), 0) AS amount FROM transaction_payments tp
      JOIN transactions t ON t.id = tp.transaction_id
-     WHERE t.branch_id = ? AND t.status IN (${SALES_STATUSES_SQL}) AND tp.payment_method = 'cash' AND t.created_at >= ?`,
-    [drawer.branch_id, drawer.opened_at]
+     WHERE t.branch_id = ? AND t.user_id = ? AND t.status IN (${SALES_STATUSES_SQL}) AND tp.payment_method = 'cash' AND t.created_at >= ?`,
+    [drawer.branch_id, drawer.user_id, drawer.opened_at]
   );
   const [moves] = await connection.execute(
     `SELECT COALESCE(SUM(CASE WHEN type = 'cash_in' THEN amount ELSE -amount END), 0) AS amount
@@ -95,9 +95,9 @@ router.put('/close', authorize('owner', 'manager', 'admin', 'kasir'), async (req
     const [payments] = await connection.execute(
       `SELECT tp.payment_method, COUNT(*) AS transactions, COALESCE(SUM(tp.amount - (t.cancelled_amount * tp.amount / NULLIF(t.grand_total, 0))), 0) AS amount
        FROM transaction_payments tp JOIN transactions t ON t.id = tp.transaction_id
-       WHERE t.branch_id = ? AND t.status IN (${SALES_STATUSES_SQL}) AND tp.payment_method = 'cash' AND t.created_at >= ? AND t.created_at <= NOW()
+       WHERE t.branch_id = ? AND t.user_id = ? AND t.status IN (${SALES_STATUSES_SQL}) AND tp.payment_method = 'cash' AND t.created_at >= ? AND t.created_at <= NOW()
        GROUP BY tp.payment_method`,
-      [drawer.branch_id, drawer.opened_at]
+      [drawer.branch_id, drawer.user_id, drawer.opened_at]
     );
     const [movements] = await connection.execute(
       `SELECT type, amount, reason, created_at FROM cash_drawer_movements WHERE cash_drawer_id = ? ORDER BY created_at`,
@@ -123,9 +123,9 @@ router.get('/closing/:id', async (req, res, next) => {
     const [payments] = await db.execute(
       `SELECT tp.payment_method, COUNT(*) AS transactions, COALESCE(SUM(tp.amount - (t.cancelled_amount * tp.amount / NULLIF(t.grand_total, 0))), 0) AS amount
        FROM transaction_payments tp JOIN transactions t ON t.id = tp.transaction_id
-       WHERE t.branch_id = ? AND t.status IN (${SALES_STATUSES_SQL}) AND tp.payment_method = 'cash' AND t.created_at >= ? AND t.created_at <= ?
+       WHERE t.branch_id = ? AND t.user_id = ? AND t.status IN (${SALES_STATUSES_SQL}) AND tp.payment_method = 'cash' AND t.created_at >= ? AND t.created_at <= ?
        GROUP BY tp.payment_method`,
-      [drawer.branch_id, drawer.opened_at, drawer.closed_at || new Date()]
+      [drawer.branch_id, drawer.user_id, drawer.opened_at, drawer.closed_at || new Date()]
     );
     const [movements] = await db.execute(
       `SELECT cdm.type, cdm.amount, cdm.reason, cdm.created_at, u.name AS user_name

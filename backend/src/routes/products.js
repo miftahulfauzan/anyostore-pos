@@ -600,7 +600,10 @@ router.post('/:id/photo', authorize('owner', 'manager', 'admin', 'gudang'), uplo
     );
     await syncProductsAfterChange({ sourceProductId: products[0].id, sourceBranchId: branchId, scope: 'media' });
     res.status(201).json({ success: true, data: { id: result.insertId, path: publicPath } });
-  } catch (error) { next(error); }
+  } catch (error) {
+    await discardUploadedFile(req.file);
+    next(error);
+  }
 });
 
 router.post('/:id/media', authorize('owner', 'manager', 'admin', 'gudang'), upload.array('media', 11), async (req, res, next) => {

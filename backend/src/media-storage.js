@@ -6,7 +6,6 @@ const db = require('./db');
 
 const useDatabase = () => process.env.MEDIA_STORAGE === 'database';
 const useMemoryStorage = () => useDatabase();
-const cleanExtension = (filename) => path.extname(filename || '').toLowerCase().replace(/[^.a-z0-9]/g, '');
 // Ekstensi di disk SELALU diturunkan dari tipe media yang divalidasi, bukan dari
 // nama kiriman klien. Tanpa ini, file valid berisi HTML bisa tersimpan sebagai
 // *.html dan disajikan express.static sebagai text/html (stored XSS).

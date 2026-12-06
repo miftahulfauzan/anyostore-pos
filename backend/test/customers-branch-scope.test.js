@@ -116,3 +116,52 @@ test('ekspedisi pelanggan disimpan dan dikirim kembali ke POS', async () => {
   const select = calls.find((call) => call.sql.includes('FROM customers'));
   assert.match(select.sql, /expedition/, 'daftar pelanggan harus memuat ekspedisi');
 });
+
+test('owner dapat menambah, mengubah, dan menghapus pelanggan pada cabang pilihan', async () => {
+  const calls = [];
+  const dbStub = {
+    execute: async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes('FROM branches')) return [[{ id: 2 }], []];
+      if (sql.includes('INSERT INTO customers')) return [{ insertId: 12 }, []];
+      return [{ affectedRows: 1 }, []];
+    },
+  };
+  const dbPath = require.resolve('../src/db');
+  require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: dbStub };
+  const routePath = require.resolve('../src/routes/customers');
+  delete require.cache[routePath];
+  const router = require('../src/routes/customers');
+
+  const postHandler = router.stack.find((item) => item.route?.path === '/' && item.route.methods.post).route.stack.at(-1).handle;
+  const putHandler = router.stack.find((item) => item.route?.path === '/:id' && item.route.methods.put).route.stack.at(-1).handle;
+  const deleteHandler = router.stack.find((item) => item.route?.path === '/:id' && item.route.methods.delete).route.stack.at(-1).handle;
+
+  const postRes = makeRes();
+  await postHandler(
+    { user: { role: 'owner', branch_id: 1 }, body: { name: 'Toko B Buyer', branch_id: 2 }, query: {} },
+    postRes,
+    (error) => { throw error; },
+  );
+  assert.equal(postRes.statusCode, 201);
+  assert.equal(postRes.body.data.branch_id, 2);
+  assert.equal(calls.find((c) => c.sql.includes('INSERT INTO customers')).params[0], 2);
+
+  const putRes = makeRes();
+  await putHandler(
+    { user: { role: 'owner', branch_id: 1 }, params: { id: '12' }, body: { name: 'Toko B Buyer Edit', branch_id: 2 }, query: {} },
+    putRes,
+    (error) => { throw error; },
+  );
+  assert.equal(putRes.statusCode, 200);
+  assert.equal(calls.find((c) => c.sql.includes('UPDATE customers SET name')).params.at(-1), 2);
+
+  const deleteRes = makeRes();
+  await deleteHandler(
+    { user: { role: 'owner', branch_id: 1 }, params: { id: '12' }, query: { branch_id: '2' }, body: {} },
+    deleteRes,
+    (error) => { throw error; },
+  );
+  assert.equal(deleteRes.statusCode, 200);
+  assert.equal(calls.find((c) => c.sql.includes('UPDATE customers SET is_active = FALSE')).params.at(-1), 2);
+});

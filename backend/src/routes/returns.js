@@ -85,7 +85,7 @@ async function approveReturnInTx(connection, { returnId, transactionId, branchId
   await connection.execute('UPDATE returns SET status = \'approved\', approved_by = ? WHERE id = ?', [userId, returnId]);
   // Catat qty retur per item & perbarui status transaksi (retur sebagian/penuh).
   const [itemRows] = await connection.execute(
-    'SELECT id, quantity FROM transaction_items WHERE transaction_id = ?',
+    'SELECT id, quantity, COALESCE(cancelled_qty, 0) AS cancelled_qty FROM transaction_items WHERE transaction_id = ?',
     [transactionId]
   );
   const [returnedRows] = await connection.execute(
@@ -100,7 +100,7 @@ async function approveReturnInTx(connection, { returnId, transactionId, branchId
   for (const it of itemRows) {
     const returned = returnedByItem.get(it.id) || 0;
     await connection.execute('UPDATE transaction_items SET returned_qty = ? WHERE id = ?', [returned, it.id]);
-    if (returned < Number(it.quantity)) allFullyReturned = false;
+    if (returned + Number(it.cancelled_qty || 0) < Number(it.quantity)) allFullyReturned = false;
   }
   if (allFullyReturned) {
     await connection.execute(
@@ -161,7 +161,7 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
     if (!Number.isInteger(Number(transactionId)) || !Array.isArray(items) || !items.length) throw error(400, 'Data retur tidak valid');
     if (refundMethod != null && !['cash', 'qris', 'transfer', 'debit'].includes(refundMethod)) throw error(400, 'Metode refund tidak valid');
     await connection.beginTransaction();
-    const [transactions] = await connection.execute('SELECT id, customer_id, source_system FROM transactions WHERE id = ? AND branch_id = ? AND status IN (\'completed\',\'partially_refunded\') FOR UPDATE', [transactionId, branchId]);
+    const [transactions] = await connection.execute('SELECT id, customer_id, source_system FROM transactions WHERE id = ? AND branch_id = ? AND status IN (\'completed\',\'partially_refunded\',\'partially_cancelled\') FOR UPDATE', [transactionId, branchId]);
     if (!transactions[0]) throw error(404, 'Transaksi tidak ditemukan atau tidak dapat diretur');
     if (transactions[0].source_system === 'olsera') throw error(400, 'Transaksi impor Olsera tidak dapat diproses sebagai retur stok.');
     // Refund memakai rasio yang sama dengan pembatalan (cancel): nilai item

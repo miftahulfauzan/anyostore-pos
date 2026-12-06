@@ -49,6 +49,11 @@ test('cash drawer expected cash includes approved cash finance entries', async (
     (error) => { throw error; },
   );
 
+  const salesCall = calls.find(({ sql }) => sql.includes('FROM transaction_payments'));
+  assert.ok(salesCall, 'expected cash harus mengambil pembayaran tunai');
+  assert.match(salesCall.sql, /t\.user_id\s*=\s*\?/);
+  assert.ok(salesCall.params.includes(drawer.user_id));
+
   const financeCall = calls.find(({ sql }) => sql.includes('FROM expenses'));
   assert.ok(financeCall, 'expected cash harus mengambil Finance tunai');
   assert.match(financeCall.sql, /status\s*=\s*'approved'/);
