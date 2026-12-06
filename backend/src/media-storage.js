@@ -1,8 +1,14 @@
 const crypto = require('crypto');
+const { execFile } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { promisify } = require('util');
 const multer = require('multer');
 const db = require('./db');
+
+const execFileAsync = promisify(execFile);
+const CONVERTIBLE_UPLOAD_MIMES = new Set(['image/jpeg', 'image/png']);
 
 const useDatabase = () => process.env.MEDIA_STORAGE === 'database';
 const useMemoryStorage = () => useDatabase();
@@ -104,8 +110,66 @@ function createMediaUpload(folder, { fileSize, mimeTypes }) {
   });
 }
 
+async function optimizeImageUploadToWebp(file, folder) {
+  const mime = normalizeMimeType(file?.mimetype);
+  if (!CONVERTIBLE_UPLOAD_MIMES.has(mime)) return;
+
+  const id = crypto.randomUUID();
+  const ext = extensionForMime(mime) || '.jpg';
+  const tempIn = file.path ? null : path.join(os.tmpdir(), `anyoupload-in-${id}${ext}`);
+  const tempOut = path.join(os.tmpdir(), `anyoupload-out-${id}.webp`);
+
+  try {
+    const inputPath = file.path || tempIn;
+    if (tempIn) {
+      if (!file.buffer?.length) return;
+      await fs.promises.writeFile(tempIn, file.buffer);
+    }
+
+    await execFileAsync(
+      'ffmpeg',
+      [
+        '-hide_banner',
+        '-loglevel', 'error',
+        '-i', inputPath,
+        '-vf', "scale='min(1200,iw)':-2",
+        '-vframes', '1',
+        '-c:v', 'libwebp',
+        '-quality', '84',
+        '-y', tempOut,
+      ],
+      { timeout: 10000 }
+    );
+
+    const webpBuffer = await fs.promises.readFile(tempOut);
+    if (!webpBuffer.length) return;
+
+    file.mimetype = 'image/webp';
+    if (file.path && !useDatabase()) {
+      const oldDiskPath = file.path;
+      const directory = path.join(process.cwd(), 'uploads', folder);
+      await fs.promises.mkdir(directory, { recursive: true });
+      file.filename = makeFilename(file);
+      file.path = path.join(directory, file.filename);
+      await fs.promises.writeFile(file.path, webpBuffer);
+      if (oldDiskPath !== file.path) {
+        await fs.promises.unlink(oldDiskPath).catch(() => {});
+      }
+    } else {
+      file.buffer = webpBuffer;
+      file.filename = undefined;
+    }
+  } catch {
+    // Fallback aman: jika ffmpeg tidak tersedia atau gagal, simpan file asli.
+  } finally {
+    if (tempIn) await fs.promises.unlink(tempIn).catch(() => {});
+    await fs.promises.unlink(tempOut).catch(() => {});
+  }
+}
+
 async function persistUploadedFile(file, folder) {
   if (!file) return null;
+  await optimizeImageUploadToWebp(file, folder);
   if (!useDatabase()) {
     if (!file.filename) {
       const directory = path.join(process.cwd(), 'uploads', folder);
