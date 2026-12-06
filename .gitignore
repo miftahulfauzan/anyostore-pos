@@ -21,9 +21,8 @@ uploads/
 
 # Local OpenCode tooling
 .opencode/*
-!.opencode/plugins/
-!.opencode/skills/
-.opencode/skills/*
+.opencode/
+.superpowers/
 .agents/
 skills-lock.json
 .gstack/
