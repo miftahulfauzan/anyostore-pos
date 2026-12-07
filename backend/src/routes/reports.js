@@ -672,7 +672,7 @@ router.get('/catalog-visits', async (req, res, next) => {
   try {
     const { start, end } = dateRange(req.query);
     const today = localDateString();
-    const [[dailyRows], [allTimeRows], [todayRows], [topGrosir], [topReseller]] = await Promise.all([
+    const [[dailyRows], [allTimeRows], [todayRows], [topGrosir], [topReseller], [trafficRows]] = await Promise.all([
       db.execute(
         'SELECT site, visit_date, views FROM catalog_visit_daily WHERE visit_date BETWEEN ? AND ? ORDER BY visit_date ASC',
         [start, end]
@@ -681,6 +681,14 @@ router.get('/catalog-visits', async (req, res, next) => {
       db.execute('SELECT site, COALESCE(SUM(views), 0) AS total FROM catalog_visit_daily WHERE visit_date = ? GROUP BY site', [today]),
       db.execute('SELECT product_id, product_name, views, last_viewed_at FROM catalog_product_views WHERE site = ? ORDER BY views DESC, last_viewed_at DESC LIMIT 15', ['grosir']),
       db.execute('SELECT product_id, product_name, views, last_viewed_at FROM catalog_product_views WHERE site = ? ORDER BY views DESC, last_viewed_at DESC LIMIT 15', ['reseller']),
+      db.execute(
+        `SELECT site, source, medium, COALESCE(SUM(views), 0) AS views
+         FROM catalog_traffic_sources
+         WHERE visit_date BETWEEN ? AND ?
+         GROUP BY site, source, medium
+         ORDER BY views DESC, source ASC`,
+        [start, end]
+      ),
     ]);
 
     const byDate = new Map();
@@ -718,6 +726,18 @@ router.get('/catalog-visits', async (req, res, next) => {
       last_viewed_at: r.last_viewed_at,
     }));
 
+    const trafficSources = { grosir: [], reseller: [] };
+    for (const r of trafficRows || []) {
+      const target = r.site === 'reseller' ? trafficSources.reseller : (r.site === 'grosir' ? trafficSources.grosir : null);
+      if (target) {
+        target.push({
+          source: r.source || 'Direct / Langsung',
+          medium: r.medium || 'direct',
+          views: Number(r.views || 0),
+        });
+      }
+    }
+
     res.json({
       success: true,
       data: {
@@ -732,6 +752,7 @@ router.get('/catalog-visits', async (req, res, next) => {
           grosir: mapProducts(topGrosir),
           reseller: mapProducts(topReseller),
         },
+        traffic_sources: trafficSources,
       },
     });
   } catch (error) { next(error); }
@@ -745,11 +766,13 @@ router.post('/catalog-visits/reset', authorize('owner'), async (req, res, next) 
       await Promise.all([
         db.execute('DELETE FROM catalog_visit_daily WHERE site = ?', [site]),
         db.execute('DELETE FROM catalog_product_views WHERE site = ?', [site]),
+        db.execute('DELETE FROM catalog_traffic_sources WHERE site = ?', [site]),
       ]);
     } else {
       await Promise.all([
         db.execute('DELETE FROM catalog_visit_daily'),
         db.execute('DELETE FROM catalog_product_views'),
+        db.execute('DELETE FROM catalog_traffic_sources'),
       ]);
     }
     res.json({ success: true, message: 'Statistik kunjungan berhasil direset' });

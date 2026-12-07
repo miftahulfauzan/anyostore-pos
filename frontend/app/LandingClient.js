@@ -7,6 +7,7 @@ import SafeImage from './components/SafeImage';
 import TurnstileWidget from './components/TurnstileWidget';
 import { APP_ORIGIN, CatalogFooter, CatalogHeader } from './catalog/CatalogChrome';
 import { catalogApi as api, catalogPhotoSrc, catalogThumbSrc, photoStyle } from './catalog/photo';
+import { trackCatalogVisit } from './catalog/visit-tracker';
 import { dominantImageColor } from './catalog/dominant-color';
 import { fallbackVariantSwatch, normalizeVariantColor } from './catalog/variant-color';
 import catalogStyles from './catalog/catalog.module.css';
@@ -280,12 +281,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   useEffect(() => {
     if (visitTrackedRef.current) return;
     visitTrackedRef.current = true;
-    fetch(`${api}/public/visits`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ site: visitSite }),
-      keepalive: true,
-    }).catch(() => {});
+    trackCatalogVisit({ api, site: visitSite });
   }, [visitSite]);
   // Landing cabang: cari id cabang berdasarkan potongan nama (mis. "Blok B").
   const [selectedBranchId, setBranchId] = useState(null);

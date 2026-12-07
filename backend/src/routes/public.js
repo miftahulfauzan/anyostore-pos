@@ -8,6 +8,7 @@ const { findCatalogOverride, resolveDefaultGrosirBranch, resolveGrosirBranch, re
 const { serializeWhatsAppCatalogCsv } = require('../whatsapp-catalog-feed');
 const { money } = require('../money');
 const { localDateString } = require('../local-date');
+const { classifyTrafficSource } = require('../traffic-source');
 
 const router = express.Router();
 
@@ -446,12 +447,26 @@ router.post('/visits', visitLimiter, async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Parameter site harus grosir atau reseller' });
     }
     const visitDate = localDateString();
-    await db.execute(
-      `INSERT INTO catalog_visit_daily (site, visit_date, views)
-       VALUES (?, ?, 1)
-       ON DUPLICATE KEY UPDATE views = views + 1`,
-      [site, visitDate]
-    );
+    const traffic = classifyTrafficSource({
+      referrer: req.body?.referrer,
+      utmSource: req.body?.utm_source,
+      utmMedium: req.body?.utm_medium,
+      currentHost: typeof req.get === 'function' ? req.get('host') : '',
+    });
+    await Promise.all([
+      db.execute(
+        `INSERT INTO catalog_visit_daily (site, visit_date, views)
+         VALUES (?, ?, 1)
+         ON DUPLICATE KEY UPDATE views = views + 1`,
+        [site, visitDate]
+      ),
+      db.execute(
+        `INSERT INTO catalog_traffic_sources (site, visit_date, source, medium, referrer_host, views)
+         VALUES (?, ?, ?, ?, ?, 1)
+         ON DUPLICATE KEY UPDATE views = views + 1`,
+        [site, visitDate, traffic.source, traffic.medium, traffic.referrer_host]
+      ),
+    ]);
     const productId = Number(req.body?.product_id);
     if (Number.isInteger(productId) && productId > 0) {
       const productName = String(req.body?.product_name || '').trim().slice(0, 255);

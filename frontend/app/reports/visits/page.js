@@ -20,6 +20,7 @@ export default function CatalogVisitsPage() {
   const [resetting, setResetting] = useState(false);
   const [message, setMessage] = useState('');
   const [productTab, setProductTab] = useState('grosir');
+  const [trafficTab, setTrafficTab] = useState('all');
   const fetchAbortRef = useRef(null);
 
   useEffect(() => {
@@ -95,6 +96,12 @@ export default function CatalogVisitsPage() {
       [],
       ['Produk Terbanyak Dilihat (Reseller)', 'Views'],
       ...(stats.top_products?.reseller || []).map((p) => [p.product_name, p.views]),
+      [],
+      ['Sumber Traffic (Grosir)', 'Medium', 'Views'],
+      ...(stats.traffic_sources?.grosir || []).map((t) => [t.source, t.medium, t.views]),
+      [],
+      ['Sumber Traffic (Reseller)', 'Medium', 'Views'],
+      ...(stats.traffic_sources?.reseller || []).map((t) => [t.source, t.medium, t.views]),
     ];
     const csv = rows
       .map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
@@ -112,6 +119,23 @@ export default function CatalogVisitsPage() {
   const maxDailyTotal = Math.max(1, ...dailyList.map((d) => Number(d.total || 0)));
   const topList = productTab === 'reseller' ? (stats?.top_products?.reseller || []) : (stats?.top_products?.grosir || []);
   const maxProductViews = Math.max(1, ...topList.map((p) => Number(p.views || 0)));
+
+  const trafficList = (() => {
+    const g = stats?.traffic_sources?.grosir || [];
+    const r = stats?.traffic_sources?.reseller || [];
+    if (trafficTab === 'grosir') return g;
+    if (trafficTab === 'reseller') return r;
+    const merged = new Map();
+    for (const item of [...g, ...r]) {
+      const key = `${item.source}::${item.medium}`;
+      const existing = merged.get(key);
+      if (existing) existing.views += Number(item.views || 0);
+      else merged.set(key, { source: item.source, medium: item.medium, views: Number(item.views || 0) });
+    }
+    return [...merged.values()].sort((a, b) => b.views - a.views);
+  })();
+  const totalTrafficViews = trafficList.reduce((s, item) => s + Number(item.views || 0), 0);
+  const maxTrafficViews = Math.max(1, ...trafficList.map((item) => Number(item.views || 0)));
 
   const actions = (
     <>
@@ -291,6 +315,57 @@ export default function CatalogVisitsPage() {
               </div>
             )}
           </div>
+        </div>
+
+        <div className="panel" style={{ margin: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>Sumber Traffic</h2>
+              <p className="muted" style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)' }}>
+                Berdasarkan referrer browser & parameter <code>utm_source</code> (jika dipakai pada tautan).
+              </p>
+            </div>
+            <div className="tabs" style={{ margin: 0 }}>
+              <button type="button" className={trafficTab === 'all' ? 'active' : ''} onClick={() => setTrafficTab('all')}>Semua</button>
+              <button type="button" className={trafficTab === 'grosir' ? 'active' : ''} onClick={() => setTrafficTab('grosir')}>Grosir</button>
+              <button type="button" className={trafficTab === 'reseller' ? 'active' : ''} onClick={() => setTrafficTab('reseller')}>Reseller</button>
+            </div>
+          </div>
+
+          {trafficList.length === 0 ? (
+            <p className="muted" style={{ fontSize: 'var(--fs-sm)', margin: 0 }}>
+              Belum ada data sumber traffic pada periode ini.
+            </p>
+          ) : (
+            <div style={{ display: 'grid', gap: '0.5rem' }}>
+              {trafficList.map((item) => {
+                const share = totalTrafficViews > 0 ? Math.round((item.views / totalTrafficViews) * 100) : 0;
+                return (
+                  <div key={`${item.source}-${item.medium}`} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: 'var(--fs-sm)' }}>
+                    <div style={{ flex: '0 0 38%', minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }} title={item.source}>
+                        {item.source}
+                      </span>
+                      <span className="muted" style={{ fontSize: 'var(--fs-2xs)', flexShrink: 0 }}>({item.medium})</span>
+                    </div>
+                    <div style={{ flex: 1, height: 14, borderRadius: 6, background: 'var(--muted, #e2e8f0)', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${Math.round((item.views / maxTrafficViews) * 100)}%`,
+                          height: '100%',
+                          borderRadius: 6,
+                          background: trafficTab === 'reseller' ? '#0f766e' : '#1e3a5f',
+                        }}
+                      />
+                    </div>
+                    <span style={{ width: 88, textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums', fontSize: 'var(--fs-xs)' }}>
+                      <strong>{fmtInt(item.views)}</strong> <span className="muted">({share}%)</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
     </AppShell>

@@ -8,6 +8,7 @@ import { marketplaceLinks } from '../../lib/marketplace';
 import { ShopeeMark, TikTokMark } from '../../lib/brand-icons';
 import { CatalogHeader } from '../../catalog/CatalogChrome';
 import { catalogPhotoSrc } from '../../catalog/photo';
+import { trackCatalogVisit } from '../../catalog/visit-tracker';
 import { dominantImageColor } from '../../catalog/dominant-color';
 import { fallbackVariantSwatch, normalizeVariantColor } from '../../catalog/variant-color';
 import catalogStyles from '../../catalog/catalog.module.css';
@@ -97,16 +98,12 @@ export default function ProdukDetail({ brandName: initialBrandName, isCatalogSub
     if (!product?.id || trackedProductIdRef.current === product.id) return;
     trackedProductIdRef.current = product.id;
     const isResellerHost = typeof window !== 'undefined' && window.location.hostname.toLowerCase().startsWith('reseller.');
-    fetch(`${api}/public/visits`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        site: isResellerHost ? 'reseller' : 'grosir',
-        product_id: product.id,
-        product_name: product.name || '',
-      }),
-      keepalive: true,
-    }).catch(() => {});
+    trackCatalogVisit({
+      api,
+      site: isResellerHost ? 'reseller' : 'grosir',
+      productId: product.id,
+      productName: product.name || '',
+    });
   }, [product]);
 
   useEffect(() => {
