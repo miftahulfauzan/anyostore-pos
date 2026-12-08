@@ -972,88 +972,78 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         <div className="catalog-drawer-backdrop" role="dialog" aria-modal="true" aria-label="Menu katalog" onClick={() => setDrawerOpen(false)}>
           <aside className="catalog-drawer-panel" onClick={(e) => e.stopPropagation()}>
             <div className="catalog-drawer-head">
-              <div className="catalog-drawer-brand-wrap">
-                <span className="catalog-drawer-brand">{brandName.toUpperCase()}</span>
-                <span className="catalog-drawer-sub">{wholesaleCopy ? 'Katalog Grosir' : 'Katalog Reseller'}</span>
-              </div>
+              <span aria-hidden="true" />
+              <span className="catalog-drawer-brand">{brandName.toUpperCase()}</span>
               <button type="button" className="catalog-icon-btn catalog-drawer-close" onClick={() => setDrawerOpen(false)} aria-label="Tutup menu">
-                <I.close style={{ width: 18, height: 18 }} />
+                <I.close style={{ width: 20, height: 20 }} />
               </button>
             </div>
             <div className="catalog-drawer-body">
-              <section className="catalog-drawer-section">
-                <div className="catalog-drawer-label">Kategori Produk</div>
-                <div className="catalog-drawer-list">
+              <nav className="catalog-drawer-primary" aria-label="Kategori produk">
+                <button
+                  type="button"
+                  className={`catalog-drawer-item${!cat ? ' active' : ''}`}
+                  onClick={() => { selectCategory(''); setDrawerOpen(false); }}
+                >
+                  <span>SEMUA KOLEKSI</span>
+                  <I.chevR className="catalog-drawer-chev" aria-hidden="true" />
+                </button>
+                {categoryGroups.map((category) => (
                   <button
                     type="button"
-                    className={`catalog-drawer-item${!cat ? ' active' : ''}`}
-                    onClick={() => { selectCategory(''); setDrawerOpen(false); }}
+                    key={category.key}
+                    className={`catalog-drawer-item${category.key === cat ? ' active' : ''}`}
+                    onClick={() => { selectCategory(category.key); setDrawerOpen(false); }}
                   >
-                    <span>Semua Koleksi</span>
+                    <span>{category.label.toUpperCase()}</span>
                     <I.chevR className="catalog-drawer-chev" aria-hidden="true" />
                   </button>
-                  {categoryGroups.map((category) => (
-                    <button
-                      type="button"
-                      key={category.key}
-                      className={`catalog-drawer-item${category.key === cat ? ' active' : ''}`}
-                      onClick={() => { selectCategory(category.key); setDrawerOpen(false); }}
-                    >
-                      <span>{category.label}</span>
-                      <I.chevR className="catalog-drawer-chev" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              {hasLowStockGroup && (
-                <section className="catalog-drawer-section">
-                  <div className="catalog-drawer-label">Ketersediaan Stok</div>
-                  <div className="catalog-drawer-seg" role="group" aria-label="Kelompok stok">
-                    <button type="button" className={`catalog-drawer-seg-btn${!showLowStock ? ' active' : ''}`} onClick={() => { changeStockGroup(false); setDrawerOpen(false); }}>
-                      Stok tersedia
-                    </button>
-                    <button type="button" className={`catalog-drawer-seg-btn${showLowStock ? ' active' : ''}`} onClick={() => { changeStockGroup(true); setDrawerOpen(false); }}>
-                      Stok kurang
-                    </button>
-                  </div>
-                </section>
-              )}
-
-              <section className="catalog-drawer-section">
-                <div className="catalog-drawer-label">Layanan &amp; Akun</div>
-                <div className="catalog-drawer-list">
-                  {isResellerOrder && (
-                    <>
-                      <a href={buyerAccount ? '/akun' : '/masuk'} className="catalog-drawer-item">
-                        <span>{buyerAccount ? 'Akun Saya' : 'Masuk Reseller'}</span>
-                        <I.chevR className="catalog-drawer-chev" aria-hidden="true" />
-                      </a>
-                      <a href="/lacak" className="catalog-drawer-item">
-                        <span>Lacak Pesanan</span>
-                        <I.chevR className="catalog-drawer-chev" aria-hidden="true" />
-                      </a>
-                    </>
-                  )}
-                  <button type="button" className="catalog-drawer-item" onClick={() => { setDrawerOpen(false); setCartStep('cart'); setCartOpen(true); }}>
-                    <span>Keranjang Belanja</span>
-                    {cartPcs > 0 ? <span className="catalog-drawer-pill">{cartPcs} pcs</span> : <I.chevR className="catalog-drawer-chev" aria-hidden="true" />}
+                ))}
+                {hasLowStockGroup && (
+                  <button
+                    type="button"
+                    className={`catalog-drawer-item${showLowStock ? ' active' : ''}`}
+                    onClick={() => { changeStockGroup(!showLowStock); setDrawerOpen(false); }}
+                  >
+                    <span>{showLowStock ? 'STOK TERSEDIA' : 'STOK KURANG'}</span>
                   </button>
-                  <a href="/faq" className="catalog-drawer-item">
-                    <span>FAQ &amp; Cara Pesan</span>
-                    <I.chevR className="catalog-drawer-chev" aria-hidden="true" />
-                  </a>
-                </div>
-              </section>
-            </div>
-            {waPhones.length > 0 && (
-              <div className="catalog-drawer-foot">
-                <button type="button" className="catalog-drawer-wa" onClick={() => { setDrawerOpen(false); pickWa(''); }}>
-                  <I.chat style={{ width: 17, height: 17 }} aria-hidden="true" />
-                  <span>Chat Admin WhatsApp</span>
+                )}
+              </nav>
+
+              <div className="catalog-drawer-divider" />
+
+              <nav className="catalog-drawer-secondary" aria-label="Layanan dan akun">
+                {isResellerOrder && (
+                  <>
+                    <a href="/lacak" className="catalog-drawer-subitem">Lacak Pesanan</a>
+                    <a href={buyerAccount ? '/akun' : '/masuk'} className="catalog-drawer-subitem">
+                      {buyerAccount ? 'Akun Saya' : 'Masuk Reseller'}
+                    </a>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="catalog-drawer-subitem"
+                  onClick={() => { setDrawerOpen(false); setCartStep('cart'); setCartOpen(true); }}
+                >
+                  Keranjang Belanja{cartPcs > 0 ? ` (${cartPcs})` : ''}
                 </button>
-              </div>
-            )}
+                <a href="/faq" className="catalog-drawer-subitem">FAQ &amp; Cara Pesan</a>
+                {waPhones.length > 0 && (
+                  <button
+                    type="button"
+                    className="catalog-drawer-subitem"
+                    onClick={() => { setDrawerOpen(false); pickWa(''); }}
+                  >
+                    Chat Admin WhatsApp
+                  </button>
+                )}
+              </nav>
+            </div>
+            <div className="catalog-drawer-foot">
+              <div className="catalog-drawer-foot-cell">{wholesaleCopy ? 'Katalog Grosir' : 'Katalog Reseller'}</div>
+              <a href={`${APP_ORIGIN}/login`} className="catalog-drawer-foot-cell catalog-drawer-foot-link">Masuk Staf</a>
+            </div>
           </aside>
         </div>
       )}
@@ -1521,28 +1511,24 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .catalog-search-drawer { border-top: 1px solid var(--catalog-line); background: #f8f7f5; padding: 10px 0; }
         .catalog-search-drawer-inner { width: min(calc(100% - 24px), 1200px); margin-inline: auto; display: flex; align-items: center; gap: 8px; }
         .catalog-search-clear { min-height: 40px; padding: 0 12px; border: 1px solid var(--catalog-line); border-radius: 10px; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
-        .catalog-drawer-backdrop { position: fixed; inset: 0; z-index: 130; background: rgba(15,23,42,.45); backdrop-filter: blur(3px); display: flex; justify-content: flex-start; }
-        .catalog-drawer-panel { width: min(84vw, 320px); height: 100%; background: var(--catalog-paper); color: var(--catalog-ink); display: flex; flex-direction: column; box-shadow: 12px 0 36px rgba(0,0,0,.18); }
-        .catalog-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(14px, env(safe-area-inset-top, 0px)) 16px 14px; border-bottom: 1px solid var(--catalog-line); }
-        .catalog-drawer-brand-wrap { display: grid; gap: 2px; }
-        .catalog-drawer-brand { font-size: var(--fs-lg); font-weight: 800; letter-spacing: .12em; color: var(--catalog-ink); line-height: 1.1; }
-        .catalog-drawer-sub { font-size: var(--fs-xs); color: var(--catalog-muted); font-weight: 500; }
-        .catalog-drawer-panel button.catalog-drawer-close { justify-self: end; border: 1px solid var(--catalog-line); background: var(--catalog-paper); color: var(--catalog-ink); }
-        .catalog-drawer-body { flex: 1; overflow-y: auto; padding: 16px; display: grid; gap: 20px; align-content: start; }
-        .catalog-drawer-section { display: grid; gap: 8px; }
-        .catalog-drawer-label { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--catalog-muted); padding: 0 4px; }
-        .catalog-drawer-list { display: grid; gap: 4px; }
-        .catalog-drawer-panel button.catalog-drawer-item, .catalog-drawer-panel a.catalog-drawer-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--catalog-ink); font: inherit; font-size: var(--fs-md); font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; box-shadow: none; }
-        .catalog-drawer-panel button.catalog-drawer-item:hover, .catalog-drawer-panel a.catalog-drawer-item:hover { background: #f1f5f9; color: var(--catalog-ink); }
-        .catalog-drawer-panel button.catalog-drawer-item.active, .catalog-drawer-panel a.catalog-drawer-item.active { background: #eef3f8; color: var(--catalog-denim); font-weight: 700; box-shadow: inset 3px 0 0 var(--catalog-denim); }
-        .catalog-drawer-chev { width: 15px; height: 15px; color: var(--catalog-muted); flex-shrink: 0; }
-        .catalog-drawer-panel .catalog-drawer-item.active .catalog-drawer-chev { color: var(--catalog-denim); }
-        .catalog-drawer-pill { padding: 2px 8px; border-radius: 999px; background: var(--catalog-denim); color: #fff; font-size: var(--fs-2xs); font-weight: 700; }
-        .catalog-drawer-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: #f1f5f9; }
-        .catalog-drawer-panel button.catalog-drawer-seg-btn { min-height: 36px; padding: 6px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--catalog-muted); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
-        .catalog-drawer-panel button.catalog-drawer-seg-btn.active { background: #fff; color: var(--catalog-denim); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-        .catalog-drawer-foot { padding: 12px 16px max(16px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--catalog-line); background: var(--catalog-paper); }
-        .catalog-drawer-panel button.catalog-drawer-wa { width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--catalog-denim); color: #fff; font: inherit; font-size: var(--fs-sm); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+        .catalog-drawer-backdrop { position: fixed; inset: 0; z-index: 130; background: rgba(15,23,42,.38); display: flex; justify-content: flex-start; }
+        .catalog-drawer-panel { width: min(100vw, 390px); height: 100%; background: #fff; color: #11161b; display: flex; flex-direction: column; box-shadow: 12px 0 36px rgba(0,0,0,.16); }
+        .catalog-drawer-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 54px; padding: max(8px, env(safe-area-inset-top, 0px)) 12px 8px; border-bottom: 1px solid #e5e7eb; }
+        .catalog-drawer-brand { justify-self: center; font-size: 16px; font-weight: 800; letter-spacing: .12em; color: #11161b; }
+        .catalog-drawer-panel button.catalog-drawer-close { justify-self: end; border: 0; background: transparent; color: #11161b; }
+        .catalog-drawer-body { flex: 1; overflow-y: auto; padding: 12px 0 24px; }
+        .catalog-drawer-primary { display: grid; padding: 0 20px 10px; }
+        .catalog-drawer-panel button.catalog-drawer-item { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: #11161b; font: inherit; font-size: 15px; font-weight: 500; letter-spacing: .06em; text-align: left; cursor: pointer; box-shadow: none; }
+        .catalog-drawer-panel button.catalog-drawer-item.active { font-weight: 800; color: var(--catalog-denim); }
+        .catalog-drawer-chev { width: 16px; height: 16px; color: #11161b; flex-shrink: 0; stroke-width: 1.7; }
+        .catalog-drawer-divider { height: 1px; background: #e5e7eb; margin: 6px 0 10px; }
+        .catalog-drawer-secondary { display: grid; padding: 0 20px; }
+        .catalog-drawer-panel a.catalog-drawer-subitem, .catalog-drawer-panel button.catalog-drawer-subitem { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: #11161b; font: inherit; font-size: 15px; font-weight: 400; text-align: left; text-decoration: none; cursor: pointer; box-shadow: none; }
+        .catalog-drawer-panel a.catalog-drawer-subitem:hover, .catalog-drawer-panel button.catalog-drawer-subitem:hover { color: var(--catalog-denim); }
+        .catalog-drawer-foot { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #e5e7eb; padding-bottom: env(safe-area-inset-bottom, 0px); background: #fff; }
+        .catalog-drawer-foot-cell { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; font-size: 13px; font-weight: 500; color: #11161b; text-decoration: none; }
+        .catalog-drawer-foot-cell + .catalog-drawer-foot-cell { border-left: 1px solid #e5e7eb; }
+        .catalog-drawer-foot-link:hover { color: var(--catalog-denim); text-decoration: underline; }
         .catalog-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
         .catalog-toolbar-left, .catalog-toolbar-right { display: flex; align-items: center; gap: 8px; }
         .catalog-toolbar-right { margin-left: auto; }
