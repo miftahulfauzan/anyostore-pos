@@ -1035,13 +1035,13 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       <main id="main-content" className={catalogStyles.collection}>
         <section id="produk" aria-labelledby="catalog-title">
-          <div className={catalogStyles.heading}>
-            <div>
+          <div className="catalog-heading-grid">
+            <div className="catalog-heading-row">
               <h1 id="catalog-title">{wholesaleCopy ? 'Katalog Grosir' : 'Katalog Reseller'}</h1>
-              <p className={catalogStyles.note}>{hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model` : 'Bisa belanja satuan'}</p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               {!loading && <span className={catalogStyles.note}>{total} produk</span>}
+            </div>
+            <div className="catalog-heading-row">
+              <p className={catalogStyles.note}>{hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model` : 'Bisa belanja satuan'}</p>
               {isResellerOrder ? (
                 <a href="/lacak" className={catalogStyles.textAction}>Lacak pesanan <span aria-hidden="true">↗</span></a>
               ) : waPhones.length > 0 && (
@@ -1480,14 +1480,19 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .wa-modal-in { animation: modalIn .35s cubic-bezier(.4,0,.2,1); }
         @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
         .catalog-announcement { background: #11161b; color: #fff; font-size: var(--fs-xs); font-weight: 500; text-align: center; padding: 7px 14px; letter-spacing: -.01em; }
-        .catalog-header-bar { width: min(calc(100% - 24px), 1200px); margin-inline: auto; min-height: 56px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-        .catalog-icon-btn { position: relative; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--catalog-ink); cursor: pointer; justify-self: start; }
+        .catalog-header-bar { width: min(calc(100% - 24px), 1200px); margin-inline: auto; min-height: 54px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+        .catalog-icon-btn { position: relative; width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--catalog-ink); cursor: pointer; justify-self: start; }
+        .catalog-icon-btn svg { width: 21px; height: 21px; display: block; flex-shrink: 0; }
         .catalog-icon-btn:hover { background: rgba(25,33,39,.06); }
         .catalog-brand-center { font-size: var(--fs-lg); font-weight: 800; letter-spacing: .12em; color: var(--catalog-ink); text-decoration: none; white-space: nowrap; justify-self: center; }
-        .catalog-header-actions { display: flex; align-items: center; justify-self: end; gap: 6px; }
-        .catalog-header-link { font-size: var(--fs-sm); font-weight: 700; color: var(--catalog-denim); text-decoration: none; padding: 0 6px; white-space: nowrap; }
+        .catalog-header-actions { display: flex; align-items: center; justify-self: end; gap: 4px; }
+        .catalog-header-link { font-size: var(--fs-sm); font-weight: 700; color: var(--catalog-denim); text-decoration: none; padding: 0 8px; white-space: nowrap; }
         .catalog-header-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-        .catalog-cart-badge { position: absolute; top: 4px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #c92a2a; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
+        .catalog-cart-badge { position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #c92a2a; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
+        .catalog-heading-grid { display: grid; gap: 4px; margin-bottom: 14px; }
+        .catalog-heading-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+        .catalog-heading-row h1 { margin: 0; color: var(--catalog-ink); font-size: clamp(var(--fs-xl), 3vw, 34px); font-weight: 700; line-height: 1.15; letter-spacing: -.045em; }
+        .catalog-heading-row p { margin: 0; }
         .catalog-search-drawer { border-top: 1px solid var(--catalog-line); background: #f8f7f5; padding: 10px 0; }
         .catalog-search-drawer-inner { width: min(calc(100% - 24px), 1200px); margin-inline: auto; display: flex; align-items: center; gap: 8px; }
         .catalog-search-clear { min-height: 40px; padding: 0 12px; border: 1px solid var(--catalog-line); border-radius: 10px; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
@@ -1506,9 +1511,10 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .catalog-stock-pills { display: inline-flex; gap: 6px; }
         .catalog-stock-pill { min-height: 32px; padding: 0 11px; border: 1px solid var(--catalog-line); border-radius: 999px; background: var(--catalog-paper); color: var(--catalog-muted); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
         .catalog-stock-pill.active { border-color: var(--catalog-denim); background: var(--catalog-denim); color: #fff; }
-        .catalog-view-toggle { display: none; align-items: center; padding: 2px; border-radius: 999px; background: #f1f2f4; border: 1px solid var(--catalog-line); }
-        .catalog-view-btn { width: 32px; height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--catalog-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-        .catalog-view-btn.active { background: var(--catalog-ink); color: #fff; }
+        .catalog-view-toggle { display: none; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: #f1f2f4; border: 1px solid var(--catalog-line); }
+        .catalog-view-btn { width: 32px; height: 28px; min-width: 32px; min-height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #535c64; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+        .catalog-view-btn svg { width: 14px; height: 14px; display: block; flex-shrink: 0; }
+        .catalog-view-btn.active { background: #192127; color: #fff; }
         .product-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 18px; border-bottom: 1px solid var(--catalog-line); margin-bottom: 10px; }
         .category-strip { display: flex; flex: 1 1 260px; min-width: 0; gap: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
         .category-chip { flex: 0 0 auto; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--catalog-muted); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
@@ -1522,6 +1528,7 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .catalog-sort { width: 136px; padding: 0 8px; }
         .catalog-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 32px; }
         @media (max-width: 680px) {
+          .catalog-header-link { display: none; }
           .catalog-view-toggle { display: inline-flex; }
           .catalog-fields { order: -1; width: 100%; padding-bottom: 0; }
           .catalog-search-wrap { flex: 1; }
