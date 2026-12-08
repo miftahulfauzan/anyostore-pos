@@ -24,11 +24,32 @@ function readPreferences(storage) {
     return {
       collapsed: storage.getItem('pos_sidebar_collapsed') === 'true',
       theme: storage.getItem('pos_theme') === 'dark' ? 'dark' : 'light',
-      brandTheme: ['blue', 'green', 'purple', 'teal', 'rose', 'amber', 'slate', 'indigo'].includes(brand) ? brand : '',
+      brandTheme: ['blue', 'ocean', 'cyan', 'teal', 'green', 'olive', 'indigo', 'purple', 'rose', 'crimson', 'sunset', 'amber', 'mocha', 'slate', 'custom'].includes(brand) ? brand : '',
       motion: resolveMotion(storage.getItem('pos_motion')),
     };
   } catch {
     return { collapsed: false, theme: 'light', brandTheme: '', motion: resolveMotion('') };
+  }
+}
+
+function readBrandAppearance(storage) {
+  const validHex = (val) => typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim()) ? val.trim().toLowerCase() : '';
+  try {
+    const sidebarStyle = storage.getItem('pos_brand_sidebar_style') === 'solid' ? 'solid' : 'gradient';
+    let custom = null;
+    const rawCustom = storage.getItem('pos_brand_custom');
+    if (rawCustom) {
+      const parsed = JSON.parse(rawCustom);
+      if (parsed && typeof parsed === 'object') {
+        const button = validHex(parsed.button);
+        const sidebarTop = validHex(parsed.sidebarTop);
+        const sidebarBottom = validHex(parsed.sidebarBottom);
+        if (button || sidebarTop || sidebarBottom) custom = { button, sidebarTop, sidebarBottom };
+      }
+    }
+    return { sidebarStyle, custom };
+  } catch {
+    return { sidebarStyle: 'gradient', custom: null };
   }
 }
 
@@ -40,10 +61,24 @@ function applyPreferences(preferences, element) {
   if (preferences.brandTheme) element.dataset.theme = preferences.brandTheme;
 }
 
+function applyBrandAppearance(appearance, element) {
+  if (!element) return;
+  element.dataset.sidebarStyle = appearance?.sidebarStyle === 'solid' ? 'solid' : 'gradient';
+  const custom = appearance?.custom;
+  if (element.style && typeof element.style.setProperty === 'function') {
+    if (custom?.button) element.style.setProperty('--custom-action-bg', custom.button);
+    else element.style.removeProperty('--custom-action-bg');
+    if (custom?.sidebarTop) element.style.setProperty('--custom-sidebar-top', custom.sidebarTop);
+    else element.style.removeProperty('--custom-sidebar-top');
+    if (custom?.sidebarBottom) element.style.setProperty('--custom-sidebar-bottom', custom.sidebarBottom);
+    else element.style.removeProperty('--custom-sidebar-bottom');
+  }
+}
+
 // Same validated defaults during HTML parsing and hydration. No user data is
 // interpolated into this script and storage failure must not block rendering.
 // Helper ikut diserialisasi karena readPreferences memakainya.
-const preferencesScript = `try{const prefersReducedMotion=${prefersReducedMotion.toString()};const resolveMotion=${resolveMotion.toString()};const readPreferences=${readPreferences.toString()};const applyPreferences=${applyPreferences.toString()};applyPreferences(readPreferences(localStorage),document.documentElement)}catch(e){}`;
+const preferencesScript = `try{const prefersReducedMotion=${prefersReducedMotion.toString()};const resolveMotion=${resolveMotion.toString()};const readPreferences=${readPreferences.toString()};const readBrandAppearance=${readBrandAppearance.toString()};const applyPreferences=${applyPreferences.toString()};const applyBrandAppearance=${applyBrandAppearance.toString()};applyPreferences(readPreferences(localStorage),document.documentElement);applyBrandAppearance(readBrandAppearance(localStorage),document.documentElement)}catch(e){}`;
 
 function createSessionLoader(fetchSession) {
   let pending;
@@ -110,7 +145,9 @@ module.exports = {
   MOTION_MODES,
   resolveMotion,
   readPreferences,
+  readBrandAppearance,
   applyPreferences,
+  applyBrandAppearance,
   preferencesScript,
   createSessionLoader,
   createRequestSequence,

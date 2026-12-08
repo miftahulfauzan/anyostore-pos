@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppShell from '../components/AppShell';
+import { applyBrandAppearance } from '../components/app-state.cjs';
 import { useAppSession } from '../components/AppStateProvider';
 import SafeImage from '../components/SafeImage';
 import { localDateString } from '../lib/local-date';
 import { RECEIPT_SAMPLE, isOn, receiptPreviewRows } from '../lib/receipt-template';
-import { THEME_OPTIONS } from '../lib/themes.cjs';
+import { DEFAULT_CUSTOM_THEME, THEME_OPTIONS, normalizeSidebarStyle, sanitizeHexColor } from '../lib/themes.cjs';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const headers = () => ({ 'Content-Type': 'application/json' });
@@ -448,20 +449,74 @@ export default function StoreSettingsPage() {
     }, 'Aturan landing tersimpan.');
   }
 
+  function currentCustomTheme(nextForm = form) {
+    return {
+      button: sanitizeHexColor(nextForm.theme_custom_button, DEFAULT_CUSTOM_THEME.button),
+      sidebarTop: sanitizeHexColor(nextForm.theme_custom_sidebar_top, DEFAULT_CUSTOM_THEME.sidebarTop),
+      sidebarBottom: sanitizeHexColor(nextForm.theme_custom_sidebar_bottom, DEFAULT_CUSTOM_THEME.sidebarBottom),
+    };
+  }
+
+  function previewAppearance(nextForm) {
+    if (typeof document === 'undefined') return;
+    const themeId = nextForm.theme || 'blue';
+    const sidebarStyle = normalizeSidebarStyle(nextForm.theme_sidebar_style);
+    document.documentElement.dataset.theme = themeId;
+    applyBrandAppearance({ sidebarStyle, custom: currentCustomTheme(nextForm) }, document.documentElement);
+  }
+
   function selectThemePreview(themeId) {
+    const nextForm = { ...form, theme: themeId };
     set('theme', themeId);
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.theme = themeId;
-    }
+    previewAppearance(nextForm);
+  }
+
+  function selectSidebarStylePreview(style) {
+    const normalized = normalizeSidebarStyle(style);
+    const nextForm = { ...form, theme_sidebar_style: normalized };
+    set('theme_sidebar_style', normalized);
+    previewAppearance(nextForm);
+  }
+
+  function updateCustomColor(field, value) {
+    const nextForm = { ...form, theme: 'custom', [field]: value };
+    setForm(nextForm);
+    previewAppearance(nextForm);
+  }
+
+  function copyPresetToCustom(presetId) {
+    const preset = THEME_OPTIONS.find((item) => item.id === presetId) || THEME_OPTIONS[0];
+    const nextForm = {
+      ...form,
+      theme: 'custom',
+      theme_custom_button: preset.button,
+      theme_custom_sidebar_top: preset.sidebarTop,
+      theme_custom_sidebar_bottom: preset.sidebarBottom,
+    };
+    setForm(nextForm);
+    previewAppearance(nextForm);
   }
 
   async function saveTheme() {
     const theme = form.theme || 'blue';
-    const label = THEME_OPTIONS.find((item) => item.id === theme)?.label || theme;
-    await save({ theme }, `Tema ${label} tersimpan untuk ${store.name || 'toko ini'}.`);
+    const sidebarStyle = normalizeSidebarStyle(form.theme_sidebar_style);
+    const custom = currentCustomTheme();
+    const label = theme === 'custom' ? 'Kustom' : (THEME_OPTIONS.find((item) => item.id === theme)?.label || theme);
+    await save({
+      theme,
+      theme_sidebar_style: sidebarStyle,
+      theme_custom_button: custom.button,
+      theme_custom_sidebar_top: custom.sidebarTop,
+      theme_custom_sidebar_bottom: custom.sidebarBottom,
+    }, `Tema ${label} (${sidebarStyle === 'solid' ? 'Solid' : 'Gradasi'}) tersimpan untuk ${store.name || 'toko ini'}.`);
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem('pos_brand_theme', theme); } catch { /* Storage is optional. */ }
+      applyBrandAppearance({ sidebarStyle, custom }, document.documentElement);
+      try {
+        localStorage.setItem('pos_brand_theme', theme);
+        localStorage.setItem('pos_brand_sidebar_style', sidebarStyle);
+        localStorage.setItem('pos_brand_custom', JSON.stringify(custom));
+      } catch { /* Storage is optional. */ }
     }
   }
 
@@ -773,46 +828,165 @@ export default function StoreSettingsPage() {
         </form>
       )}
 
-      {!loading && tab === 'tema' && (
-        <form className="panel" onSubmit={(event) => { event.preventDefault(); saveTheme(); }}>
-          <h2>Tema &amp; tampilan</h2>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Pilih palet warna untuk sidebar navigasi dan tombol aksi utama. Klik salah satu tema untuk melihat pratinjau langsung, lalu simpan.
-          </p>
-          <div className="theme-picker-grid" role="radiogroup" aria-label="Pilihan tema tampilan">
-            {THEME_OPTIONS.map((option) => {
-              const selected = (form.theme || 'blue') === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  className={`theme-picker-card${selected ? ' is-selected' : ''}`}
-                  onClick={() => selectThemePreview(option.id)}
-                >
-                  <span className="theme-picker-preview" aria-hidden="true">
-                    <span
-                      className="theme-picker-sidebar-swatch"
-                      style={{ background: `linear-gradient(180deg, ${option.sidebarTop} 0%, ${option.sidebarBottom} 100%)` }}
-                    />
-                    <span className="theme-picker-surface-swatch">
-                      <span className="theme-picker-button-swatch" style={{ background: option.button }}>Tombol</span>
+      {!loading && tab === 'tema' && (() => {
+        const activeTheme = form.theme || 'blue';
+        const sidebarStyle = normalizeSidebarStyle(form.theme_sidebar_style);
+        const custom = currentCustomTheme();
+        return (
+          <form className="panel" onSubmit={(event) => { event.preventDefault(); saveTheme(); }}>
+            <h2>Tema &amp; tampilan</h2>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Atur gaya sidebar (gradasi atau solid), pilih dari 14 tema siap pakai, atau buat warna kustom sendiri. Klik opsi apa saja untuk melihat pratinjau langsung, lalu simpan.
+            </p>
+            <div className="theme-sidebar-style-row">
+              <div className="theme-sidebar-style-copy">
+                <strong>Gaya latar sidebar</strong>
+                <small>Berlaku untuk semua pilihan tema preset maupun kustom.</small>
+              </div>
+              <div className="theme-sidebar-style-switch" role="group" aria-label="Gaya latar sidebar">
+                {[['gradient', 'Gradasi'], ['solid', 'Solid']].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={sidebarStyle === value}
+                    className={`theme-sidebar-style-btn${sidebarStyle === value ? ' is-active' : ''}`}
+                    onClick={() => selectSidebarStylePreview(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="theme-picker-grid" role="radiogroup" aria-label="Pilihan tema tampilan">
+              {THEME_OPTIONS.map((option) => {
+                const selected = activeTheme === option.id;
+                const sidebarBackground = sidebarStyle === 'solid'
+                  ? option.sidebarTop
+                  : `linear-gradient(180deg, ${option.sidebarTop} 0%, ${option.sidebarBottom} 100%)`;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`theme-picker-card${selected ? ' is-selected' : ''}`}
+                    onClick={() => selectThemePreview(option.id)}
+                  >
+                    <span className="theme-picker-preview" aria-hidden="true">
+                      <span className="theme-picker-sidebar-swatch" style={{ background: sidebarBackground }} />
+                      <span className="theme-picker-surface-swatch">
+                        <span className="theme-picker-button-swatch" style={{ background: option.button }}>Tombol</span>
+                      </span>
                     </span>
+                    <span className="theme-picker-meta">
+                      <strong>{option.label}</strong>
+                      <small>{option.description}</small>
+                    </span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activeTheme === 'custom'}
+                className={`theme-picker-card${activeTheme === 'custom' ? ' is-selected' : ''}`}
+                onClick={() => selectThemePreview('custom')}
+              >
+                <span className="theme-picker-preview" aria-hidden="true">
+                  <span
+                    className="theme-picker-sidebar-swatch"
+                    style={{
+                      background: sidebarStyle === 'solid'
+                        ? custom.sidebarTop
+                        : `linear-gradient(180deg, ${custom.sidebarTop} 0%, ${custom.sidebarBottom} 100%)`,
+                    }}
+                  />
+                  <span className="theme-picker-surface-swatch">
+                    <span className="theme-picker-button-swatch" style={{ background: custom.button }}>Kustom</span>
                   </span>
-                  <span className="theme-picker-meta">
-                    <strong>{option.label}</strong>
-                    <small>{option.description}</small>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="form-actions">
-            <button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : `Simpan tema untuk ${store.name || 'toko ini'}`}</button>
-          </div>
-        </form>
-      )}
+                </span>
+                <span className="theme-picker-meta">
+                  <strong>Kustom (Pilih Sendiri)</strong>
+                  <small>Atur warna tombol dan sidebar sesuka Anda.</small>
+                </span>
+              </button>
+            </div>
+
+            {activeTheme === 'custom' && (
+              <div className="theme-custom-panel">
+                <div className="theme-custom-head">
+                  <h3>Kustomisasi warna</h3>
+                  <button type="button" className="secondary" onClick={() => copyPresetToCustom('blue')}>
+                    Reset ke Denim
+                  </button>
+                </div>
+                <div className="theme-custom-grid">
+                  <label className="theme-color-field">
+                    <span>Warna tombol utama</span>
+                    <span className="theme-color-inputs">
+                      <input
+                        type="color"
+                        value={custom.button}
+                        aria-label="Pilih warna tombol utama"
+                        onChange={(event) => updateCustomColor('theme_custom_button', event.target.value)}
+                      />
+                      <input
+                        type="text"
+                        value={form.theme_custom_button ?? custom.button}
+                        maxLength={7}
+                        placeholder="#1e3a5f"
+                        onChange={(event) => updateCustomColor('theme_custom_button', event.target.value)}
+                      />
+                    </span>
+                  </label>
+                  <label className="theme-color-field">
+                    <span>{sidebarStyle === 'solid' ? 'Warna sidebar (solid)' : 'Warna sidebar atas'}</span>
+                    <span className="theme-color-inputs">
+                      <input
+                        type="color"
+                        value={custom.sidebarTop}
+                        aria-label="Pilih warna sidebar atas"
+                        onChange={(event) => updateCustomColor('theme_custom_sidebar_top', event.target.value)}
+                      />
+                      <input
+                        type="text"
+                        value={form.theme_custom_sidebar_top ?? custom.sidebarTop}
+                        maxLength={7}
+                        placeholder="#22456e"
+                        onChange={(event) => updateCustomColor('theme_custom_sidebar_top', event.target.value)}
+                      />
+                    </span>
+                  </label>
+                  {sidebarStyle === 'gradient' && (
+                    <label className="theme-color-field">
+                      <span>Warna sidebar bawah (gradasi)</span>
+                      <span className="theme-color-inputs">
+                        <input
+                          type="color"
+                          value={custom.sidebarBottom}
+                          aria-label="Pilih warna sidebar bawah"
+                          onChange={(event) => updateCustomColor('theme_custom_sidebar_bottom', event.target.value)}
+                        />
+                        <input
+                          type="text"
+                          value={form.theme_custom_sidebar_bottom ?? custom.sidebarBottom}
+                          maxLength={7}
+                          placeholder="#182c49"
+                          onChange={(event) => updateCustomColor('theme_custom_sidebar_bottom', event.target.value)}
+                        />
+                      </span>
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="form-actions">
+              <button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : `Simpan tema untuk ${store.name || 'toko ini'}`}</button>
+            </div>
+          </form>
+        );
+      })()}
 
       {!loading && tab === 'identitas' && (
         <>

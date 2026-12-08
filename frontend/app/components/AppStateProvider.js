@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { usePathname } from 'next/navigation';
 import {
   applyPreferences,
+  applyBrandAppearance,
+  readBrandAppearance,
   createSessionLoader,
   createUnsavedWorkRegistry,
   normalizeActiveBranchId,
@@ -113,8 +115,20 @@ export default function AppStateProvider({ children }) {
         settingsLoaded.current = true;
         fetch(`${api}/settings`).then((r) => r.ok ? r.json() : null).then((body) => {
           if (current !== generation.current) return;
-          const brandTheme = body?.data?.theme;
-          if (!['blue', 'green', 'purple', 'teal', 'rose', 'amber', 'slate', 'indigo'].includes(brandTheme)) return;
+          const settingsData = body?.data || {};
+          const brandTheme = settingsData.theme;
+          const sidebarStyle = settingsData.theme_sidebar_style === 'solid' ? 'solid' : 'gradient';
+          const custom = {
+            button: /^#[0-9a-fA-F]{6}$/.test(String(settingsData.theme_custom_button || '')) ? String(settingsData.theme_custom_button).toLowerCase() : '',
+            sidebarTop: /^#[0-9a-fA-F]{6}$/.test(String(settingsData.theme_custom_sidebar_top || '')) ? String(settingsData.theme_custom_sidebar_top).toLowerCase() : '',
+            sidebarBottom: /^#[0-9a-fA-F]{6}$/.test(String(settingsData.theme_custom_sidebar_bottom || '')) ? String(settingsData.theme_custom_sidebar_bottom).toLowerCase() : '',
+          };
+          applyBrandAppearance({ sidebarStyle, custom }, document.documentElement);
+          try {
+            localStorage.setItem('pos_brand_sidebar_style', sidebarStyle);
+            localStorage.setItem('pos_brand_custom', JSON.stringify(custom));
+          } catch { /* Storage is optional. */ }
+          if (!['blue', 'ocean', 'cyan', 'teal', 'green', 'olive', 'indigo', 'purple', 'rose', 'crimson', 'sunset', 'amber', 'mocha', 'slate', 'custom'].includes(brandTheme)) return;
           document.documentElement.dataset.theme = brandTheme;
           try { localStorage.setItem('pos_brand_theme', brandTheme); } catch { /* Storage is optional. */ }
           setPreferences((previous) => ({ ...previous, brandTheme }));
