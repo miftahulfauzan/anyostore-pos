@@ -5,7 +5,7 @@ import { marketplaceLinks, showMarketplaceOnCards } from './lib/marketplace';
 import { ShopeeMark, TikTokMark } from './lib/brand-icons';
 import SafeImage from './components/SafeImage';
 import TurnstileWidget from './components/TurnstileWidget';
-import { APP_ORIGIN, CatalogFooter, CatalogHeader } from './catalog/CatalogChrome';
+import { APP_ORIGIN, CatalogFooter } from './catalog/CatalogChrome';
 import { catalogApi as api, catalogPhotoSrc, catalogThumbSrc, photoStyle } from './catalog/photo';
 import { trackCatalogVisit } from './catalog/visit-tracker';
 import { dominantImageColor } from './catalog/dominant-color';
@@ -32,6 +32,9 @@ const I = {
   plus: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 5v14M5 12h14" /></svg>),
   minus: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12h14" /></svg>),
   close: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M18 6 6 18M6 6l12 12" /></svg>),
+  menu: (p) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" {...p}><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="14" y2="17" /></svg>),
+  gridView: (p) => (<svg viewBox="0 0 16 16" fill="currentColor" {...p}><rect x="1" y="1" width="6" height="6" rx="1.2" /><rect x="9" y="1" width="6" height="6" rx="1.2" /><rect x="1" y="9" width="6" height="6" rx="1.2" /><rect x="9" y="9" width="6" height="6" rx="1.2" /></svg>),
+  oneView: (p) => (<svg viewBox="0 0 16 16" fill="currentColor" {...p}><rect x="1.5" y="2" width="13" height="5" rx="1.5" /><rect x="1.5" y="9" width="13" height="5" rx="1.5" /></svg>),
 };
 
 function waLink(phone, text) {
@@ -316,6 +319,16 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [cat, setCat] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('one');
+  const searchInputRef = useRef(null);
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setDrawerOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
   const [pendingUrlCat, setPendingUrlCat] = useState('');
   const categoryGroups = useMemo(() => {
     const groups = new Map();
@@ -890,15 +903,135 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   return (
     <div className={catalogStyles.page}>
       {stockNotice && <div role="status" aria-live="polite" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 160, width: 'min(520px, calc(100% - 32px))', padding: '12px 16px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', fontSize: 14, fontWeight: 700, boxShadow: '0 8px 24px rgba(15,23,42,.16)' }}>{stockNotice}</div>}
-      <CatalogHeader home brandName={brandName}>
-        {isResellerOrder && <a className={catalogStyles.desktopTool} href={buyerAccount ? '/akun' : '/masuk'}>{buyerAccount ? 'Akun Saya' : 'Masuk'}</a>}
-        <a href="/faq" className={catalogStyles.textAction}>FAQ</a>
-        <button type="button" onClick={() => { setCartStep('cart'); setCartOpen(true); }} className={catalogStyles.cartButton} aria-label="Buka keranjang">
-          <I.cart aria-hidden="true" />
-          <span aria-hidden="true">{cartPcs}</span>
-          <span className="sr-only" role="status">{cartPcs} pcs di keranjang</span>
-        </button>
-      </CatalogHeader>
+      <div className="catalog-announcement">
+        {hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model · Pengiriman ke seluruh Indonesia` : 'Bisa beli satuan · Pengiriman ke seluruh Indonesia'}
+      </div>
+      <header className={catalogStyles.header}>
+        <div className="catalog-header-bar">
+          <button type="button" className="catalog-icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Buka menu kategori dan navigasi">
+            <I.menu style={{ width: 20, height: 20 }} aria-hidden="true" />
+          </button>
+          <a className="catalog-brand-center" href="/" aria-label={`Beranda ${brandName}`}>
+            {brandName.toUpperCase()}
+          </a>
+          <div className="catalog-header-actions">
+            {isResellerOrder && (
+              <a className={`${catalogStyles.desktopTool} catalog-header-link`} href={buyerAccount ? '/akun' : '/masuk'}>
+                {buyerAccount ? 'Akun Saya' : 'Masuk'}
+              </a>
+            )}
+            <a href="/faq" className={`${catalogStyles.desktopTool} catalog-header-link`}>FAQ</a>
+            <button
+              type="button"
+              className="catalog-icon-btn"
+              onClick={() => {
+                setSearchOpen((open) => {
+                  const next = !open;
+                  if (next) setTimeout(() => searchInputRef.current?.focus(), 40);
+                  return next;
+                });
+              }}
+              aria-label="Cari produk"
+              aria-expanded={searchOpen || Boolean(q)}
+            >
+              <I.search style={{ width: 19, height: 19 }} aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => { setCartStep('cart'); setCartOpen(true); }} className="catalog-icon-btn catalog-cart-trigger" aria-label="Buka keranjang">
+              <I.cart style={{ width: 19, height: 19 }} aria-hidden="true" />
+              {cartPcs > 0 && <span className="catalog-cart-badge" aria-hidden="true">{cartPcs}</span>}
+              <span className="sr-only" role="status">{cartPcs} pcs di keranjang</span>
+            </button>
+          </div>
+        </div>
+        {(searchOpen || q) && (
+          <div className="catalog-search-drawer">
+            <div className="catalog-search-drawer-inner">
+              <div className="catalog-search-wrap" style={{ flex: 1 }}>
+                <I.search className="catalog-search-icon" aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  className="public-catalog-search"
+                  aria-label="Cari produk"
+                  placeholder="Cari model denim, tunik, kemeja..."
+                  value={q}
+                  onChange={(e) => { setQ(e.target.value); setPage(1); }}
+                />
+              </div>
+              {q && (
+                <button type="button" className="catalog-search-clear" onClick={() => { setQ(''); setPage(1); }}>
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </header>
+
+      {drawerOpen && (
+        <div className="catalog-drawer-backdrop" role="dialog" aria-modal="true" aria-label="Menu katalog" onClick={() => setDrawerOpen(false)}>
+          <aside className="catalog-drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="catalog-drawer-head">
+              <span className="catalog-brand-center">{brandName.toUpperCase()}</span>
+              <button type="button" className="catalog-icon-btn" onClick={() => setDrawerOpen(false)} aria-label="Tutup menu">
+                <I.close style={{ width: 18, height: 18 }} />
+              </button>
+            </div>
+            <div className="catalog-drawer-body">
+              <div className="catalog-drawer-label">Kategori</div>
+              <div className="catalog-drawer-list">
+                <button
+                  type="button"
+                  className={`catalog-drawer-item${!cat ? ' active' : ''}`}
+                  onClick={() => { selectCategory(''); setDrawerOpen(false); }}
+                >
+                  Semua Koleksi
+                </button>
+                {categoryGroups.map((category) => (
+                  <button
+                    type="button"
+                    key={category.key}
+                    className={`catalog-drawer-item${category.key === cat ? ' active' : ''}`}
+                    onClick={() => { selectCategory(category.key); setDrawerOpen(false); }}
+                  >
+                    {category.label}
+                  </button>
+                ))}
+              </div>
+
+              {hasLowStockGroup && (
+                <>
+                  <div className="catalog-drawer-label" style={{ marginTop: 18 }}>Kelompok Stok</div>
+                  <div className="catalog-drawer-list">
+                    <button type="button" className={`catalog-drawer-item${!showLowStock ? ' active' : ''}`} onClick={() => { changeStockGroup(false); setDrawerOpen(false); }}>
+                      Stok tersedia
+                    </button>
+                    <button type="button" className={`catalog-drawer-item${showLowStock ? ' active' : ''}`} onClick={() => { changeStockGroup(true); setDrawerOpen(false); }}>
+                      Stok kurang
+                    </button>
+                  </div>
+                </>
+              )}
+
+              <div className="catalog-drawer-label" style={{ marginTop: 18 }}>Menu</div>
+              <div className="catalog-drawer-list">
+                {isResellerOrder && (
+                  <>
+                    <a href={buyerAccount ? '/akun' : '/masuk'} className="catalog-drawer-item">{buyerAccount ? 'Akun Saya' : 'Masuk Reseller'}</a>
+                    <a href="/lacak" className="catalog-drawer-item">Lacak Pesanan</a>
+                  </>
+                )}
+                <a href="/faq" className="catalog-drawer-item">FAQ &amp; Cara Pesan</a>
+                {waPhones.length > 0 && (
+                  <button type="button" className="catalog-drawer-item" onClick={() => { setDrawerOpen(false); pickWa(''); }}>
+                    Chat Admin WhatsApp
+                  </button>
+                )}
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
 
       <main id="main-content" className={catalogStyles.collection}>
         <section id="produk" aria-labelledby="catalog-title">
@@ -907,19 +1040,16 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
               <h1 id="catalog-title">{wholesaleCopy ? 'Katalog Grosir' : 'Katalog Reseller'}</h1>
               <p className={catalogStyles.note}>{hasMinimumOrder ? `Minimal ${minOrderQty} pcs per model` : 'Bisa belanja satuan'}</p>
             </div>
-            {isResellerOrder ? (
-              <a href="/lacak" className={catalogStyles.textAction}>Lacak pesanan <span aria-hidden="true">↗</span></a>
-            ) : waPhones.length > 0 && (
-              <button type="button" onClick={() => pickWa('')} className={catalogStyles.textAction}>Chat admin <span aria-hidden="true">↗</span></button>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {!loading && <span className={catalogStyles.note}>{total} produk</span>}
+              {isResellerOrder ? (
+                <a href="/lacak" className={catalogStyles.textAction}>Lacak pesanan <span aria-hidden="true">↗</span></a>
+              ) : waPhones.length > 0 && (
+                <button type="button" onClick={() => pickWa('')} className={catalogStyles.textAction}>Chat admin <span aria-hidden="true">↗</span></button>
+              )}
+            </div>
           </div>
 
-          {hasLowStockGroup && (
-            <div className="category-strip" role="group" aria-label="Kelompok stok">
-              <button type="button" className={`category-chip${showLowStock ? '' : ' active'}`} aria-pressed={!showLowStock} onClick={() => changeStockGroup(false)}>Stok tersedia</button>
-              <button type="button" className={`category-chip${showLowStock ? ' active' : ''}`} aria-pressed={showLowStock} onClick={() => changeStockGroup(true)}>Stok kurang</button>
-            </div>
-          )}
           <div className="product-controls">
             {categoryGroups.length > 0 && (
               <div className="category-strip" role="group" aria-label="Filter kategori">
@@ -937,18 +1067,34 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
                 ))}
               </div>
             )}
-            <div className="catalog-fields">
-              <div className="catalog-search-wrap">
-                <I.search className="catalog-search-icon" aria-hidden="true" />
-                <input type="search" className="public-catalog-search" aria-label="Cari produk" placeholder="Cari produk" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-              </div>
+          </div>
+
+          <div className="catalog-toolbar">
+            <div className="catalog-toolbar-left">
+              {hasLowStockGroup && (
+                <div className="catalog-stock-pills" role="group" aria-label="Kelompok stok">
+                  <button type="button" className={`catalog-stock-pill${showLowStock ? '' : ' active'}`} aria-pressed={!showLowStock} onClick={() => changeStockGroup(false)}>Stok tersedia</button>
+                  <button type="button" className={`catalog-stock-pill${showLowStock ? ' active' : ''}`} aria-pressed={showLowStock} onClick={() => changeStockGroup(true)}>Stok kurang</button>
+                </div>
+              )}
+            </div>
+            <div className="catalog-toolbar-right">
               <select className="catalog-sort" aria-label="Urutkan produk" value={selectedSort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
                 {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
+              <div className="catalog-view-toggle" role="group" aria-label="Tata letak produk">
+                <button type="button" className={`catalog-view-btn${viewMode === 'grid' ? ' active' : ''}`} onClick={() => setViewMode('grid')} aria-label="2 per baris" aria-pressed={viewMode === 'grid'} title="2 per baris">
+                  <I.gridView style={{ width: 13, height: 13 }} />
+                </button>
+                <button type="button" className={`catalog-view-btn${viewMode === 'one' ? ' active' : ''}`} onClick={() => setViewMode('one')} aria-label="1 per baris" aria-pressed={viewMode === 'one'} title="1 per baris">
+                  <I.oneView style={{ width: 13, height: 13 }} />
+                </button>
+              </div>
             </div>
           </div>
+
           <span className="sr-only" role="status">{loading ? 'Memuat produk' : `${total} produk ${showLowStock ? 'dengan stok kurang' : 'tersedia'}`}</span>
-          <div className={catalogStyles.grid}>
+          <div className={`${catalogStyles.grid}${viewMode === 'one' ? ` ${catalogStyles.gridOne}` : ''}`}>
             {loading && Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard-skeleton" aria-hidden="true" />)}
             {!loading && products.map((p, index) => <ProductCard key={p.id} product={p} eager={index < 4} onWa={waPhones.length ? pickWa : undefined} onAdd={showLowStock ? undefined : openPicker} inCart={countInCart(p.id)} marketplace={showMarketplaceOnCards(settings) ? marketplaceLinks(settings, p.name, p.tiktok_url) : null} />)}
           </div>
@@ -1333,7 +1479,37 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .page-btn.active { background: ${T.blue}; color: ${T.white}; border-color: ${T.blue}; box-shadow: 0 2px 8px rgba(30,58,95,.25); }
         .wa-modal-in { animation: modalIn .35s cubic-bezier(.4,0,.2,1); }
         @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-        .product-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 18px; border-bottom: 1px solid var(--catalog-line); margin-bottom: 14px; }
+        .catalog-announcement { background: #11161b; color: #fff; font-size: var(--fs-xs); font-weight: 500; text-align: center; padding: 7px 14px; letter-spacing: -.01em; }
+        .catalog-header-bar { width: min(calc(100% - 24px), 1200px); margin-inline: auto; min-height: 56px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+        .catalog-icon-btn { position: relative; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--catalog-ink); cursor: pointer; justify-self: start; }
+        .catalog-icon-btn:hover { background: rgba(25,33,39,.06); }
+        .catalog-brand-center { font-size: var(--fs-lg); font-weight: 800; letter-spacing: .12em; color: var(--catalog-ink); text-decoration: none; white-space: nowrap; justify-self: center; }
+        .catalog-header-actions { display: flex; align-items: center; justify-self: end; gap: 6px; }
+        .catalog-header-link { font-size: var(--fs-sm); font-weight: 700; color: var(--catalog-denim); text-decoration: none; padding: 0 6px; white-space: nowrap; }
+        .catalog-header-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+        .catalog-cart-badge { position: absolute; top: 4px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #c92a2a; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
+        .catalog-search-drawer { border-top: 1px solid var(--catalog-line); background: #f8f7f5; padding: 10px 0; }
+        .catalog-search-drawer-inner { width: min(calc(100% - 24px), 1200px); margin-inline: auto; display: flex; align-items: center; gap: 8px; }
+        .catalog-search-clear { min-height: 40px; padding: 0 12px; border: 1px solid var(--catalog-line); border-radius: 10px; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+        .catalog-drawer-backdrop { position: fixed; inset: 0; z-index: 130; background: rgba(15,23,42,.45); backdrop-filter: blur(3px); display: flex; justify-content: flex-start; }
+        .catalog-drawer-panel { width: min(82vw, 310px); height: 100%; background: var(--catalog-paper); color: var(--catalog-ink); display: flex; flex-direction: column; box-shadow: 12px 0 36px rgba(0,0,0,.18); }
+        .catalog-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: max(12px, env(safe-area-inset-top, 0px)) 16px 12px; border-bottom: 1px solid var(--catalog-line); }
+        .catalog-drawer-body { flex: 1; overflow-y: auto; padding: 14px 14px max(24px, env(safe-area-inset-bottom, 0px)); }
+        .catalog-drawer-label { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--catalog-muted); padding: 0 10px 6px; }
+        .catalog-drawer-list { display: grid; gap: 3px; }
+        .catalog-drawer-item { display: flex; align-items: center; width: 100%; min-height: 42px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--catalog-ink); font: inherit; font-size: var(--fs-md); font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+        .catalog-drawer-item:hover { background: #f1f5f9; }
+        .catalog-drawer-item.active { background: var(--catalog-denim); color: #fff; }
+        .catalog-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
+        .catalog-toolbar-left, .catalog-toolbar-right { display: flex; align-items: center; gap: 8px; }
+        .catalog-toolbar-right { margin-left: auto; }
+        .catalog-stock-pills { display: inline-flex; gap: 6px; }
+        .catalog-stock-pill { min-height: 32px; padding: 0 11px; border: 1px solid var(--catalog-line); border-radius: 999px; background: var(--catalog-paper); color: var(--catalog-muted); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+        .catalog-stock-pill.active { border-color: var(--catalog-denim); background: var(--catalog-denim); color: #fff; }
+        .catalog-view-toggle { display: none; align-items: center; padding: 2px; border-radius: 999px; background: #f1f2f4; border: 1px solid var(--catalog-line); }
+        .catalog-view-btn { width: 32px; height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--catalog-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+        .catalog-view-btn.active { background: var(--catalog-ink); color: #fff; }
+        .product-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 18px; border-bottom: 1px solid var(--catalog-line); margin-bottom: 10px; }
         .category-strip { display: flex; flex: 1 1 260px; min-width: 0; gap: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
         .category-chip { flex: 0 0 auto; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--catalog-muted); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
         .category-chip.active { border-color: var(--catalog-denim); color: var(--catalog-denim); font-weight: 700; }
@@ -1341,18 +1517,19 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         .catalog-fields { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; padding-bottom: 7px; }
         .catalog-search-wrap { position: relative; min-width: 0; }
         .catalog-search-icon { position: absolute; top: 50%; left: 10px; z-index: 1; width: 15px; height: 15px; color: var(--catalog-muted); transform: translateY(-50%); pointer-events: none; }
-        .public-catalog-search, .catalog-sort { height: 40px; min-width: 0; border: 1px solid var(--catalog-line); border-radius: 0; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-md); }
-        .public-catalog-search { width: 172px; padding: 0 8px 0 32px; }
-        .catalog-sort { width: 126px; padding: 0 6px; }
+        .public-catalog-search, .catalog-sort { height: 40px; min-width: 0; border: 1px solid var(--catalog-line); border-radius: 10px; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-md); }
+        .public-catalog-search { width: 100%; padding: 0 10px 0 32px; }
+        .catalog-sort { width: 136px; padding: 0 8px; }
         .catalog-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 32px; }
         @media (max-width: 680px) {
+          .catalog-view-toggle { display: inline-flex; }
           .catalog-fields { order: -1; width: 100%; padding-bottom: 0; }
           .catalog-search-wrap { flex: 1; }
           .public-catalog-search { width: 100%; font-size: max(16px, var(--fs-md)); }
-          .catalog-sort { width: 112px; }
+          .catalog-sort { width: 122px; }
           .pcard-body { padding: 10px 11px; }
-          .public-catalog-search, .catalog-sort, .pcard-add, .pcard-chat-icon { height: 44px; min-height: 44px; }
-          .pcard-chat-icon { width: 44px; height: 44px; flex-basis: 44px; }
+          .public-catalog-search, .catalog-sort, .pcard-add, .pcard-chat-icon { height: 40px; min-height: 40px; }
+          .pcard-chat-icon { width: 40px; height: 40px; flex-basis: 40px; }
           .pcard-market { gap: 4px; }
           .pcard-market-links { gap: 8px; }
           .pcard-market-text { display: none; }
