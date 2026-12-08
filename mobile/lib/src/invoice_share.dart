@@ -898,29 +898,59 @@ class _BrandIconPainter extends CustomPainter {
     // Kedua ikon memakai kotak optik sama: 20 dari 24 grid (2..22),
     // sehingga ukuran & titik tengahnya identik -> sejajar antar baris.
     if (brand == InvoiceBrandIcon.whatsapp) {
-      final bubble = Paint()..color = color;
-      canvas.drawCircle(const Offset(12, 11.6), 10, bubble);
-      final tail = Path()
-        ..moveTo(4.2, 19.4)
-        ..lineTo(2.2, 23)
-        ..lineTo(8.2, 21.2)
+      final waPath = Path()
+        ..fillType = PathFillType.evenOdd
+        // Outer speech bubble
+        ..moveTo(12.04, 2)
+        ..cubicTo(6.58, 2, 2.13, 6.45, 2.13, 11.91)
+        ..cubicTo(2.13, 13.66, 2.59, 15.36, 3.45, 16.86)
+        ..lineTo(2.05, 22)
+        ..lineTo(7.3, 20.62)
+        ..cubicTo(8.75, 21.41, 10.38, 21.83, 12.04, 21.83)
+        ..cubicTo(17.5, 21.83, 21.95, 17.38, 21.95, 11.92)
+        ..cubicTo(21.95, 9.27, 20.92, 6.78, 19.05, 4.91)
+        ..cubicTo(17.18, 3.03, 14.69, 2, 12.04, 2)
+        ..close()
+        // Inner cutout
+        ..moveTo(12.05, 20.15)
+        ..cubicTo(10.57, 20.15, 9.11, 19.75, 7.84, 19)
+        ..lineTo(7.54, 18.82)
+        ..lineTo(4.42, 19.64)
+        ..lineTo(5.25, 16.6)
+        ..lineTo(5.06, 16.29)
+        ..cubicTo(4.24, 14.98, 3.81, 13.47, 3.81, 11.91)
+        ..cubicTo(3.81, 7.37, 7.5, 3.68, 12.05, 3.68)
+        ..cubicTo(14.25, 3.68, 16.32, 4.54, 17.87, 6.09)
+        ..cubicTo(19.42, 7.65, 20.28, 9.72, 20.28, 11.92)
+        ..cubicTo(20.28, 16.46, 16.59, 20.15, 12.05, 20.15)
+        ..close()
+        // Handset silhouette
+        ..moveTo(16.56, 13.99)
+        ..cubicTo(16.31, 13.87, 15.1, 13.27, 14.87, 13.19)
+        ..cubicTo(14.64, 13.11, 14.48, 13.07, 14.31, 13.31)
+        ..cubicTo(14.15, 13.56, 13.67, 14.12, 13.53, 14.29)
+        ..cubicTo(13.39, 14.45, 13.24, 14.47, 12.99, 14.35)
+        ..cubicTo(12.74, 14.23, 11.95, 13.97, 11.01, 13.13)
+        ..cubicTo(10.28, 12.48, 9.78, 11.67, 9.64, 11.42)
+        ..cubicTo(9.5, 11.17, 9.62, 11.04, 9.75, 10.92)
+        ..cubicTo(9.86, 10.81, 10, 10.63, 10.12, 10.48)
+        ..cubicTo(10.24, 10.34, 10.29, 10.23, 10.37, 10.07)
+        ..cubicTo(10.45, 9.91, 10.41, 9.76, 10.35, 9.64)
+        ..cubicTo(10.29, 9.52, 9.79, 8.31, 9.59, 7.82)
+        ..cubicTo(9.39, 7.34, 9.18, 7.41, 9.03, 7.4)
+        ..cubicTo(8.89, 7.39, 8.72, 7.39, 8.56, 7.39)
+        ..cubicTo(8.4, 7.39, 8.13, 7.45, 7.9, 7.7)
+        ..cubicTo(7.68, 7.95, 7.04, 8.54, 7.04, 9.75)
+        ..cubicTo(7.04, 10.96, 7.92, 12.13, 8.05, 12.3)
+        ..cubicTo(8.17, 12.46, 9.79, 14.95, 12.26, 16.02)
+        ..cubicTo(12.85, 16.27, 13.31, 16.43, 13.66, 16.54)
+        ..cubicTo(14.25, 16.73, 14.79, 16.7, 15.22, 16.64)
+        ..cubicTo(15.7, 16.57, 16.69, 16.04, 16.89, 15.46)
+        ..cubicTo(17.1, 14.88, 17.1, 14.38, 17.04, 14.28)
+        ..cubicTo(16.98, 14.17, 16.81, 14.11, 16.56, 13.99)
         ..close();
-      canvas.drawPath(tail, bubble);
 
-      final handset = Paint()
-        ..color = const Color(0xFF1E3A5F)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.4
-        ..strokeCap = StrokeCap.round;
-      canvas.drawPath(
-        Path()
-          ..moveTo(8, 7.4)
-          ..quadraticBezierTo(8.4, 12.4, 13.6, 15.6),
-        handset,
-      );
-      canvas.drawLine(const Offset(7.2, 6.6), const Offset(9.2, 8.6), handset);
-      canvas.drawLine(
-          const Offset(15.4, 16.6), const Offset(13.6, 14.8), handset);
+      canvas.drawPath(waPath, Paint()..color = color);
       canvas.restore();
       return;
     }

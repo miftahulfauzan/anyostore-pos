@@ -88,35 +88,15 @@ function font(size, weight = 600) {
   return `${weight} ${size}px "Plus Jakarta Sans", "Inter", system-ui, sans-serif`;
 }
 
-function drawWhatsAppIcon(ctx, x, y, size, color, background) {
+const WHATSAPP_ICON_PATH =
+  'M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM12.05 20.15C10.57 20.15 9.11 19.75 7.84 19L7.54 18.82L4.42 19.64L5.25 16.6L5.06 16.29C4.24 14.98 3.81 13.47 3.81 11.91C3.81 7.37 7.5 3.68 12.05 3.68C14.25 3.68 16.32 4.54 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.59 20.15 12.05 20.15ZM16.56 13.99C16.31 13.87 15.1 13.27 14.87 13.19C14.64 13.11 14.48 13.07 14.31 13.31C14.15 13.56 13.67 14.12 13.53 14.29C13.39 14.45 13.24 14.47 12.99 14.35C12.74 14.23 11.95 13.97 11.01 13.13C10.28 12.48 9.78 11.67 9.64 11.42C9.5 11.17 9.62 11.04 9.75 10.92C9.86 10.81 10 10.63 10.12 10.48C10.24 10.34 10.29 10.23 10.37 10.07C10.45 9.91 10.41 9.76 10.35 9.64C10.29 9.52 9.79 8.31 9.59 7.82C9.39 7.34 9.18 7.41 9.03 7.4C8.89 7.39 8.72 7.39 8.56 7.39C8.4 7.39 8.13 7.45 7.9 7.7C7.68 7.95 7.04 8.54 7.04 9.75C7.04 10.96 7.92 12.13 8.05 12.3C8.17 12.46 9.79 14.95 12.26 16.02C12.85 16.27 13.31 16.43 13.66 16.54C14.25 16.73 14.79 16.7 15.22 16.64C15.7 16.57 16.69 16.04 16.89 15.46C17.1 14.88 17.1 14.38 17.04 14.28C16.98 14.17 16.81 14.11 16.56 13.99Z';
+
+function drawWhatsAppIcon(ctx, x, y, size, color) {
   ctx.save();
-  // gelembung putih + ekor
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x + size * 0.5, y + size * 0.47, size * 0.42, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(x + size * 0.12, y + size * 0.84);
-  ctx.lineTo(x + size * 0.03, y + size * 0.99);
-  ctx.lineTo(x + size * 0.36, y + size * 0.9);
-  ctx.closePath();
-  ctx.fill();
-  // gagang telepon (warna latar agar terlihat seperti logo WhatsApp)
-  ctx.strokeStyle = background;
-  ctx.lineWidth = size * 0.15;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x + size * 0.34, y + size * 0.34);
-  ctx.quadraticCurveTo(x + size * 0.36, y + size * 0.52, x + size * 0.62, y + size * 0.64);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + size * 0.3, y + size * 0.3);
-  ctx.lineTo(x + size * 0.4, y + size * 0.4);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + size * 0.66, y + size * 0.68);
-  ctx.lineTo(x + size * 0.58, y + size * 0.58);
-  ctx.stroke();
+  ctx.fill(new Path2D(WHATSAPP_ICON_PATH), 'evenodd');
   ctx.restore();
 }
 
