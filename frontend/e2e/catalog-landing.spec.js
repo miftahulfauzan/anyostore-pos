@@ -65,7 +65,7 @@ for (const [path, title, name] of [
   ['/grosir', 'Katalog Grosir', 'Tunik Grosir'],
   ['/reseller', 'Katalog Reseller', 'Tunik Reseller'],
 ]) {
-  for (const [width, columns] of [[1280, 4], [390, 2]]) {
+  for (const [width, columns] of [[1280, 4], [390, 1]]) {
     test(`${path} menampilkan produk di layar pertama pada lebar ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
       await page.goto(path);
@@ -90,6 +90,7 @@ for (const [path, title, name] of [
 
 test('Grosir mempertahankan pencarian dan akses keranjang dari header', async ({ page }) => {
   await page.goto('/grosir');
+  await page.getByRole('banner').getByRole('button', { name: 'Cari produk' }).click();
   await page.getByRole('searchbox', { name: 'Cari produk' }).fill('tunik');
   await expect(page.getByRole('link', { name: 'Lihat detail Tunik Grosir' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Lihat detail Kemeja Grosir' })).toHaveCount(0);
