@@ -6,6 +6,7 @@ import { useAppSession } from '../components/AppStateProvider';
 import SafeImage from '../components/SafeImage';
 import { localDateString } from '../lib/local-date';
 import { RECEIPT_SAMPLE, isOn, receiptPreviewRows } from '../lib/receipt-template';
+import { THEME_OPTIONS } from '../lib/themes.cjs';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const headers = () => ({ 'Content-Type': 'application/json' });
@@ -17,6 +18,7 @@ const mediaUrl = (path) => {
 
 const TABS = [
   { key: 'identitas', label: 'Identitas & kontak' },
+  { key: 'tema', label: 'Tema & tampilan' },
   { key: 'landing', label: 'Landing & aturan' },
   { key: 'penjualan', label: 'Penjualan & stok' },
   { key: 'struk', label: 'Struk & printer' },
@@ -29,7 +31,7 @@ const TABS = [
 ];
 
 const SETTINGS_GROUPS = [
-  { label: 'Toko', keys: ['identitas', 'landing'] },
+  { label: 'Toko', keys: ['identitas', 'tema', 'landing'] },
   { label: 'Operasional', keys: ['penjualan', 'struk', 'template'] },
   { label: 'Layanan & administrasi', keys: ['ongkir', 'pajak', 'notifikasi', 'sinkronisasi', 'administrasi'] },
 ];
@@ -446,6 +448,23 @@ export default function StoreSettingsPage() {
     }, 'Aturan landing tersimpan.');
   }
 
+  function selectThemePreview(themeId) {
+    set('theme', themeId);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = themeId;
+    }
+  }
+
+  async function saveTheme() {
+    const theme = form.theme || 'blue';
+    const label = THEME_OPTIONS.find((item) => item.id === theme)?.label || theme;
+    await save({ theme }, `Tema ${label} tersimpan untuk ${store.name || 'toko ini'}.`);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem('pos_brand_theme', theme); } catch { /* Storage is optional. */ }
+    }
+  }
+
   function saveReceipt() {
     save({
       printer_size: form.printer_size || '80',
@@ -455,7 +474,6 @@ export default function StoreSettingsPage() {
       show_cashier: form.show_cashier || 'true',
       show_barcode: form.show_barcode || 'false',
       show_qr: form.show_qr || 'false',
-      theme: form.theme || 'blue',
     }, 'Setelan struk & printer tersimpan.');
   }
 
@@ -755,6 +773,47 @@ export default function StoreSettingsPage() {
         </form>
       )}
 
+      {!loading && tab === 'tema' && (
+        <form className="panel" onSubmit={(event) => { event.preventDefault(); saveTheme(); }}>
+          <h2>Tema &amp; tampilan</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Pilih palet warna untuk sidebar navigasi dan tombol aksi utama. Klik salah satu tema untuk melihat pratinjau langsung, lalu simpan.
+          </p>
+          <div className="theme-picker-grid" role="radiogroup" aria-label="Pilihan tema tampilan">
+            {THEME_OPTIONS.map((option) => {
+              const selected = (form.theme || 'blue') === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`theme-picker-card${selected ? ' is-selected' : ''}`}
+                  onClick={() => selectThemePreview(option.id)}
+                >
+                  <span className="theme-picker-preview" aria-hidden="true">
+                    <span
+                      className="theme-picker-sidebar-swatch"
+                      style={{ background: `linear-gradient(180deg, ${option.sidebarTop} 0%, ${option.sidebarBottom} 100%)` }}
+                    />
+                    <span className="theme-picker-surface-swatch">
+                      <span className="theme-picker-button-swatch" style={{ background: option.button }}>Tombol</span>
+                    </span>
+                  </span>
+                  <span className="theme-picker-meta">
+                    <strong>{option.label}</strong>
+                    <small>{option.description}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="form-actions">
+            <button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : `Simpan tema untuk ${store.name || 'toko ini'}`}</button>
+          </div>
+        </form>
+      )}
+
       {!loading && tab === 'identitas' && (
         <>
           <form className="panel" onSubmit={(event) => { event.preventDefault(); saveIdentity(); }}>
@@ -1021,18 +1080,11 @@ export default function StoreSettingsPage() {
               </select>
             </label>
           </div>
-          <div className="two-fields">
-            <label>QR di struk
-              <select value={form.show_qr || 'false'} onChange={(event) => set('show_qr', event.target.value)}>
-                {BOOL.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-            <label>Tema tampilan
-              <select value={form.theme || 'blue'} onChange={(event) => set('theme', event.target.value)}>
-                {[['blue', 'Biru'], ['green', 'Hijau'], ['purple', 'Ungu'], ['teal', 'Toska'], ['rose', 'Merah muda'], ['amber', 'Cokelat']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-          </div>
+          <label>QR di struk
+            <select value={form.show_qr || 'false'} onChange={(event) => set('show_qr', event.target.value)}>
+              {BOOL.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan struk & printer'}</button></div>
         </form>
       )}

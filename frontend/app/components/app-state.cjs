@@ -24,7 +24,7 @@ function readPreferences(storage) {
     return {
       collapsed: storage.getItem('pos_sidebar_collapsed') === 'true',
       theme: storage.getItem('pos_theme') === 'dark' ? 'dark' : 'light',
-      brandTheme: ['green', 'blue', 'purple'].includes(brand) ? brand : '',
+      brandTheme: ['blue', 'green', 'purple', 'teal', 'rose', 'amber', 'slate', 'indigo'].includes(brand) ? brand : '',
       motion: resolveMotion(storage.getItem('pos_motion')),
     };
   } catch {

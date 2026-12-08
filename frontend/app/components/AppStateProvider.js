@@ -114,7 +114,7 @@ export default function AppStateProvider({ children }) {
         fetch(`${api}/settings`).then((r) => r.ok ? r.json() : null).then((body) => {
           if (current !== generation.current) return;
           const brandTheme = body?.data?.theme;
-          if (!['green', 'blue', 'purple'].includes(brandTheme)) return;
+          if (!['blue', 'green', 'purple', 'teal', 'rose', 'amber', 'slate', 'indigo'].includes(brandTheme)) return;
           document.documentElement.dataset.theme = brandTheme;
           try { localStorage.setItem('pos_brand_theme', brandTheme); } catch { /* Storage is optional. */ }
           setPreferences((previous) => ({ ...previous, brandTheme }));

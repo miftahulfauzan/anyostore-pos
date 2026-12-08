@@ -3,7 +3,7 @@
   "short_name": "Anyostore",
   "description": "Operasional toko dan gudang Anyostore.",
   "lang": "id-ID",
-  "start_url": "/dashboard",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

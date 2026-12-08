@@ -49,7 +49,9 @@ test('mobile dashboard date filter keeps separator aligned and apply full width'
 
 test('web app exposes an installable iOS-compatible PWA shell', () => {
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.start_url, '/dashboard');
+  assert.equal(manifest.start_url, '/login');
+  const loginPage = readIfPresent('app/login/page.js');
+  assert.match(loginPage, /if \(role === 'owner' \|\| role === 'gudang'\) return '\/dashboard';\s*return '\/pos';/);
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.theme_color, '#1E3A5F');
   assert.ok(manifest.icons.some((icon) => icon.src === '/icon.svg'));

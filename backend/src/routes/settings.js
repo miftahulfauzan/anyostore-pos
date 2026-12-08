@@ -14,7 +14,7 @@ const allowed = new Set(['allow_negative_stock','receipt_show_logo','receipt_sho
 allowed.add('catalog_min_available_stock');
 allowed.add('catalog_low_stock_mode');
 for (const key of catalogRuleValidators.keys()) allowed.add(key);
-const allowedThemes = new Set(['green', 'blue', 'purple', 'teal', 'rose', 'amber']);
+const allowedThemes = new Set(['blue', 'green', 'purple', 'teal', 'rose', 'amber', 'slate', 'indigo']);
 const dailyEmailKeys = new Set(['daily_email_enabled','daily_email_to','daily_email_from','daily_email_time','daily_email_api_url','daily_email_api_key']);
 const DEFAULT_EMAIL_API_URL = 'https://api.resend.com/emails';
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;

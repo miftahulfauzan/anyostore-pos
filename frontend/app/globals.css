@@ -10139,3 +10139,254 @@ html.dark[data-theme] .app-main .tabs button:not(.active) {
   color: var(--foreground);
   border-color: var(--border);
 }
+
+/* ========================================================================
+   Tema Warna Toko: tombol aksi utama (--action-bg) & gradasi sidebar.
+   ======================================================================== */
+html[data-theme="blue"] {
+  --action-bg: #1e3a5f;
+  --action-bg-hover: #16304f;
+  --expressive-primary: #1e3a5f;
+  --primary: #1e3a5f;
+  --ring: #1e3a5f;
+}
+html.dark[data-theme="blue"] {
+  --action-bg: #2e5d8f;
+  --action-bg-hover: #3a6ea5;
+  --expressive-primary: #2e5d8f;
+  --primary: #2e5d8f;
+  --ring: #3a6ea5;
+}
+html[data-theme="blue"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #22456e 0%, #1b3355 42%, #182c49 100%) !important;
+}
+html.dark[data-theme="blue"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #1b3556 0%, #142945 45%, #101f33 100%) !important;
+}
+
+html[data-theme="green"] {
+  --action-bg: #15803d;
+  --action-bg-hover: #166534;
+  --expressive-primary: #15803d;
+  --primary: #15803d;
+  --ring: #15803d;
+}
+html.dark[data-theme="green"] {
+  --action-bg: #16a34a;
+  --action-bg-hover: #22c55e;
+  --expressive-primary: #16a34a;
+  --primary: #16a34a;
+  --ring: #22c55e;
+}
+html[data-theme="green"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #166534 0%, #14532d 45%, #0f3d21 100%) !important;
+}
+html.dark[data-theme="green"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #14532d 0%, #0f3d21 48%, #0a2e18 100%) !important;
+}
+
+html[data-theme="purple"] {
+  --action-bg: #6d28d9;
+  --action-bg-hover: #5b21b6;
+  --expressive-primary: #6d28d9;
+  --primary: #6d28d9;
+  --ring: #6d28d9;
+}
+html.dark[data-theme="purple"] {
+  --action-bg: #7c3aed;
+  --action-bg-hover: #8b5cf6;
+  --expressive-primary: #7c3aed;
+  --primary: #7c3aed;
+  --ring: #8b5cf6;
+}
+html[data-theme="purple"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #581c87 0%, #4c1d95 45%, #3b0764 100%) !important;
+}
+html.dark[data-theme="purple"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #4c1d95 0%, #3b0764 48%, #2e1065 100%) !important;
+}
+
+html[data-theme="teal"] {
+  --action-bg: #0f766e;
+  --action-bg-hover: #115e59;
+  --expressive-primary: #0f766e;
+  --primary: #0f766e;
+  --ring: #0f766e;
+}
+html.dark[data-theme="teal"] {
+  --action-bg: #0d9488;
+  --action-bg-hover: #14b8a6;
+  --expressive-primary: #0d9488;
+  --primary: #0d9488;
+  --ring: #14b8a6;
+}
+html[data-theme="teal"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #115e59 0%, #0f4c48 45%, #0a3b38 100%) !important;
+}
+html.dark[data-theme="teal"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #134e4a 0%, #0d3b38 48%, #092e2c 100%) !important;
+}
+
+html[data-theme="rose"] {
+  --action-bg: #be123c;
+  --action-bg-hover: #9f1239;
+  --expressive-primary: #be123c;
+  --primary: #be123c;
+  --ring: #be123c;
+}
+html.dark[data-theme="rose"] {
+  --action-bg: #e11d48;
+  --action-bg-hover: #f43f5e;
+  --expressive-primary: #e11d48;
+  --primary: #e11d48;
+  --ring: #f43f5e;
+}
+html[data-theme="rose"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #881337 0%, #70102d 45%, #5b0b24 100%) !important;
+}
+html.dark[data-theme="rose"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #70102d 0%, #5b0b24 48%, #47081c 100%) !important;
+}
+
+html[data-theme="amber"] {
+  --action-bg: #92400e;
+  --action-bg-hover: #78350f;
+  --expressive-primary: #92400e;
+  --primary: #92400e;
+  --ring: #92400e;
+}
+html.dark[data-theme="amber"] {
+  --action-bg: #b45309;
+  --action-bg-hover: #d97706;
+  --expressive-primary: #b45309;
+  --primary: #b45309;
+  --ring: #d97706;
+}
+html[data-theme="amber"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #78350f 0%, #5c280b 45%, #451a03 100%) !important;
+}
+html.dark[data-theme="amber"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #5c280b 0%, #451a03 48%, #381604 100%) !important;
+}
+
+html[data-theme="slate"] {
+  --action-bg: #334155;
+  --action-bg-hover: #1e293b;
+  --expressive-primary: #334155;
+  --primary: #334155;
+  --ring: #334155;
+}
+html.dark[data-theme="slate"] {
+  --action-bg: #475569;
+  --action-bg-hover: #64748b;
+  --expressive-primary: #475569;
+  --primary: #475569;
+  --ring: #64748b;
+}
+html[data-theme="slate"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #1e293b 0%, #172030 45%, #0f172a 100%) !important;
+}
+html.dark[data-theme="slate"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #172030 0%, #0f172a 48%, #090e1a 100%) !important;
+}
+
+html[data-theme="indigo"] {
+  --action-bg: #4338ca;
+  --action-bg-hover: #3730a3;
+  --expressive-primary: #4338ca;
+  --primary: #4338ca;
+  --ring: #4338ca;
+}
+html.dark[data-theme="indigo"] {
+  --action-bg: #4f46e5;
+  --action-bg-hover: #6366f1;
+  --expressive-primary: #4f46e5;
+  --primary: #4f46e5;
+  --ring: #6366f1;
+}
+html[data-theme="indigo"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #312e81 0%, #28256b 45%, #1e1b4b 100%) !important;
+}
+html.dark[data-theme="indigo"] .sidebar:not(.sidebar-warehouse) {
+  background: linear-gradient(180deg, #28256b 0%, #1e1b4b 48%, #16143b 100%) !important;
+}
+
+/* Pemilih tema di Setelan Toko */
+.theme-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.app-main .theme-picker-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--border, #dbe3ee);
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+}
+.app-main .theme-picker-card:hover {
+  border-color: var(--action-bg, #1e3a5f);
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+}
+.app-main .theme-picker-card.is-selected {
+  border-color: var(--action-bg, #1e3a5f);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--action-bg, #1e3a5f) 24%, transparent);
+}
+.theme-picker-preview {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  height: 54px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border, #dbe3ee);
+}
+.theme-picker-sidebar-swatch {
+  display: block;
+  height: 100%;
+}
+.theme-picker-surface-swatch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 8px;
+  background: var(--background, #f8fafc);
+}
+.theme-picker-button-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: var(--fs-2xs, 10px);
+  font-weight: 700;
+}
+.theme-picker-meta {
+  display: grid;
+  gap: 2px;
+}
+.theme-picker-meta strong {
+  font-size: var(--fs-md, 12.5px);
+  font-weight: 700;
+}
+.theme-picker-meta small {
+  font-size: var(--fs-xs, 11px);
+  color: var(--muted-foreground, #64748b);
+  line-height: 1.35;
+}
+.dark .app-main .theme-picker-card,
+.dark .app-main .theme-picker-card:hover {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.dark .app-main .theme-picker-card.is-selected {
+  border-color: var(--action-bg);
+}

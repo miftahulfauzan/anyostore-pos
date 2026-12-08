@@ -5,6 +5,7 @@ import { Button as GlisseButton } from 'glisse';
 import AppShell from '../components/AppShell';
 import CategoryManager from '../components/CategoryManager';
 import { uploadMediaData, validateDataUpload } from '../lib/media-upload';
+import { THEME_SELECT_OPTIONS } from '../lib/themes.cjs';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const defaults = {
@@ -289,7 +290,7 @@ export default function SettingsPage() {
           </div>
           <span className="tag">Gudang</span>
         </div>
-        {select('theme', 'Tema', [['green', 'Hijau'], ['blue', 'Biru'], ['purple', 'Ungu'], ['teal', 'Toska'], ['rose', 'Merah muda'], ['amber', 'Cokelat']])}
+        {select('theme', 'Tema', THEME_SELECT_OPTIONS)}
         <button type="button" onClick={saveWarehouseTheme} disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Tema'}</button>
         {message && <p className="message" role="status">{message}</p>}
       </section>
@@ -481,7 +482,7 @@ export default function SettingsPage() {
 
       <section className="panel">
         <h2>Penjualan</h2>
-        {select('theme', 'Tema', [['green', 'Hijau'], ['blue', 'Biru'], ['purple', 'Ungu'], ['teal', 'Toska'], ['rose', 'Merah muda'], ['amber', 'Cokelat']])}
+        {select('theme', 'Tema', THEME_SELECT_OPTIONS)}
         <div className="two-fields">
           {input('tax_rate', 'Pajak %', 'number')}
           {select('prices_include_tax', 'Termasuk pajak', [['true', 'Ya'], ['false', 'Tidak']])}

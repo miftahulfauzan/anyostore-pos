@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import { useAppSession } from '../../components/AppStateProvider';
+import { THEME_SELECT_OPTIONS } from '../../lib/themes.cjs';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const headers = () => ({ 'Content-Type': 'application/json' });
@@ -25,7 +26,7 @@ const CHOICES = {
   receipt_separator: [['dash', 'Garis strip'], ['blank', 'Baris kosong'], ['none', 'Tanpa pemisah']],
   receipt_margin: [['', 'Otomatis'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']],
   landing_page_size: [['12', '12'], ['24', '24'], ['48', '48']],
-  theme: [['green', 'Hijau'], ['blue', 'Biru'], ['purple', 'Ungu'], ['teal', 'Toska'], ['rose', 'Merah muda'], ['amber', 'Cokelat']],
+  theme: THEME_SELECT_OPTIONS,
   ongkir_provider: [['manual', 'Manual'], ['rajaongkir', 'RajaOngkir']],
 };
 const BOOLEAN_KEYS = new Set([
