@@ -68,6 +68,8 @@ export default function PosPage() {
   const [customerSearch, setCustomerSearch] = useState('');
   const [customersLoading, setCustomersLoading] = useState(false);
   const [customerId, setCustomerId] = useState('');
+  const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
+  const customerBoxRef = useRef(null);
   const [sharingInvoice, setSharingInvoice] = useState(false);
   const [priceTier, setPriceTier] = useState('retail');
   const [transactionDate, setTransactionDate] = useState('');
@@ -420,13 +422,32 @@ export default function PosPage() {
     });
   }
   function quantity(cartId, next) { setCart((current) => current.flatMap((item) => item.cart_id === cartId ? (next > 0 ? [{ ...item, quantity: next }] : []) : [item])); }
-  function changeCustomer(event) {
-    const nextId = event.target.value;
+  useEffect(() => {
+    if (!customerDropdownOpen) return undefined;
+    const closeOutside = (event) => {
+      if (customerBoxRef.current && !customerBoxRef.current.contains(event.target)) {
+        setCustomerDropdownOpen(false);
+      }
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setCustomerDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', closeOutside);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOutside);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [customerDropdownOpen]);
+
+  function selectCustomerById(nextId) {
     setCustomerId(nextId);
     const selected = customerOptions.find((c) => String(c.id) === nextId) || null;
     setSelectedCustomer(selected);
     const tier = selected?.price_tier === 'semi_grosir' ? 'semi_grosir' : selected?.price_tier === 'grosir_seri' ? 'grosir_seri' : 'retail';
     setPriceTier(tiersEnabled ? tier : 'retail');
+    setCustomerSearch('');
+    setCustomerDropdownOpen(false);
   }
   async function openDrafts() {
     if (!storeId) return setMessage('Pilih toko terlebih dahulu untuk melihat Draft.');
@@ -935,17 +956,72 @@ export default function PosPage() {
             <button type="button" className="cart-actions-toggle" onClick={toggleCartActions} aria-label="Opsi transaksi" aria-expanded={showCartActions}><SlidersHorizontal aria-hidden="true" size={18} /><span>Opsi</span></button>
           </div>
           <div className="pos-cart-scroll">
-          {/* Pelanggan selalu terlihat; tidak lagi tersembunyi di panel Opsi. */}
-          <div className="pos-customer-row">
-            <label className="pos-customer-select">
+          {/* Pelanggan selalu terlihat; input pencarian dan pilihan disatukan. */}
+          <div className="pos-customer-row" ref={customerBoxRef}>
+            <div className="pos-customer-select">
               <span><UserRound aria-hidden="true" size={16} /> Pelanggan</span>
-              <input type="search" aria-label="Cari pelanggan berdasarkan nama atau nomor telepon" placeholder="Cari nama / nomor telepon" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} disabled={loadingStore} />
-              <select value={customerId} onChange={changeCustomer} disabled={loadingStore || customersLoading}>
-                <option value="">{customersLoading ? 'Memuat pelanggan…' : customerOptions.length ? 'Umum (tanpa pelanggan)' : 'Belum ada pelanggan di toko ini'}</option>
-                {customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} {customer.phone ? `(${customer.phone})` : ''}{tiersEnabled ? ` : ${tierLabel[customer.price_tier || 'retail']}` : ''}</option>)}
-                {customerId && !customerOptions.some((customer) => String(customer.id) === String(customerId)) && <option value={customerId}>Pelanggan dari draft #{customerId}</option>}
-              </select>
-            </label>
+              <div className="pos-customer-combobox">
+                <input
+                  type="text"
+                  role="combobox"
+                  aria-expanded={customerDropdownOpen}
+                  aria-label="Pilih atau cari pelanggan berdasarkan nama atau nomor telepon"
+                  placeholder={customersLoading ? 'Memuat pelanggan…' : 'Umum (tanpa pelanggan) · Cari nama / HP'}
+                  value={customerDropdownOpen ? customerSearch : (selectedCustomer ? `${selectedCustomer.name}${selectedCustomer.phone ? ` (${selectedCustomer.phone})` : ''}` : (customerId ? `Pelanggan dari draft #${customerId}` : ''))}
+                  onFocus={() => setCustomerDropdownOpen(true)}
+                  onChange={(event) => {
+                    setCustomerSearch(event.target.value);
+                    if (!customerDropdownOpen) setCustomerDropdownOpen(true);
+                  }}
+                  disabled={loadingStore}
+                />
+                {customerId && !loadingStore && (
+                  <button
+                    type="button"
+                    className="pos-customer-clear"
+                    onClick={() => selectCustomerById('')}
+                    aria-label="Hapus pilihan pelanggan"
+                    title="Kembali ke Umum (tanpa pelanggan)"
+                  >
+                    ×
+                  </button>
+                )}
+                {customerDropdownOpen && (
+                  <div className="pos-customer-dropdown" role="listbox" aria-label="Daftar pelanggan">
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={!customerId}
+                      className={`pos-customer-option${!customerId ? ' is-selected' : ''}`}
+                      onClick={() => selectCustomerById('')}
+                    >
+                      <strong>Umum (tanpa pelanggan)</strong>
+                    </button>
+                    {customersLoading && <p className="pos-customer-option-state">Memuat pelanggan…</p>}
+                    {!customersLoading && !customerOptions.length && <p className="pos-customer-option-state">{customerSearch.trim() ? 'Tidak ada pelanggan cocok' : 'Belum ada pelanggan di toko ini'}</p>}
+                    {customerOptions.map((customer) => {
+                      const active = String(customer.id) === String(customerId);
+                      return (
+                        <button
+                          key={customer.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className={`pos-customer-option${active ? ' is-selected' : ''}`}
+                          onClick={() => selectCustomerById(String(customer.id))}
+                        >
+                          <strong>{customer.name}</strong>
+                          <small>
+                            {customer.phone || 'Tanpa HP'}
+                            {tiersEnabled ? ` · ${tierLabel[customer.price_tier || 'retail']}` : ''}
+                          </small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
             {['owner', 'manager', 'admin'].includes(user?.role) && <a className="pos-customer-add" href="/customers">Tambah</a>}
           </div>
           {cart.length > 0 && tiersEnabled && <div className="pos-tier-badge"><span className={`tier-badge ${effectiveTier}`}>{tierLabel[effectiveTier]}</span><small>{priceTier === 'retail' ? 'Harga mengikuti qty otomatis' : 'Harga mengikuti tipe pelanggan'}</small></div>}
