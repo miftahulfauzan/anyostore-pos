@@ -291,8 +291,10 @@ class _FinancePageState extends State<FinancePage> {
         TextEditingController(text: existing?['notes']?.toString() ?? '');
     final amount = TextEditingController(
         text: existing == null ? '' : '${asNum(existing['amount'])}');
+    final initialDate =
+        existing == null ? todayWib() : _financeDayKey(existing);
     final date = TextEditingController(
-        text: existing?['expense_date']?.toString() ?? todayWib());
+        text: initialDate == 'unknown' ? todayWib() : initialDate);
     final type = existing?['type']?.toString() ?? _tab;
     final matchingCategories =
         _categories.where((c) => (c['type'] ?? '') == type).toList();
@@ -692,8 +694,19 @@ class _FinancePageState extends State<FinancePage> {
   }
 
   String _financeDayKey(Map<String, dynamic> row) {
-    final raw = (row['expense_date'] ?? row['income_date'] ?? '').toString();
-    if (raw.length >= 10) return raw.substring(0, 10);
+    final raw =
+        (row['expense_date'] ?? row['income_date'] ?? '').toString().trim();
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw)) return raw;
+    if (raw.isNotEmpty) {
+      final parsed = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
+      if (parsed != null) {
+        final wib = parsed.isUtc ? parsed.add(const Duration(hours: 7)) : parsed;
+        return '${wib.year.toString().padLeft(4, '0')}-'
+            '${wib.month.toString().padLeft(2, '0')}-'
+            '${wib.day.toString().padLeft(2, '0')}';
+      }
+      if (raw.length >= 10) return raw.substring(0, 10);
+    }
     final created = DateTime.tryParse((row['created_at'] ?? '').toString());
     if (created != null) {
       final wib = created.toUtc().add(const Duration(hours: 7));
@@ -736,14 +749,18 @@ class _FinancePageState extends State<FinancePage> {
 
   String _financeTime(Map<String, dynamic> row) {
     // Data Olsera menaruh jam transaksi pada expense_date; pakai apa adanya
-    // (jangan digeser 7 jam). created_at hanya cadangan bila tanggal polos.
+    // untuk string lokal, tetapi geser +7 jam bila UTC ISO (tengah malam WIB
+    // dari kolom DATE MySQL dianggap tanpa jam, lanjut ke created_at).
     final expense =
         (row['expense_date'] ?? row['income_date'] ?? '').toString().trim();
     if (expense.contains('T')) {
-      final date = DateTime.tryParse(expense);
-      if (date != null) {
-        return '${date.hour.toString().padLeft(2, '0')}:'
-            '${date.minute.toString().padLeft(2, '0')}';
+      final parsed = DateTime.tryParse(expense);
+      if (parsed != null) {
+        final wib = parsed.isUtc ? parsed.add(const Duration(hours: 7)) : parsed;
+        if (!(parsed.isUtc && wib.hour == 0 && wib.minute == 0)) {
+          return '${wib.hour.toString().padLeft(2, '0')}:'
+              '${wib.minute.toString().padLeft(2, '0')}';
+        }
       }
     }
     final created = (row['created_at'] ?? '').toString().trim();

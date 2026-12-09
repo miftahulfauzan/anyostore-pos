@@ -2470,9 +2470,10 @@ class _ReportsPageState extends State<ReportsPage> {
 
   String _displayDate(dynamic value) {
     final raw = value?.toString() ?? '';
-    final date = DateTime.tryParse(raw);
+    final date = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
     if (date == null) return raw;
-    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    final wib = date.isUtc ? date.add(const Duration(hours: 7)) : date;
+    return '${wib.day.toString().padLeft(2, '0')}/${wib.month.toString().padLeft(2, '0')}/${wib.year}';
   }
 
   Future<void> _printClosing() {

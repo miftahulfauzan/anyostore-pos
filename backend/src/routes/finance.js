@@ -97,7 +97,11 @@ router.get('/expenses', async (req, res, next) => {
       params
     );
     const total = Number(countRow?.total || 0);
-    res.json({ success: true, data: r, page, limit, total, totalPages: Math.ceil(total / limit) });
+    const data = r.map((row) => ({
+      ...row,
+      expense_date: row.expense_date instanceof Date ? localDateString(row.expense_date) : row.expense_date,
+    }));
+    res.json({ success: true, data, page, limit, total, totalPages: Math.ceil(total / limit) });
   } catch (e) { next(e); }
 });
 

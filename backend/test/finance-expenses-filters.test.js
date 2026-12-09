@@ -88,3 +88,35 @@ test('expense history accepts validated filters and returns pagination metadata'
   assert.ok(listCall.params.includes(3));
   assert.ok(listCall.params.includes('%sewa%'));
 });
+
+test('expense history formats Date expense_date in WIB YYYY-MM-DD instead of UTC ISO', async () => {
+  const originalExecute = require.cache[dbPath].exports.execute;
+  require.cache[dbPath].exports.execute = async (sql, params = []) => {
+    if (sql.includes('COUNT(*) AS total')) return [[{ total: 1 }]];
+    return [[{
+      id: 9,
+      name: 'Bensin',
+      amount: 50000,
+      type: 'expense',
+      payment_method: 'cash',
+      expense_date: new Date('2026-12-09T00:00:00+07:00'),
+      notes: null,
+      category: 'Operasional',
+      category_type: 'expense',
+      branch_name: 'Blok B',
+      status: 'approved',
+    }]];
+  };
+  try {
+    const res = response();
+    let nextError = null;
+    await handler()({
+      user: { id: 1, role: 'owner', branch_id: 4 },
+      query: { type: 'expense' },
+    }, res, (error) => { nextError = error; });
+    assert.equal(nextError, null);
+    assert.equal(res.body.data[0].expense_date, '2026-12-09');
+  } finally {
+    require.cache[dbPath].exports.execute = originalExecute;
+  }
+});
