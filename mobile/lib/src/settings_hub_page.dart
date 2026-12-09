@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'settings_page.dart';
 import 'task_ui.dart';
+import 'theme_controller.dart';
 
 class SettingsHubPage extends StatelessWidget {
   const SettingsHubPage({super.key, required this.api, this.role});
@@ -91,6 +92,11 @@ class SettingsHubPage extends StatelessWidget {
         backgroundColor: pageBg(context),
         appBar: AppBar(
           title: Text(entry.title),
+          backgroundColor: ThemeController.currentBrand.id == 'blue'
+              ? kTaskDark
+              : (Theme.of(context).brightness == Brightness.dark
+                  ? ThemeController.currentBrand.darkSidebarTop
+                  : ThemeController.currentBrand.primary),
           foregroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
         ),
