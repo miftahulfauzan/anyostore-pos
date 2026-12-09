@@ -3560,7 +3560,11 @@ class _CartSheetState extends State<_CartSheet> {
           children: [
             Container(
               key: const ValueKey('cart-sheet-header'),
-              color: kTaskDark,
+              color: ThemeController.currentBrand.id == 'blue'
+                  ? kTaskDark
+                  : (Theme.of(context).brightness == Brightness.dark
+                      ? ThemeController.currentBrand.darkSidebarTop
+                      : ThemeController.currentBrand.primary),
               padding: EdgeInsets.fromLTRB(4, widget.topInset + 6, 14, 8),
               child: Row(
                 children: [

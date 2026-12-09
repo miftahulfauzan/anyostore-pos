@@ -58,8 +58,8 @@ test('business dashboard and stock dashboard both fetch using the shared branch 
   assert.doesNotMatch(stock, /useState\('all'\)/);
   assert.doesNotMatch(stock, /stock-dashboard-branch/);
   const pos = read('pos/page.js');
-  assert.match(pos, /user\?\.role !== 'owner' && \(/);
-  assert.match(pos, /htmlFor="pos-store-select"/);
+  assert.match(pos, /user\?\.role === 'owner' \? <BranchSwitcher \/>/);
+  assert.match(pos, /className="pos-header-store-select"/);
   assert.doesNotMatch(pos, /pos-store-context/, 'info toko cukup sekali di header, bukan diulang di POS');
   assert.doesNotMatch(pos, /Mengikuti pilihan toko di header/);
 });

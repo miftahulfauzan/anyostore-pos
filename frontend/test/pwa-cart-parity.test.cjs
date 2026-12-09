@@ -46,7 +46,7 @@ test('checkout carries the cart notes into the transaction payload', () => {
 test('mobile PWA cart is a denim full-screen sheet with a scrollable body and fixed footer', () => {
   assert.match(styles, /\.pos-layout \.cart \{[^}]*height:\s*100dvh[^}]*max-height:\s*none/s);
   assert.match(styles, /\.pos-layout \.cart \{[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\) auto[^}]*border-radius:\s*0/s);
-  assert.match(styles, /\.cart-mobile-header \{[^}]*background:\s*#1e3a5f[^}]*color:\s*#fff/s);
+  assert.match(styles, /\.cart-mobile-header \{[^}]*background:\s*(?:var\(--action-bg,\s*)?#1e3a5f\)?[^}]*color:\s*#fff/s);
   assert.match(styles, /\.pos-cart-scroll \{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/s);
   assert.match(styles, /\.pos-cart-footer \{[^}]*position:\s*relative[^}]*border-top:/s);
 });

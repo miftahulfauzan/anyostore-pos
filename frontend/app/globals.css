@@ -2178,7 +2178,7 @@ a, .photo-upload { color:var(--expressive-secondary); }
   body.mobile-cart-active .pos-layout .cart { transform: translateY(0); visibility: visible; }
   .cart-mobile-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; min-height: 64px; margin: 0; padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: var(--action-bg, #1e3a5f); color: #fff; }
   .cart-mobile-header h2 { color: #fff; text-align: center; }
-  .cart-back-button { display: inline-grid; width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.32); border-radius: 8px; background: transparent; color: #fff; }
+  .cart-back-button { display: inline-grid; width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #fff; }
   .cart-actions-toggle { display: inline-grid; grid-auto-flow: column; align-items: center; gap: 6px; width: auto; height: 44px; min-height: 44px; place-items: center; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #fff; font-size: 12px; font-weight: 700; }
   .cart-back-button:hover,
   .cart-actions-toggle:hover,
@@ -3043,7 +3043,7 @@ html.dark[data-theme="purple"] .sidebar {
 .dark .tier-badge.grosir_seri { background: rgba(37,99,235,.18); color: #93c5fd; }
 .dark .cart { background: #1e293b; color: #e2e8f0; }
 .dark .pos-transaction-date small { color: #94a3b8; }
-.dark .cart-mobile-header { background: #182135; color: #f1f5f9; }
+.dark .cart-mobile-header { background: var(--action-bg, #182135); color: #ffffff; }
 .dark .cart-lines article { background: #1e293b; color: #e2e8f0; }
 .dark .cart-lines span, .dark .cart-lines article > strong:last-child { color: #e2e8f0; }
 .dark .history-item { border-bottom-color: rgba(148,163,184,.14); }
@@ -4484,12 +4484,12 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
   gap: 10px;
   min-height: 64px;
   padding: max(8px, env(safe-area-inset-top)) 12px 8px;
-  background: #1e3a5f;
+  background: var(--action-bg, #1e3a5f);
   color: #fff;
 }
 .pos-payment-sheet-header > div { display: grid; gap: 2px; text-align: center; }
 .pos-payment-sheet-header span { color: rgba(255,255,255,.72); font-size: 11px; }
-.pos-payment-sheet-header button { display: grid; width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.32); border-radius: 8px; background: transparent; color: #fff; }
+.pos-payment-sheet-header button { display: grid; width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #fff; }
 .pos-payment-sheet-body { overflow-y: auto; padding: 16px; }
 .pos-payment-total { margin-bottom: 16px; color: var(--primary); font-size: clamp(28px, 8vw, 36px); font-weight: 800; text-align: center; }
 .pos-payment-controls { display: grid; gap: 12px; }
@@ -5054,12 +5054,12 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
   }
   .cart-mobile-header {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
     align-items: center;
     min-height: 64px;
     margin: 0;
     padding: max(8px, env(safe-area-inset-top)) 12px 8px;
-    background: #1e3a5f;
+    background: var(--action-bg, #1e3a5f);
     color: #fff;
   }
   .cart-mobile-header h2 { color: #fff; text-align: center; }
@@ -10902,4 +10902,26 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   height: 12px;
   flex: 0 0 auto;
   border-radius: 999px;
+}
+
+/* Pemilih toko non-owner di header POS (sejajar dengan Draft). */
+.pos-standalone-header nav .pos-header-store-select {
+  width: auto;
+  max-width: 150px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 28px 0 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.dark .pos-standalone-header nav .pos-header-store-select {
+  border-color: #334155;
+  background: #1e293b;
+  color: #93c5fd;
 }

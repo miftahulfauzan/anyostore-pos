@@ -873,16 +873,8 @@ export default function PosPage() {
           </div>
         </article>
       </div>}
-      <header className="pos-standalone-header"><div className="pos-standalone-brand-wrap"><a className="pos-standalone-brand" href="/dashboard"><span>A</span><div><strong>Anyostore POS</strong><small>Kasir toko</small></div></a></div><nav><BranchSwitcher />{user?.role !== 'gudang' && <button type="button" className="pos-draft-button" onClick={openDrafts} aria-label="Buka Draft" title="Buka Draft"><FileText aria-hidden="true" size={18} /><span>Draft</span></button>}</nav></header>
+      <header className="pos-standalone-header"><div className="pos-standalone-brand-wrap"><a className="pos-standalone-brand" href="/dashboard"><span>A</span><div><strong>Anyostore POS</strong><small>Kasir toko</small></div></a></div><nav>{user?.role === 'owner' ? <BranchSwitcher /> : <select className="pos-header-store-select" aria-label="Toko transaksi" value={storeId} onChange={changeStore} disabled={loadingStore || stores.length <= 1}>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>}{user?.role !== 'gudang' && <button type="button" className="pos-draft-button" onClick={openDrafts} aria-label="Buka Draft" title="Buka Draft"><FileText aria-hidden="true" size={18} /><span>Draft</span></button>}</nav></header>
       <div className="pos-workspace">
-        {/* Info toko hanya ditampilkan sekali di header (pemilih toko).
-            Baris ini hanya dipakai role non-owner yang butuh memilih toko
-            transaksi karena header tidak menampilkan pemilih toko. */}
-        {user?.role !== 'owner' && (
-          <section className="pos-store-bar" aria-label="Toko aktif untuk transaksi">
-            <label htmlFor="pos-store-select"><span>Toko transaksi</span><select id="pos-store-select" value={storeId} onChange={changeStore} disabled={loadingStore || stores.length <= 1}>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-          </section>
-        )}
         <div className="mobile-cart-toggle">
           <div className="mobile-cart-toggle-summary">
             <span>Keranjang · {cart.reduce((sum, item) => sum + item.quantity, 0)} pcs</span>
