@@ -10781,3 +10781,106 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 .dark .app-main .theme-picker-card.is-selected {
   border-color: var(--action-bg);
 }
+
+/* ========================================================================
+   POS Web: filter chip kategori berwarna, aksen kartu, & stok kanan harga.
+   ======================================================================== */
+.pos-category-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 2px 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pos-category-chips::-webkit-scrollbar { display: none; }
+.pos-standalone .pos-category-chip {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 1.2px solid color-mix(in srgb, var(--category-accent, var(--action-bg, #1e3a5f)) 38%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--category-accent, var(--action-bg, #1e3a5f)) 8%, var(--card, #ffffff));
+  color: var(--foreground, #1e293b);
+  font-size: var(--fs-sm, 12px);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pos-standalone .pos-category-chip.is-active {
+  border-color: var(--category-accent, var(--action-bg, #1e3a5f));
+  background: var(--category-accent, var(--action-bg, #1e3a5f));
+  color: #ffffff;
+}
+.dark .pos-standalone .pos-category-chip {
+  background: color-mix(in srgb, var(--category-accent, var(--action-bg, #2e5d8f)) 18%, #182135);
+  color: #e2e8f0;
+}
+.dark .pos-standalone .pos-category-chip.is-active {
+  background: var(--category-accent, var(--action-bg, #2e5d8f));
+  color: #ffffff;
+}
+
+.pos-standalone .product-tile {
+  border-top: 4px solid var(--category-accent, #2563EB);
+}
+.pos-standalone .product-tile .pos-product-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  margin-top: auto;
+}
+.pos-standalone .product-tile .pos-product-meta > span {
+  color: var(--foreground, #0f172a);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.dark .pos-standalone .product-tile .pos-product-meta > span {
+  color: var(--text-primary, #f1f5f9);
+}
+.pos-standalone .product-tile .pos-product-stock {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pos-standalone .product-tile .pos-product-stock.is-safe { color: #15803d; }
+.pos-standalone .product-tile .pos-product-stock.is-low { color: #d97706; }
+.pos-standalone .product-tile .pos-product-stock.is-out { color: #b42318; }
+.dark .pos-standalone .product-tile .pos-product-stock.is-safe { color: #86efac; }
+.dark .pos-standalone .product-tile .pos-product-stock.is-low { color: #fcd34d; }
+.dark .pos-standalone .product-tile .pos-product-stock.is-out { color: #fca5a5; }
+
+/* Pemilih warna kategori di CategoryManager. */
+.category-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.app-main .category-color-swatch {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.app-main .category-color-swatch.is-selected {
+  border-color: var(--foreground, #0f172a);
+  box-shadow: 0 0 0 2px #ffffff inset;
+}
+.category-color-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+}

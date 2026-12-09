@@ -8,6 +8,7 @@ import { useAppSession, useUnsavedWork } from '../components/AppStateProvider';
 import BranchSwitcher from '../components/BranchSwitcher';
 import { createRequestSequence } from '../components/app-state.cjs';
 import { localDateString } from '../lib/local-date';
+import { categoryColorFor } from '../lib/category-colors';
 import { defaultPaymentMethod } from '../lib/payment-defaults';
 import { createPrintWindow, populatePrintWindow } from '../lib/print-utils';
 import { defaultCartQuantity } from './cart-defaults.cjs';
@@ -29,6 +30,8 @@ export default function PosPage() {
   const [productsTotal, setProductsTotal] = useState(0);
   const [productsLoading, setProductsLoading] = useState(false);
   const [productPage, setProductPage] = useState(1);
+  const [categories, setCategories] = useState([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [stores, setStores] = useState([]);
   const [storeId, setStoreId] = useState('');
   const [warehouses, setWarehouses] = useState([]);
@@ -144,6 +147,7 @@ export default function PosPage() {
     }
     setCart([]);
     setSearch('');
+    setSelectedCategoryId('');
     setTransactionDate(localDateString());
     setManualDiscount('');
     setNotes('');
@@ -282,6 +286,7 @@ export default function PosPage() {
       try {
         const query = new URLSearchParams({ branch_id: String(storeId), limit: '60', page: '1', include_wholesale: '1' });
         if (queryText) query.set('search', queryText);
+        if (selectedCategoryId) query.set('category', selectedCategoryId);
         const response = await fetch(`${apiUrl}/products?${query}`, { headers: headers() });
         const body = await response.json();
         if (!response.ok) throw new Error(body.message || 'Produk gagal dimuat');
@@ -298,7 +303,7 @@ export default function PosPage() {
       clearTimeout(timer);
       productSearchSequence.current.next();
     };
-  }, [storeId, loadingStore, search]);
+  }, [storeId, loadingStore, search, selectedCategoryId]);
 
   useEffect(() => {
     if (!storeId || loadingStore) return undefined;
@@ -338,11 +343,18 @@ export default function PosPage() {
       setProductPage(1);
       setCustomers([]);
       setCustomersLoading(false);
-      const warehousesResponse = await fetch(`${apiUrl}/inventory/warehouses?${query}`, { headers: headers() });
+      const [warehousesResponse, categoriesResponse] = await Promise.all([
+        fetch(`${apiUrl}/inventory/warehouses?${query}`, { headers: headers() }),
+        fetch(`${apiUrl}/products/categories`, { headers: headers() }).catch(() => null),
+      ]);
       const warehousesBody = await warehousesResponse.json();
       if (!warehousesResponse.ok) throw new Error(warehousesBody.message || 'Gagal memuat data toko');
+      const categoriesBody = categoriesResponse && categoriesResponse.ok
+        ? await categoriesResponse.json().catch(() => ({ data: [] }))
+        : { data: [] };
       if (!storeLoadSequence.current.isCurrent(requestId)) return false;
       setWarehouses(warehousesBody.data || []);
+      setCategories(Array.isArray(categoriesBody?.data) ? categoriesBody.data : []);
       setWarehouseId(warehousesBody.data?.[0] ? String(warehousesBody.data[0].id) : '');
       setMessage('');
       return true;
@@ -362,6 +374,7 @@ export default function PosPage() {
     try {
       const query = new URLSearchParams({ branch_id: String(storeId), limit: '60', page: String(nextPage), include_wholesale: '1' });
       if (search.trim()) query.set('search', search.trim());
+      if (selectedCategoryId) query.set('category', selectedCategoryId);
       const response = await fetch(`${apiUrl}/products?${query}`, { headers: headers() });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Produk berikutnya gagal dimuat');
@@ -897,7 +910,38 @@ export default function PosPage() {
               {search && <button type="button" className="pos-catalog-search-clear" onClick={() => setSearch('')} aria-label="Hapus pencarian">×</button>}
             </div>
           </div>
-          <div className="catalog-grid">{filteredProducts.map((product) => { const availableStock = Number(product.stock || 0); return <button type="button" className="product-tile" key={product.id} onClick={() => addToCart(product)} disabled={loadingStore} aria-label={`${product.name}, ${rupiah(product.price)}, stok ${availableStock}`}>{product.photo_path ? <img src={mediaUrl(product.photo_path)} alt="" loading="lazy" /> : <span className="pos-photo-placeholder">Tanpa foto</span>}<strong>{product.name}</strong><span>{rupiah(product.price)}</span><small>Stok: {availableStock}</small></button>; })}{!filteredProducts.length && <p className="muted">{productsLoading ? 'Memuat produk…' : search.trim() ? `Tidak ada produk cocok "${search}"` : 'Belum ada produk'}</p>}</div>
+          {categories.length > 0 && (
+            <div className="pos-category-chips" role="tablist" aria-label="Filter kategori produk">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedCategoryId === ''}
+                className={`pos-category-chip${selectedCategoryId === '' ? ' is-active' : ''}`}
+                onClick={() => setSelectedCategoryId('')}
+              >
+                Semua
+              </button>
+              {categories.map((cat) => {
+                const catId = String(cat.id);
+                const active = selectedCategoryId === catId;
+                const accent = categoryColorFor({ name: cat.name, storedHex: cat.color });
+                return (
+                  <button
+                    key={catId}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`pos-category-chip${active ? ' is-active' : ''}`}
+                    style={{ '--category-accent': accent }}
+                    onClick={() => setSelectedCategoryId(catId)}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="catalog-grid">{filteredProducts.map((product) => { const availableStock = Number(product.stock || 0); const stockState = availableStock <= 0 ? 'out' : availableStock < 5 ? 'low' : 'safe'; const categoryAccent = categoryColorFor({ name: product.category_name, storedHex: product.category_color }); return <button type="button" className="product-tile" style={{ '--category-accent': categoryAccent }} key={product.id} onClick={() => addToCart(product)} disabled={loadingStore} aria-label={`${product.name}, ${rupiah(product.price)}, stok ${availableStock}`}>{product.photo_path ? <img src={mediaUrl(product.photo_path)} alt="" loading="lazy" /> : <span className="pos-photo-placeholder">Tanpa foto</span>}<strong>{product.name}</strong><div className="pos-product-meta"><span>{rupiah(product.price)}</span><small className={`pos-product-stock is-${stockState}`}>{availableStock}</small></div></button>; })}{!filteredProducts.length && <p className="muted">{productsLoading ? 'Memuat produk…' : search.trim() ? `Tidak ada produk cocok "${search}"` : 'Belum ada produk'}</p>}</div>
           {products.length < productsTotal && <button type="button" className="pos-load-more secondary" onClick={loadMoreProducts} disabled={productsLoading || loadingStore}>{productsLoading ? 'Memuat produk…' : `Muat produk berikutnya (${productsTotal - products.length} tersisa)`}</button>}
         </section>
         <aside className={`panel cart ${mobileCartOpen ? 'mobile-cart-open' : ''}`}>
