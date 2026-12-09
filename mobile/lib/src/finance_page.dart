@@ -700,7 +700,8 @@ class _FinancePageState extends State<FinancePage> {
     if (raw.isNotEmpty) {
       final parsed = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
       if (parsed != null) {
-        final wib = parsed.isUtc ? parsed.add(const Duration(hours: 7)) : parsed;
+        final wib =
+            parsed.isUtc ? parsed.add(const Duration(hours: 7)) : parsed;
         return '${wib.year.toString().padLeft(4, '0')}-'
             '${wib.month.toString().padLeft(2, '0')}-'
             '${wib.day.toString().padLeft(2, '0')}';
@@ -756,7 +757,8 @@ class _FinancePageState extends State<FinancePage> {
     if (expense.contains('T')) {
       final parsed = DateTime.tryParse(expense);
       if (parsed != null) {
-        final wib = parsed.isUtc ? parsed.add(const Duration(hours: 7)) : parsed;
+        final wib =
+            parsed.isUtc ? parsed.add(const Duration(hours: 7)) : parsed;
         if (!(parsed.isUtc && wib.hour == 0 && wib.minute == 0)) {
           return '${wib.hour.toString().padLeft(2, '0')}:'
               '${wib.minute.toString().padLeft(2, '0')}';
