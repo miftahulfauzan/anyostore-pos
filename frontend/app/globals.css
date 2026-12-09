@@ -2437,7 +2437,7 @@ svg { max-width: 100%; }
   .pos-standalone-header nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 6px; }
   .pos-standalone-header nav a,
   .pos-standalone-header nav button { justify-content: center; min-width: 0; min-height: 44px; padding-inline: 6px; }
-  .pos-workspace { padding: 10px 10px calc(96px + env(safe-area-inset-bottom)); }
+  .pos-workspace { padding: 10px 10px calc(126px + env(safe-area-inset-bottom)); }
   .pos-store-bar { margin-bottom: 10px; padding: 10px; gap: 10px; }
   .pos-layout { display: block; gap: 10px; }
   .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -2452,17 +2452,55 @@ svg { max-width: 100%; }
     bottom: max(10px, env(safe-area-inset-bottom));
     left: 10px;
     display: grid;
-    grid-template-columns: 24px auto minmax(0, 1fr);
-    align-items: center;
     gap: 8px;
-    min-height: 58px;
-    padding: 10px 14px;
-    border: 1px solid #93c5fd;
-    background: #1e3a5f;
-    box-shadow: 0 12px 32px rgba(15,23,42,.28);
-    text-align: left;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--border, #dbe3ee);
+    border-radius: 18px;
+    background: var(--card, #ffffff);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, .14);
   }
-  .mobile-cart-toggle strong { justify-self: end; overflow-wrap: anywhere; text-align: right; }
+  .dark .mobile-cart-toggle {
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .42);
+  }
+  .mobile-cart-toggle-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+  }
+  .mobile-cart-toggle-summary span {
+    color: var(--muted-foreground, #64748b);
+    font-size: var(--fs-sm, 12px);
+    font-weight: 600;
+  }
+  .mobile-cart-toggle-summary strong {
+    color: var(--foreground, #0f172a);
+    font-size: var(--fs-md, 13px);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .mobile-cart-toggle-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--action-bg, #1e3a5f);
+    color: #ffffff;
+    font-size: var(--fs-md, 13px);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mobile-cart-toggle-action:hover,
+  .mobile-cart-toggle-action:active {
+    background: var(--action-bg-hover, #16304f);
+  }
   .pos-mobile-cart-backdrop {
     position: fixed;
     z-index: 90;

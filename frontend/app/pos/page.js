@@ -875,11 +875,16 @@ export default function PosPage() {
             <label htmlFor="pos-store-select"><span>Toko transaksi</span><select id="pos-store-select" value={storeId} onChange={changeStore} disabled={loadingStore || stores.length <= 1}>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
           </section>
         )}
-        <button type="button" className="mobile-cart-toggle" onClick={() => setMobileCartOpen(true)} aria-expanded={mobileCartOpen}>
-          <ShoppingCart aria-hidden="true" size={19} />
-          <span>Keranjang</span>
-          <strong>{cart.reduce((sum, item) => sum + item.quantity, 0)} item · {rupiah(total)}</strong>
-        </button>
+        <div className="mobile-cart-toggle">
+          <div className="mobile-cart-toggle-summary">
+            <span>Keranjang · {cart.reduce((sum, item) => sum + item.quantity, 0)} pcs</span>
+            <strong>{rupiah(total)}</strong>
+          </div>
+          <button type="button" className="mobile-cart-toggle-action" onClick={() => setMobileCartOpen(true)} aria-expanded={mobileCartOpen}>
+            <ShoppingCart aria-hidden="true" size={18} />
+            <span>Bayar</span>
+          </button>
+        </div>
         <button type="button" className={`pos-mobile-cart-backdrop ${mobileCartOpen ? 'visible' : ''}`} onClick={() => setMobileCartOpen(false)} aria-label="Tutup keranjang" tabIndex={mobileCartOpen ? 0 : -1} />
         <section className="pos-layout">
         <section className="panel catalog" aria-busy={loadingStore || productsLoading}>
