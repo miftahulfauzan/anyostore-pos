@@ -33,6 +33,7 @@ import 'barcode_scanner_page.dart';
 import 'dashboard_page.dart';
 import 'finance_page.dart';
 import 'task_ui.dart';
+import 'theme_controller.dart';
 import 'ui_kit.dart';
 
 class CartItem {
@@ -2333,7 +2334,11 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
         title: Text(_pageTitle(auth.role),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         centerTitle: true,
-        backgroundColor: kTaskDark,
+        backgroundColor: ThemeController.currentBrand.id == 'blue'
+            ? kTaskDark
+            : (Theme.of(context).brightness == Brightness.dark
+                ? ThemeController.currentBrand.darkSidebarTop
+                : ThemeController.currentBrand.primary),
         foregroundColor: Colors.white,
         titleTextStyle: const TextStyle(
             fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
@@ -2368,33 +2373,54 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
         ),
         clipBehavior: Clip.antiAlias,
         surfaceTintColor: Colors.transparent,
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0, .42, 1],
-              colors: Theme.of(context).brightness == Brightness.dark
-                  ? const [kDrawerTopDark, kDrawerMidDark, kDrawerBottomDark]
-                  : const [kDrawerTop, kDrawerMid, kDrawerBottom],
-            ),
-          ),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              brightness: Brightness.dark,
-              colorScheme: Theme.of(context)
-                  .colorScheme
-                  .copyWith(brightness: Brightness.dark),
-            ),
-            child: SafeArea(
-              child: MorePage(
-                api: _client,
-                branchId: _branchId,
-                role: auth.role,
-                currentTab: _tab,
-                onNavigateTab: (index) => _selectTab(index, isGudang: isGudang),
-              ),
-            ),
+        child: ValueListenableBuilder<String>(
+          valueListenable: ThemeController.brandId,
+          builder: (context, _, __) => ValueListenableBuilder<String>(
+            valueListenable: ThemeController.sidebarStyle,
+            builder: (context, style, _) {
+              final brand = ThemeController.currentBrand;
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              // Default denim memakai palet kDrawerTop..kDrawerBottom; tema lain ikut ThemeController lokal.
+              final top = isDark
+                  ? (brand.id == 'blue' ? kDrawerTopDark : brand.darkSidebarTop)
+                  : (brand.id == 'blue' ? kDrawerTop : brand.sidebarTop);
+              final mid = isDark ? brand.darkSidebarMid : brand.sidebarMid;
+              final bottom = isDark
+                  ? (brand.id == 'blue'
+                      ? kDrawerBottomDark
+                      : brand.darkSidebarBottom)
+                  : (brand.id == 'blue' ? kDrawerBottom : brand.sidebarBottom);
+              final colors =
+                  style == 'solid' ? [top, top, top] : [top, mid, bottom];
+              return Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, .42, 1],
+                    colors: colors,
+                  ),
+                ),
+                child: Theme(
+                  data: Theme.of(context).copyWith(
+                    brightness: Brightness.dark,
+                    colorScheme: Theme.of(context)
+                        .colorScheme
+                        .copyWith(brightness: Brightness.dark),
+                  ),
+                  child: SafeArea(
+                    child: MorePage(
+                      api: _client,
+                      branchId: _branchId,
+                      role: auth.role,
+                      currentTab: _tab,
+                      onNavigateTab: (index) =>
+                          _selectTab(index, isGudang: isGudang),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),

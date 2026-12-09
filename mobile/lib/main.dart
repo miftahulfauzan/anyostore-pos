@@ -108,11 +108,20 @@ class _FadeSlideTransitionsBuilder extends PageTransitionsBuilder {
 
 ThemeData buildAnyostoreTheme({Brightness brightness = Brightness.light}) {
   final dark = brightness == Brightness.dark;
+  final brand = ThemeController.currentBrand;
   const fontFamily = 'Plus Jakarta Sans';
-  final primary = dark ? kTaskAccentDark : kTaskDark;
-  final accent = dark ? kTaskAccentDark : kTaskAccent;
+  final isDefault = brand.id == 'blue';
+  final primary = dark
+      ? (isDefault
+          ? kTaskAccentDark
+          : Color.lerp(brand.darkPrimary, Colors.white, 0.45)!)
+      : brand.primary;
+  final accent =
+      dark ? kTaskAccentDark : (isDefault ? kTaskAccent : brand.primary);
+  final appBarBg =
+      isDefault ? kTaskDark : (dark ? brand.darkSidebarTop : brand.primary);
   final scheme = ColorScheme.fromSeed(
-    seedColor: kTaskDark,
+    seedColor: brand.primary,
     brightness: brightness,
     surface: dark ? kTaskDarkSurface : kTaskSurface,
   ).copyWith(
@@ -166,8 +175,8 @@ ThemeData buildAnyostoreTheme({Brightness brightness = Brightness.light}) {
           fontWeight: FontWeight.w800,
           color: dark ? kTaskDarkInk : kTaskInk),
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: kTaskDark,
+    appBarTheme: AppBarTheme(
+      backgroundColor: appBarBg,
       foregroundColor: Colors.white,
       systemOverlayStyle: SystemUiOverlayStyle.light,
       surfaceTintColor: Colors.transparent,
@@ -322,9 +331,14 @@ class PosMobileApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: ThemeController.mode,
-      builder: (context, themeMode, _) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        ThemeController.mode,
+        ThemeController.brandId,
+        ThemeController.sidebarStyle,
+      ]),
+      builder: (context, _) {
+        final themeMode = ThemeController.mode.value;
         return ValueListenableBuilder<double>(
           valueListenable: FontScaleController.scale,
           builder: (context, fontScale, _) => MaterialApp(

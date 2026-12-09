@@ -91,7 +91,6 @@ class SettingsHubPage extends StatelessWidget {
         backgroundColor: pageBg(context),
         appBar: AppBar(
           title: Text(entry.title),
-          backgroundColor: kTaskDark,
           foregroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
         ),

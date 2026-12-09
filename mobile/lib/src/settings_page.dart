@@ -1049,6 +1049,113 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 18),
+          _displaySectionLabel('WARNA TEMA (KHUSUS HP INI)',
+              Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 4),
+          Text(
+            'Hanya mengubah tampilan di HP ini, tidak memengaruhi perangkat lain atau web.',
+            style: TextStyle(
+                fontSize: TaskTypography.micro, color: taskMuted(context)),
+          ),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<String>(
+            valueListenable: ThemeController.brandId,
+            builder: (context, activeBrandId, _) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in kBrandThemePresets)
+                    InkWell(
+                      onTap: () => ThemeController.setBrand(preset.id),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: activeBrandId == preset.id
+                              ? (isDark
+                                  ? preset.darkPrimary.withValues(alpha: .2)
+                                  : preset.primary.withValues(alpha: .1))
+                              : taskSurface(context),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: activeBrandId == preset.id
+                                ? (isDark ? preset.darkPrimary : preset.primary)
+                                : taskBorder(context),
+                            width: activeBrandId == preset.id ? 1.6 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(5),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    isDark
+                                        ? preset.darkSidebarTop
+                                        : preset.sidebarTop,
+                                    isDark
+                                        ? preset.darkSidebarBottom
+                                        : preset.sidebarBottom,
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              preset.label,
+                              style: TextStyle(
+                                fontSize: TaskTypography.secondary,
+                                fontWeight: activeBrandId == preset.id
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: ink(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          _displaySectionLabel(
+              'GAYA SIDEBAR', Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<String>(
+            valueListenable: ThemeController.sidebarStyle,
+            builder: (context, style, _) => Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Center(child: Text('Gradasi')),
+                    selected: style != 'solid',
+                    onSelected: (_) =>
+                        ThemeController.setSidebarStyle('gradient'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Center(child: Text('Solid')),
+                    selected: style == 'solid',
+                    onSelected: (_) => ThemeController.setSidebarStyle('solid'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
           ValueListenableBuilder<double>(
             valueListenable: FontScaleController.scale,
             builder: (context, saved, _) {
