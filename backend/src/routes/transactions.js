@@ -316,7 +316,7 @@ router.get('/pending', async (req, res, next) => {
   try {
     const requestedBranch = Number(req.query.branch_id);
     const branchId = req.user.role === 'owner' && Number.isInteger(requestedBranch) ? requestedBranch : req.user.branch_id;
-    const [rows] = await db.execute('SELECT id, client_hold_id, customer_id, items_json, subtotal, discount_type, discount_value, notes, held_at FROM pending_transactions WHERE branch_id = ? ORDER BY held_at DESC LIMIT 100', [branchId]);
+    const [rows] = await db.execute('SELECT id, client_hold_id, customer_id, items_json, subtotal, discount_type, discount_value, notes, held_at FROM pending_transactions WHERE branch_id = ? ORDER BY held_at DESC, id DESC LIMIT 100', [branchId]);
     res.json({ success: true, data: rows.map((row) => ({ ...row, items: typeof row.items_json === 'string' ? JSON.parse(row.items_json) : row.items_json })) });
   } catch (error) { next(error); }
 });

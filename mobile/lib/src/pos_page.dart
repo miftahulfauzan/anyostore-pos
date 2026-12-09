@@ -105,7 +105,18 @@ List<CartItem> cartItemsFromDraft(
   return items;
 }
 
-/// Gabungkan draft perangkat dengan draft server untuk dialog "Buka Draft".
+DateTime? _draftChoiceTimestamp(Map<String, dynamic> choice) {
+  final source = choice['source'];
+  final container = source == 'local' ? choice['draft'] : choice['pending'];
+  final raw = container is Map
+      ? (source == 'local' ? container['saved_at'] : container['held_at'])
+      : null;
+  if (raw == null) return null;
+  return DateTime.tryParse(raw.toString())?.toUtc();
+}
+
+/// Gabungkan draft perangkat dengan draft server untuk dialog "Buka Draft",
+/// diurutkan dari yang paling baru di atas.
 ///
 /// Draft server yang berasal dari auto-hold snapshot lokal yang sama
 /// (client_hold_id sama) tidak ditampilkan dua kali. Snapshot lokal
@@ -141,6 +152,8 @@ List<Map<String, dynamic>> draftChoices({
     }
     final draft = <String, dynamic>{
       ...local,
+      if (local['saved_at'] == null && match?['held_at'] != null)
+        'saved_at': match!['held_at'],
       if (local['pending_transaction_id'] == null && match != null)
         'pending_transaction_id': match['id'],
     };
@@ -154,7 +167,19 @@ List<Map<String, dynamic>> draftChoices({
       choices.add({'source': 'server', 'pending': serverDraft});
     }
   }
-  return choices;
+  final indexed = choices.asMap().entries.toList();
+  indexed.sort((a, b) {
+    final aTime = _draftChoiceTimestamp(a.value);
+    final bTime = _draftChoiceTimestamp(b.value);
+    if (aTime != null && bTime != null) {
+      final cmp = bTime.compareTo(aTime);
+      if (cmp != 0) return cmp;
+    } else if (aTime != null || bTime != null) {
+      return aTime != null ? -1 : 1;
+    }
+    return a.key.compareTo(b.key);
+  });
+  return [for (final entry in indexed) entry.value];
 }
 
 /// Satu-satunya sumber hitungan subtotal keranjang (harga satuan x qty,

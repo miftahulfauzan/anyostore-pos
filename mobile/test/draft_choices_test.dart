@@ -48,4 +48,43 @@ void main() {
     );
     expect(choices, hasLength(2));
   });
+
+  test('draft perangkat dan server diurutkan paling baru di atas', () {
+    final choices = draftChoices(
+      localDrafts: [
+        {
+          'local_draft_id': 'local-new',
+          'client_hold_id': 'hold-local-new',
+          'saved_at': '2026-12-08T11:49:00.000',
+          'items': [],
+        },
+        {
+          'local_draft_id': 'local-old',
+          'client_hold_id': 'hold-local-old',
+          'saved_at': '2026-12-05T10:06:00.000',
+          'items': [],
+        },
+      ],
+      pending: [
+        {
+          'id': 20,
+          'client_hold_id': 'hold-server-newest',
+          'held_at': '2026-12-08T13:10:00.000',
+          'items': [],
+        },
+        {
+          'id': 19,
+          'client_hold_id': 'hold-server-mid',
+          'held_at': '2026-12-08T07:40:00.000',
+          'items': [],
+        },
+      ],
+    );
+
+    expect(choices, hasLength(4));
+    expect((choices[0]['pending'] as Map)['id'], 20);
+    expect((choices[1]['draft'] as Map)['local_draft_id'], 'local-new');
+    expect((choices[2]['pending'] as Map)['id'], 19);
+    expect((choices[3]['draft'] as Map)['local_draft_id'], 'local-old');
+  });
 }

@@ -427,7 +427,16 @@ export default function PosPage() {
       const response = await fetch(`${apiUrl}/transactions/pending?branch_id=${encodeURIComponent(storeId)}`, { headers: headers(), signal: controller.signal });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'Draft tidak dapat dimuat');
-      if (!controller.signal.aborted) setDrafts(body.data || []);
+      const nextDrafts = Array.isArray(body.data) ? [...body.data] : [];
+      nextDrafts.sort((a, b) => {
+        const aTime = a?.held_at ? Date.parse(a.held_at) : 0;
+        const bTime = b?.held_at ? Date.parse(b.held_at) : 0;
+        const safeA = Number.isFinite(aTime) ? aTime : 0;
+        const safeB = Number.isFinite(bTime) ? bTime : 0;
+        if (safeB !== safeA) return safeB - safeA;
+        return Number(b?.id || 0) - Number(a?.id || 0);
+      });
+      if (!controller.signal.aborted) setDrafts(nextDrafts);
     } catch (error) {
       if (error?.name !== 'AbortError') setDraftsError(error.message);
     } finally {
