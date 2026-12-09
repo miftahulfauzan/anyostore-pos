@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowUpRight, Banknote, ChevronDown, CreditCard, Edit3, FileText, Landmark, LayoutDashboard, LogOut, MoreVertical, PauseCircle, QrCode, Share2, ShoppingCart, StickyNote, Tag, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Banknote, ChevronDown, CreditCard, Edit3, FileText, Landmark, MoreVertical, PauseCircle, QrCode, Share2, ShoppingCart, StickyNote, Tag, Trash2, UserRound, X } from 'lucide-react';
 import { useAppSession, useUnsavedWork } from '../components/AppStateProvider';
 import BranchSwitcher from '../components/BranchSwitcher';
 import { createRequestSequence } from '../components/app-state.cjs';
@@ -794,11 +794,6 @@ export default function PosPage() {
     }
     setMessage('Berhasil: ' + completed.invoice_no + '. Kembalian ' + rupiah(completed.change) + '.');
   }
-  function logout() {
-    localStorage.removeItem('pos_access_token');
-    localStorage.removeItem('pos_refresh_token');
-    router.replace('/');
-  }
 
   async function printReceiptPreview() {
     if (preparingReceipt || submitting || loadingStore || !storeId || !cart.length || discountExceedsSubtotal) return;
@@ -865,7 +860,7 @@ export default function PosPage() {
           </div>
         </article>
       </div>}
-      <header className="pos-standalone-header"><div className="pos-standalone-brand-wrap"><a className="pos-standalone-brand" href="/dashboard"><span>A</span><div><strong>Anyostore POS</strong><small>Kasir toko</small></div></a>{user?.role !== 'gudang' && <button type="button" className="pos-draft-button" onClick={openDrafts} aria-label="Buka Draft" title="Buka Draft"><FileText aria-hidden="true" size={18} /><span>Draft</span></button>}</div><nav><BranchSwitcher /><a href="/dashboard"><LayoutDashboard aria-hidden="true" size={15} /> Dasbor</a><a href="/history">Riwayat <ArrowUpRight aria-hidden="true" size={15} /></a><a href="/" target="_blank" rel="noopener noreferrer">Landing Page</a><button type="button" onClick={logout}><LogOut aria-hidden="true" size={15} /> Keluar</button></nav></header>
+      <header className="pos-standalone-header"><div className="pos-standalone-brand-wrap"><a className="pos-standalone-brand" href="/dashboard"><span>A</span><div><strong>Anyostore POS</strong><small>Kasir toko</small></div></a>{user?.role !== 'gudang' && <button type="button" className="pos-draft-button" onClick={openDrafts} aria-label="Buka Draft" title="Buka Draft"><FileText aria-hidden="true" size={18} /><span>Draft</span></button>}</div><nav><BranchSwitcher /></nav></header>
       <div className="pos-workspace">
         {/* Info toko hanya ditampilkan sekali di header (pemilih toko).
             Baris ini hanya dipakai role non-owner yang butuh memilih toko

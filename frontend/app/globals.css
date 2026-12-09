@@ -6696,13 +6696,13 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
   gap: 5px !important;
 }
 .pos-standalone-header nav > .branch-switcher .branch-switcher-name {
-  max-width: 116px !important;
+  max-width: 240px !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
 @media (max-width: 380px) {
-  .pos-standalone-header nav > .branch-switcher .branch-switcher-name { max-width: 88px !important; }
+  .pos-standalone-header nav > .branch-switcher .branch-switcher-name { max-width: 200px !important; }
   .pos-standalone-header nav a,
   .pos-standalone-header nav button { padding-inline: 7px !important; font-size: var(--fs-2xs) !important; }
 }
@@ -6718,8 +6718,8 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
     padding-inline: 7px !important;
     font-size: var(--fs-2xs) !important;
   }
-  .pos-standalone-header nav > .branch-switcher .branch-switcher-name { max-width: 84px !important; }
-  .pos-standalone-header nav > .branch-switcher .branch-switcher-trigger { padding: 0 7px !important; }
+  .pos-standalone-header nav > .branch-switcher .branch-switcher-name { max-width: none !important; }
+  .pos-standalone-header nav > .branch-switcher .branch-switcher-trigger { padding: 0 10px !important; }
 }
 
 /* ========================================================================
