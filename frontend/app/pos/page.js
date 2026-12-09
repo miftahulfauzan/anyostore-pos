@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowUpRight, Banknote, ChevronDown, CreditCard, Edit3, FileText, Landmark, MoreVertical, PauseCircle, QrCode, Share2, ShoppingCart, StickyNote, Tag, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Banknote, ChevronDown, CreditCard, Edit3, FileText, Landmark, MoreVertical, PauseCircle, QrCode, Share2, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Trash2, UserRound, X } from 'lucide-react';
 import { useAppSession, useUnsavedWork } from '../components/AppStateProvider';
 import BranchSwitcher from '../components/BranchSwitcher';
 import { createRequestSequence } from '../components/app-state.cjs';
@@ -897,14 +897,6 @@ export default function PosPage() {
         <section className="pos-layout">
         <section className="panel catalog" aria-busy={loadingStore || productsLoading}>
           <div className="pos-catalog-toolbar">
-            <div className="pos-catalog-title">
-              <h2>Pilih Produk</h2>
-              <span className="pos-catalog-count">{productsLoading ? 'Memuat…' : `${products.length}/${productsTotal} produk`}</span>
-              <span className="pos-catalog-warehouse">
-                <span aria-hidden="true">•</span>
-                {loadingStore ? 'Memuat gudang…' : warehouses.find((warehouse) => String(warehouse.id) === String(warehouseId))?.name || 'Gudang belum tersedia'}
-              </span>
-            </div>
             <div className="pos-catalog-search">
               <input aria-label="Cari nama, SKU, atau barcode" placeholder="Cari nama/SKU/barcode" value={search} onChange={(e) => setSearch(e.target.value)} />
               {search && <button type="button" className="pos-catalog-search-clear" onClick={() => setSearch('')} aria-label="Hapus pencarian">×</button>}
@@ -948,7 +940,7 @@ export default function PosPage() {
           <div className="cart-mobile-header">
             <button type="button" className="cart-back-button" onClick={() => setMobileCartOpen(false)} aria-label="Tutup keranjang"><ArrowLeft aria-hidden="true" size={21} /></button>
             <h2>Keranjang</h2>
-            <button type="button" className="cart-actions-toggle" onClick={toggleCartActions} aria-label="Tampilkan aksi keranjang" aria-expanded={showCartActions}><MoreVertical aria-hidden="true" size={21} /></button>
+            <button type="button" className="cart-actions-toggle" onClick={toggleCartActions} aria-label="Opsi transaksi" aria-expanded={showCartActions}><SlidersHorizontal aria-hidden="true" size={18} /><span>Opsi</span></button>
           </div>
           <div className="pos-cart-scroll">
           {/* Pelanggan selalu terlihat; tidak lagi tersembunyi di panel Opsi. */}

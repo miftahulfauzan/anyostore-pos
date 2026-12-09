@@ -2076,15 +2076,20 @@ a, .photo-upload { color:var(--expressive-secondary); }
 /* Tombol Opsi juga tersedia di desktop supaya Diskon/Catatan bisa dibuka. */
 .cart-actions-toggle {
   display: inline-grid;
-  width: 36px;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 6px;
+  width: auto;
   height: 36px;
   min-height: 36px;
   place-items: center;
-  padding: 0;
+  padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: #fff;
   color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
 }
 .cart-lines article { grid-template-columns: minmax(0, 1fr) auto minmax(0, auto) 36px; grid-template-areas: "info quantity total actions"; }
@@ -2171,10 +2176,10 @@ a, .photo-upload { color:var(--expressive-secondary); }
   }
   .pos-layout .cart::before { display: none; }
   body.mobile-cart-active .pos-layout .cart { transform: translateY(0); visibility: visible; }
-  .cart-mobile-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; min-height: 64px; margin: 0; padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: #1e3a5f; color: #fff; }
+  .cart-mobile-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; min-height: 64px; margin: 0; padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: var(--action-bg, #1e3a5f); color: #fff; }
   .cart-mobile-header h2 { color: #fff; text-align: center; }
-  .cart-back-button,
-  .cart-actions-toggle { display: inline-grid; width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.32); border-radius: 8px; background: transparent; color: #fff; }
+  .cart-back-button { display: inline-grid; width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.32); border-radius: 8px; background: transparent; color: #fff; }
+  .cart-actions-toggle { display: inline-grid; grid-auto-flow: column; align-items: center; gap: 6px; width: auto; height: 44px; min-height: 44px; place-items: center; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #fff; font-size: 12px; font-weight: 700; }
   .cart-back-button:hover,
   .cart-actions-toggle:hover,
   .cart-back-button:focus-visible,
