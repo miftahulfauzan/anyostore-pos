@@ -2762,40 +2762,46 @@ class _ProductCard extends StatelessWidget {
                 ),
               );
             }),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: TaskTypography.label,
-                          fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(fmtRp(price),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(7, 8, 7, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: TaskTypography.label,
+                            fontWeight: FontWeight.w700)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(fmtRp(price),
+                                maxLines: 1,
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    letterSpacing: -0.3,
+                                    fontWeight: FontWeight.w800,
+                                    color: ink(context))),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text('$stock',
+                            key: ValueKey('pos-product-stock-${product['id']}'),
                             style: TextStyle(
-                                fontSize: TaskTypography.cardTitle,
-                                fontWeight: FontWeight.w800,
-                                color: ink(context))),
-                      ),
-                      const SizedBox(width: 4),
-                      Text('$stock',
-                          key: ValueKey('pos-product-stock-${product['id']}'),
-                          style: TextStyle(
-                              fontSize: TaskTypography.secondary,
-                              fontWeight: FontWeight.w700,
-                              color: stockColor)),
-                    ],
-                  ),
-                ],
+                                fontSize: TaskTypography.micro,
+                                fontWeight: FontWeight.w700,
+                                color: stockColor)),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
