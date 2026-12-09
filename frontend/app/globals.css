@@ -39,8 +39,7 @@ a { color: var(--secondary); font-weight: 600; text-decoration: none; }
   display: block;
   max-width: 1500px;
   margin: 0 auto;
-  padding: 0;
-  padding-inline: clamp(16px, 3vw, 34px);
+  padding: 14px clamp(16px, 3vw, 34px) 24px;
 }
 .pos-layout {
   display: grid;
