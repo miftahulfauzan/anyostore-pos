@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowUpRight, ChevronDown, Edit3, FileText, LayoutDashboard, LogOut, MoreVertical, PauseCircle, Share2, ShoppingCart, StickyNote, Tag, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Banknote, ChevronDown, CreditCard, Edit3, FileText, Landmark, LayoutDashboard, LogOut, MoreVertical, PauseCircle, QrCode, Share2, ShoppingCart, StickyNote, Tag, Trash2, UserRound, X } from 'lucide-react';
 import { useAppSession, useUnsavedWork } from '../components/AppStateProvider';
 import BranchSwitcher from '../components/BranchSwitcher';
 import { createRequestSequence } from '../components/app-state.cjs';
@@ -844,7 +844,7 @@ export default function PosPage() {
       <fieldset className="payment-methods">
         <legend>Metode pembayaran</legend>
         <small className="payment-method-hint">{dualPayment ? 'Pilih 2 metode atau lebih, lalu isi nominalnya.' : 'Tekan Bayar terpisah bila ingin membagi ke dua metode.'}</small>
-        { [['cash', 'Tunai'], ['qris', 'QRIS'], ['debit', 'Debit'], ['transfer', 'Transfer']].map(([value, label]) => <button type="button" className={selectedPaymentMethods.includes(value) ? 'payment-option selected' : 'payment-option'} key={value} onClick={() => togglePaymentMethod(value)} aria-pressed={selectedPaymentMethods.includes(value)}>{label}</button>)}
+        { [['cash', 'Tunai', Banknote], ['qris', 'QRIS', QrCode], ['transfer', 'Transfer', Landmark], ['debit', 'Debit', CreditCard]].map(([value, label, Icon]) => <button type="button" className={selectedPaymentMethods.includes(value) ? 'payment-option selected' : 'payment-option'} key={value} onClick={() => togglePaymentMethod(value)} aria-pressed={selectedPaymentMethods.includes(value)}><Icon aria-hidden="true" size={18} /><span>{label}</span></button>)}
         <button type="button" className={`payment-option payment-dual${dualPayment ? ' selected' : ''}`} onClick={() => setDualPayment((current) => { const next = !current; if (!next) setSelectedPaymentMethods([selectedPaymentMethods[0] || storeDefaultMethod]); return next; })} aria-pressed={dualPayment}>Bayar terpisah</button>
       </fieldset>
       {isSplitPayment ? <div className="payment-breakdown" aria-label="Nominal per metode pembayaran"><div className="payment-breakdown-fields">{selectedPaymentMethods.map((method) => <label key={method} htmlFor={`payment-amount-${method}`}>{method === 'cash' ? 'Tunai' : method.toUpperCase()} (Rp)<input id={`payment-amount-${method}`} type="number" inputMode="numeric" min="1" step="1" value={paymentAmounts[method] || ''} onChange={(event) => setPaymentAmounts((current) => ({ ...current, [method]: event.target.value }))} placeholder="0" disabled={submitting} /></label>)}</div><p className={`payment-breakdown-status${splitPaymentsValid ? ' is-valid' : ''}`} role="status" aria-live="polite">{splitPaymentStatus}</p></div> : paymentMethod === 'cash' ? <label>Tunai diterima<input type="number" min="0" value={cash} onChange={(event) => setCash(event.target.value)} placeholder="0" /></label> : <p>Pembayaran {paymentMethod.toUpperCase()}: <strong>{rupiah(total)}</strong></p>}

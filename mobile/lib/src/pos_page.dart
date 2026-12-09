@@ -922,7 +922,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
 
   Future<bool> _restoreDraftPayload(
       int branch, Map<String, dynamic> draft) async {
-    if (!mounted || _draftBranch != branch || _cart.isNotEmpty || _saving) {
+    if (!mounted || _draftBranch != branch || _saving) {
       return false;
     }
     final items = cartItemsFromDraft(
@@ -930,8 +930,16 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       productNames: _catalogProductNames(),
     );
     if (items.isEmpty) return false;
+    if (_cart.isNotEmpty) {
+      await _saveDraft();
+      if (!mounted) return false;
+    }
     setState(() {
-      _cart.addAll(items);
+      _cart
+        ..clear()
+        ..addAll(items);
+      _preview = null;
+      _autoHeldClientHoldId = null;
       _clientHoldId = draft['client_hold_id']?.toString();
       _localDraftId = draft['local_draft_id']?.toString() ?? _clientHoldId;
       _pendingDraftId = int.tryParse('${draft['pending_transaction_id']}');
@@ -1263,6 +1271,10 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       final serverPending = picked['pending'] as Map<String, dynamic>;
       final id = int.tryParse('${serverPending['id']}');
       if (id == null) return;
+      if (_cart.isNotEmpty) {
+        await _saveDraft();
+        if (!mounted) return;
+      }
       final resumed = await _client.resumeTransaction(id,
           branchId: _posBranchId ?? _branchId);
       if (!mounted) return;
@@ -1299,6 +1311,7 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
         _notesCtrl.text = resumed['notes']?.toString() ?? '';
         _transactionDate = todayWib();
         _preview = null;
+        _autoHeldClientHoldId = null;
       });
       _schedulePreview();
       if (mounted) await _openCart();

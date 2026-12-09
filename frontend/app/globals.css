@@ -4486,9 +4486,10 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
 .pos-payment-sheet-body { overflow-y: auto; padding: 16px; }
 .pos-payment-total { margin-bottom: 16px; color: var(--primary); font-size: clamp(28px, 8vw, 36px); font-weight: 800; text-align: center; }
 .pos-payment-controls { display: grid; gap: 12px; }
-.pos-payment-controls .payment-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pos-payment-controls .payment-methods { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pos-payment-sheet-footer { display: grid; gap: 8px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--card); }
-.pos-payment-sheet-footer button { min-height: 52px; }
+.pos-payment-sheet-footer button { min-height: 50px; border-radius: 14px; font-size: 15px; font-weight: 700; }
+.pos-payment-sheet-footer button.secondary { min-height: 42px; border: 0; background: transparent; color: var(--action-bg, #1e3a5f); font-size: 14px; font-weight: 700; }
 .pos-payment-sheet-backdrop .message { margin: 0; }
 .pos-inline-payment { display: grid; gap: 12px; }
 
@@ -4520,6 +4521,7 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
 .dark .pos-payment-total { color: var(--text-primary); }
 .dark .pos-payment-sheet,
 .dark .pos-payment-sheet-footer { background: var(--surface-primary); color: var(--text-primary); }
+.dark .pos-payment-sheet-footer button.secondary { background: transparent; color: #bfdbfe; }
 
 .barcode-print-dialog {
   display: flex;
@@ -7995,7 +7997,7 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
 
 /* Tombol Bagikan invoice di samping tombol Bayar (POS web). */
 .pos-cart-footer-actions { display: flex; align-items: stretch; gap: 8px; }
-.pos-cart-footer-actions > button:first-child { flex: 1 1 auto; min-width: 0; }
+.pos-cart-footer-actions > button:first-child { flex: 1 1 auto; min-width: 0; min-height: 50px; border-radius: 14px; font-size: 15px; font-weight: 700; }
 .pos-cart-footer .pos-share-invoice {
   flex: 0 0 auto;
   display: inline-flex;
@@ -8003,11 +8005,11 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 74px;
-  min-height: 44px;
+  width: 68px;
+  min-height: 50px;
   padding: 6px 4px;
   border: 1px solid #c7d3e2;
-  border-radius: 10px;
+  border-radius: 14px;
   background: #fff;
   color: #1e3a5f;
   font-size: 10px;
@@ -8053,7 +8055,43 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
 .dark .receipt-share-bar button.secondary { background: #182135; border-color: #475569; color: #bfdbfe; }
 
 /* Tombol mode "Bayar terpisah" pada pemilihan metode pembayaran POS. */
+.pos-inline-payment .payment-methods {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.payment-methods .payment-option:not(.payment-dual) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 58px;
+  padding: 8px 4px;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #1e293b);
+  font-size: 11px;
+  font-weight: 700;
+}
+.payment-methods .payment-option:not(.payment-dual).selected {
+  border: 1.5px solid var(--action-bg, #1e3a5f);
+  background: color-mix(in srgb, var(--action-bg, #1e3a5f) 9%, #ffffff);
+  color: var(--action-bg, #1e3a5f);
+}
+.dark .payment-methods .payment-option:not(.payment-dual) {
+  border-color: #334155;
+  background: #182135;
+  color: #e2e8f0;
+}
+.dark .payment-methods .payment-option:not(.payment-dual).selected {
+  border-color: var(--action-bg, #2e5d8f);
+  background: color-mix(in srgb, var(--action-bg, #2e5d8f) 24%, #182135);
+  color: #ffffff;
+}
 .payment-option.payment-dual {
+  grid-column: 1 / -1;
+  min-height: 40px;
+  border-radius: 12px;
   border-style: dashed;
   border-color: #9fb3ca;
   color: #1e3a5f;
