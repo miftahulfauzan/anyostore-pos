@@ -152,7 +152,7 @@ export default function CatalogVisitsPage() {
 
   return (
     <AppShell title="Statistik Kunjungan" eyebrow="BISNIS" actions={actions}>
-      <section className="form-page" style={{ maxWidth: 1100, display: 'grid', gap: '1rem' }}>
+      <section className="form-page" style={{ display: 'grid', gap: '1rem' }}>
         <div className="panel">
           <div className="tax-report-filter">
             <div className="tax-report-presets">

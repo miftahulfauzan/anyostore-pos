@@ -115,7 +115,7 @@ export default function OlseraImportPage() {
   if (!isOwner) return <AppShell title="Impor Olsera" eyebrow="RIWAYAT TRANSAKSI"><section className="panel"><p role="alert">{message || 'Akses hanya untuk owner.'}</p></section></AppShell>;
 
   return <AppShell title="Impor Riwayat Olsera" eyebrow="MIGRASI DATA · OLSERA">
-    <div style={{ display: 'grid', gap: '1rem', maxWidth: 1200, margin: '0 auto' }}>
+    <div style={{ display: 'grid', gap: '1rem' }}>
       <section className="panel">
         <div>
           <h2>Unggah laporan Olsera</h2>

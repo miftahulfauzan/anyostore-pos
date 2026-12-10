@@ -385,7 +385,7 @@ export default function StockReportSection() {
   }
 
   return (
-    <section className="form-page" style={{ maxWidth: 1200 }}>
+    <section className="form-page">
       <div className="panel">
         <div className="report-print-header">
           <div className="print-brand">

@@ -263,7 +263,7 @@ export default function CommissionsPage() {
 
   return (
     <AppShell title="Komisi Staf" eyebrow="INSENTIF & TARGET">
-      <div style={{ display: 'grid', gap: '1.25rem', maxWidth: 1280, margin: '0 auto' }}>
+      <div style={{ display: 'grid', gap: '1.25rem' }}>
         {message && <p className="message" role="status">{message}</p>}
 
         {/* KOMISI PRIBADI — semua role selain owner */}

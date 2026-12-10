@@ -110,7 +110,7 @@ export default function ProductHistoryPage() {
       eyebrow="PRODUK & INVENTORI"
       actions={<a className="button-link" href="/products"><ArrowLeft size={15} /> Kembali ke produk</a>}
     >
-      <div style={{ display: 'grid', gap: 16, maxWidth: 1200, margin: '0 auto' }}>
+      <div style={{ display: 'grid', gap: 16 }}>
         <section className="panel" style={{ display: 'grid', gap: 14 }}>
           {loadingProduct && <p className="muted">Memuat produk…</p>}
           {!loadingProduct && product && (

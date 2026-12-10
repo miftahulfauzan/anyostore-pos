@@ -65,7 +65,7 @@ export default function TaxReportPage() {
 
   return (
     <AppShell title="Laporan Pajak" eyebrow="PELAPORAN">
-      <section className="form-page tax-report-page" style={{ maxWidth: 1100 }}>
+      <section className="form-page tax-report-page">
         <div className="panel tax-report-panel">
           <div className="tax-report-filter">
             <div className="tax-report-presets">

@@ -159,7 +159,7 @@ export default function MutationReportPage() {
       <button type="button" className="button-link" onClick={exportCsv} disabled={!rows.length}>Unduh Excel</button>
       <button type="button" className="button-link" onClick={() => openPrintView({ selector: '.app-content', title: `Laporan Riwayat Barang ${tab === 'out' ? 'Keluar' : 'Masuk'}` })} disabled={!rows.length}>Unduh PDF</button>
     </>}>
-      <div style={{ display: 'grid', gap: '1rem', maxWidth: 1400, margin: '0 auto' }}>
+      <div style={{ display: 'grid', gap: '1rem' }}>
         {/* Header khusus cetak */}
         <div className="report-print-header">
           <div className="print-brand">

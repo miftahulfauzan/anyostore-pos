@@ -1968,13 +1968,13 @@ a, .photo-upload { color:var(--expressive-secondary); }
 }
 .app-content > .form-page {
   width: 100%;
-  max-width: 1040px;
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
 }
 .app-content > .settings-form {
   width: 100%;
-  max-width: 1280px;
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
@@ -11165,3 +11165,11 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 .dark .pos-discount-chip { border-color: #334155; background: #1e293b; color: #e2e8f0; }
 .dark .pos-options-hold-btn { color: #e2e8f0; }
 .dark .pos-cart-selected-customer { border-color: #334155; background: #1e293b; color: #f1f5f9; }
+
+@media (min-width: 521px) {
+  .app-content > * {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+  }
+}
