@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePathname } from 'next/navigation';
 import { Building2, Check, ChevronDown, Store, X } from 'lucide-react';
 import { useAppSession } from './AppStateProvider';
 
@@ -12,8 +13,10 @@ function branchLabel(branch) {
 }
 
 export default function BranchSwitcher() {
+  const pathname = usePathname();
+  const storesOnly = pathname === '/pos';
   const { user, activeBranchId, requestActiveBranchChange } = useAppSession();
-  const [branches, setBranches] = useState([]);
+  const [allBranches, setAllBranches] = useState([]);
   const [open, setOpen] = useState(false);
   const [panelStyle, setPanelStyle] = useState(null);
   const [message, setMessage] = useState('');
@@ -29,7 +32,7 @@ export default function BranchSwitcher() {
         if (!response.ok) throw new Error(body.message || 'Daftar toko tidak dapat dimuat.');
         return (body.data || []).filter((branch) => branch.is_active === undefined || ![false, 0, '0'].includes(branch.is_active));
       })
-      .then((items) => { if (active) setBranches(items); })
+      .then((items) => { if (active) setAllBranches(items); })
       .catch((error) => { if (active) setMessage(error.message); });
     return () => { active = false; };
   }, [user?.role]);
@@ -86,7 +89,8 @@ export default function BranchSwitcher() {
   }, [open]);
 
   if (user?.role !== 'owner') return null;
-  const selected = branches.find((branch) => String(branch.id) === String(activeBranchId));
+  const branches = storesOnly ? allBranches.filter((branch) => branch.type !== 'gudang') : allBranches;
+  const selected = allBranches.find((branch) => String(branch.id) === String(activeBranchId));
   const currentLabel = activeBranchId === 'all' ? 'Semua Toko/Gudang' : selected ? branchLabel(selected) : 'Memuat toko…';
 
   function choose(value) {
@@ -118,18 +122,20 @@ export default function BranchSwitcher() {
       </button>
       {open && typeof document !== 'undefined' && createPortal(<>
         <button type="button" className="branch-switcher-backdrop" aria-label="Tutup pilihan toko" onClick={() => setOpen(false)} />
-        <section ref={panel} className="branch-switcher-panel" style={panelStyle || undefined} role="dialog" aria-modal="true" aria-label="Pilih toko atau gudang">
+        <section ref={panel} className="branch-switcher-panel" style={panelStyle || undefined} role="dialog" aria-modal="true" aria-label={storesOnly ? 'Pilih toko' : 'Pilih toko atau gudang'}>
           <header className="branch-switcher-heading">
-            <div><strong>Pilih toko / gudang</strong><small>Filter berlaku di halaman yang mendukung konteks ini.</small></div>
+            <div><strong>{storesOnly ? 'Pilih toko' : 'Pilih toko / gudang'}</strong><small>{storesOnly ? 'Pilih toko aktif untuk transaksi POS.' : 'Filter berlaku di halaman yang mendukung konteks ini.'}</small></div>
             <button type="button" className="branch-switcher-close" aria-label="Tutup pilihan toko" onClick={() => setOpen(false)}><X aria-hidden="true" size={18} /></button>
           </header>
           {message && <p className="branch-switcher-error" role="alert">{message}</p>}
           <div className="branch-switcher-options">
-            <button type="button" className={`branch-option${activeBranchId === 'all' ? ' selected' : ''}`} onClick={() => choose('all')}>
-              <span className="branch-switcher-option-icon"><Building2 aria-hidden="true" size={17} /></span>
-              <span><strong>Semua Toko/Gudang</strong><small>Agregat untuk halaman yang mendukung</small></span>
-              {activeBranchId === 'all' && <Check aria-hidden="true" size={17} />}
-            </button>
+            {!storesOnly && (
+              <button type="button" className={`branch-option${activeBranchId === 'all' ? ' selected' : ''}`} onClick={() => choose('all')}>
+                <span className="branch-switcher-option-icon"><Building2 aria-hidden="true" size={17} /></span>
+                <span><strong>Semua Toko/Gudang</strong><small>Agregat untuk halaman yang mendukung</small></span>
+                {activeBranchId === 'all' && <Check aria-hidden="true" size={17} />}
+              </button>
+            )}
             {branches.map((branch) => (
               <button type="button" key={branch.id} className={`branch-option${String(activeBranchId) === String(branch.id) ? ' selected' : ''}`} onClick={() => choose(String(branch.id))}>
                 <span className="branch-switcher-option-icon">{branch.type === 'gudang' ? <Building2 aria-hidden="true" size={17} /> : <Store aria-hidden="true" size={17} />}</span>

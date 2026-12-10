@@ -9644,12 +9644,14 @@ button.danger:hover { background: #ffe4e6; }
 .stock-status-donut > span { color: #fff; font-size: var(--fs-xl); font-weight: 800; line-height: 1.1; }
 .stock-status-donut > small { color: rgba(255, 255, 255, .86); font-size: var(--fs-2xs); }
 .stock-status-legend { display: grid; min-width: 108px; gap: 7px; }
-.stock-status-legend > div { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 6px; color: rgba(255, 255, 255, .86); font-size: var(--fs-xs); white-space: nowrap; }
+.stock-status-legend > div { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 6px; color: rgba(255, 255, 255, .92); font-size: var(--fs-xs); white-space: nowrap; }
+.stock-status-legend > div span { color: inherit; }
 .stock-status-legend i { width: 8px; height: 8px; border-radius: 50%; background: #62c89b; }
 .stock-status-legend [data-stock-status="low"] i { background: #f1b85c; }
 .stock-status-legend [data-stock-status="out"] i { background: #ed7771; }
 .stock-status-legend strong { color: #fff; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .warehouse-status-panel .stock-status-legend { width: min(100%, 225px); }
+.warehouse-status-panel .stock-status-legend span { color: var(--muted-foreground); }
 .warehouse-status-panel .stock-status-legend i.status-safe { background: #2563eb; }
 .warehouse-status-panel .stock-status-legend i.status-low { background: #f59e0b; }
 .warehouse-status-panel .stock-status-legend i.status-empty { background: #ef4444; }
