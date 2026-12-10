@@ -36,6 +36,8 @@ function readBrandAppearance(storage) {
   const validHex = (val) => typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim()) ? val.trim().toLowerCase() : '';
   try {
     const sidebarStyle = storage.getItem('pos_brand_sidebar_style') === 'solid' ? 'solid' : 'gradient';
+    const rawScale = Number(storage.getItem('pos_brand_font_scale'));
+    const fontScale = Number.isFinite(rawScale) && rawScale >= 85 && rawScale <= 125 ? Math.round(rawScale) : 100;
     let custom = null;
     const rawCustom = storage.getItem('pos_brand_custom');
     if (rawCustom) {
@@ -47,9 +49,9 @@ function readBrandAppearance(storage) {
         if (button || sidebarTop || sidebarBottom) custom = { button, sidebarTop, sidebarBottom };
       }
     }
-    return { sidebarStyle, custom };
+    return { sidebarStyle, fontScale, custom };
   } catch {
-    return { sidebarStyle: 'gradient', custom: null };
+    return { sidebarStyle: 'gradient', fontScale: 100, custom: null };
   }
 }
 
@@ -64,8 +66,12 @@ function applyPreferences(preferences, element) {
 function applyBrandAppearance(appearance, element) {
   if (!element) return;
   element.dataset.sidebarStyle = appearance?.sidebarStyle === 'solid' ? 'solid' : 'gradient';
+  const rawScale = Number(appearance?.fontScale);
+  const fontScale = Number.isFinite(rawScale) && rawScale >= 85 && rawScale <= 125 ? Math.round(rawScale) : 100;
   const custom = appearance?.custom;
   if (element.style && typeof element.style.setProperty === 'function') {
+    if (fontScale !== 100) element.style.setProperty('--font-scale', String(fontScale / 100));
+    else element.style.removeProperty('--font-scale');
     if (custom?.button) element.style.setProperty('--custom-action-bg', custom.button);
     else element.style.removeProperty('--custom-action-bg');
     if (custom?.sidebarTop) element.style.setProperty('--custom-sidebar-top', custom.sidebarTop);

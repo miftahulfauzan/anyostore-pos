@@ -118,14 +118,17 @@ export default function AppStateProvider({ children }) {
           const settingsData = body?.data || {};
           const brandTheme = settingsData.theme;
           const sidebarStyle = settingsData.theme_sidebar_style === 'solid' ? 'solid' : 'gradient';
+          const rawFontScale = Number(settingsData.theme_font_scale);
+          const fontScale = Number.isFinite(rawFontScale) && rawFontScale >= 85 && rawFontScale <= 125 ? Math.round(rawFontScale) : 100;
           const custom = {
             button: /^#[0-9a-fA-F]{6}$/.test(String(settingsData.theme_custom_button || '')) ? String(settingsData.theme_custom_button).toLowerCase() : '',
             sidebarTop: /^#[0-9a-fA-F]{6}$/.test(String(settingsData.theme_custom_sidebar_top || '')) ? String(settingsData.theme_custom_sidebar_top).toLowerCase() : '',
             sidebarBottom: /^#[0-9a-fA-F]{6}$/.test(String(settingsData.theme_custom_sidebar_bottom || '')) ? String(settingsData.theme_custom_sidebar_bottom).toLowerCase() : '',
           };
-          applyBrandAppearance({ sidebarStyle, custom }, document.documentElement);
+          applyBrandAppearance({ sidebarStyle, fontScale, custom }, document.documentElement);
           try {
             localStorage.setItem('pos_brand_sidebar_style', sidebarStyle);
+            localStorage.setItem('pos_brand_font_scale', String(fontScale));
             localStorage.setItem('pos_brand_custom', JSON.stringify(custom));
           } catch { /* Storage is optional. */ }
           if (!['blue', 'ocean', 'cyan', 'teal', 'green', 'olive', 'indigo', 'purple', 'rose', 'crimson', 'sunset', 'amber', 'mocha', 'slate', 'custom'].includes(brandTheme)) return;

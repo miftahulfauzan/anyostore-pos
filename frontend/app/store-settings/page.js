@@ -9,6 +9,12 @@ import { localDateString } from '../lib/local-date';
 import { RECEIPT_SAMPLE, isOn, receiptPreviewRows } from '../lib/receipt-template';
 import { DEFAULT_CUSTOM_THEME, THEME_OPTIONS, normalizeSidebarStyle, sanitizeHexColor } from '../lib/themes.cjs';
 
+function normalizeFontScale(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 100;
+  return Math.min(125, Math.max(85, Math.round(parsed / 5) * 5));
+}
+
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const headers = () => ({ 'Content-Type': 'application/json' });
 const mediaUrl = (path) => {
@@ -461,8 +467,9 @@ export default function StoreSettingsPage() {
     if (typeof document === 'undefined') return;
     const themeId = nextForm.theme || 'blue';
     const sidebarStyle = normalizeSidebarStyle(nextForm.theme_sidebar_style);
+    const fontScale = normalizeFontScale(nextForm.theme_font_scale);
     document.documentElement.dataset.theme = themeId;
-    applyBrandAppearance({ sidebarStyle, custom: currentCustomTheme(nextForm) }, document.documentElement);
+    applyBrandAppearance({ sidebarStyle, fontScale, custom: currentCustomTheme(nextForm) }, document.documentElement);
   }
 
   function selectThemePreview(themeId) {
@@ -475,6 +482,13 @@ export default function StoreSettingsPage() {
     const normalized = normalizeSidebarStyle(style);
     const nextForm = { ...form, theme_sidebar_style: normalized };
     set('theme_sidebar_style', normalized);
+    previewAppearance(nextForm);
+  }
+
+  function selectFontScalePreview(scale) {
+    const normalized = normalizeFontScale(scale);
+    const nextForm = { ...form, theme_font_scale: String(normalized) };
+    set('theme_font_scale', String(normalized));
     previewAppearance(nextForm);
   }
 
@@ -500,21 +514,24 @@ export default function StoreSettingsPage() {
   async function saveTheme() {
     const theme = form.theme || 'blue';
     const sidebarStyle = normalizeSidebarStyle(form.theme_sidebar_style);
+    const fontScale = normalizeFontScale(form.theme_font_scale);
     const custom = currentCustomTheme();
     const label = theme === 'custom' ? 'Kustom' : (THEME_OPTIONS.find((item) => item.id === theme)?.label || theme);
     await save({
       theme,
       theme_sidebar_style: sidebarStyle,
+      theme_font_scale: String(fontScale),
       theme_custom_button: custom.button,
       theme_custom_sidebar_top: custom.sidebarTop,
       theme_custom_sidebar_bottom: custom.sidebarBottom,
-    }, `Tema ${label} (${sidebarStyle === 'solid' ? 'Solid' : 'Gradasi'}) tersimpan untuk ${store.name || 'toko ini'}.`);
+    }, `Tema ${label} (${sidebarStyle === 'solid' ? 'Solid' : 'Gradasi'}, font ${fontScale}%) tersimpan untuk ${store.name || 'toko ini'}.`);
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.theme = theme;
-      applyBrandAppearance({ sidebarStyle, custom }, document.documentElement);
+      applyBrandAppearance({ sidebarStyle, fontScale, custom }, document.documentElement);
       try {
         localStorage.setItem('pos_brand_theme', theme);
         localStorage.setItem('pos_brand_sidebar_style', sidebarStyle);
+        localStorage.setItem('pos_brand_font_scale', String(fontScale));
         localStorage.setItem('pos_brand_custom', JSON.stringify(custom));
       } catch { /* Storage is optional. */ }
     }
@@ -831,6 +848,7 @@ export default function StoreSettingsPage() {
       {!loading && tab === 'tema' && (() => {
         const activeTheme = form.theme || 'blue';
         const sidebarStyle = normalizeSidebarStyle(form.theme_sidebar_style);
+        const fontScale = normalizeFontScale(form.theme_font_scale);
         const custom = currentCustomTheme();
         return (
           <form className="panel" onSubmit={(event) => { event.preventDefault(); saveTheme(); }}>
@@ -855,6 +873,40 @@ export default function StoreSettingsPage() {
                     {label}
                   </button>
                 ))}
+              </div>
+            </div>
+            <div className="theme-sidebar-style-row">
+              <div className="theme-sidebar-style-copy">
+                <strong>Ukuran font</strong>
+                <small>Perbesar atau perkecil teks antarmuka web (85% sampai 125%).</small>
+              </div>
+              <div className="theme-font-scale-controls" role="group" aria-label="Pengaturan ukuran font">
+                <button
+                  type="button"
+                  className="theme-sidebar-style-btn"
+                  aria-label="Perkecil ukuran font"
+                  disabled={fontScale <= 85}
+                  onClick={() => selectFontScalePreview(fontScale - 5)}
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  className={`theme-sidebar-style-btn${fontScale === 100 ? ' is-active' : ''}`}
+                  aria-label={`Ukuran font ${fontScale}%, klik untuk reset ke 100%`}
+                  onClick={() => selectFontScalePreview(100)}
+                >
+                  {fontScale}%
+                </button>
+                <button
+                  type="button"
+                  className="theme-sidebar-style-btn"
+                  aria-label="Perbesar ukuran font"
+                  disabled={fontScale >= 125}
+                  onClick={() => selectFontScalePreview(fontScale + 5)}
+                >
+                  A+
+                </button>
               </div>
             </div>
             <div className="theme-picker-grid" role="radiogroup" aria-label="Pilihan tema tampilan">

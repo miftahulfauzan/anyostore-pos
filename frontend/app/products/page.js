@@ -96,8 +96,8 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ search: '', sort: 'name', branchId: '', categoryIds: [], page: 1 });
-  const { search, sort, branchId, categoryIds, page } = filters;
+  const [filters, setFilters] = useState({ search: '', sort: 'name', status: 'active', branchId: '', categoryIds: [], page: 1 });
+  const { search, sort, status, branchId, categoryIds, page } = filters;
   const [view, setView] = useState('grid');
   const [branches, setBranches] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -301,6 +301,11 @@ export default function ProductsPage() {
         <div><h2>Daftar Produk</h2><p>Cari nama, SKU, atau barcode. Kelola foto, video, varian, dan cetak barcode dari daftar ini.</p></div>
         <div className="catalog-view-controls">
           <span className="item-count">{loading ? 'Memuat…' : `${total} produk · ${products.length} ditampilkan`}</span>
+          <select value={status} disabled={mutating} onChange={(event) => changeFilter('status', event.target.value)} aria-label="Filter status produk" style={{ minHeight: 36, padding: '0 .6rem', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--background)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
+            <option value="active">Produk aktif</option>
+            <option value="inactive">Nonaktif / Hidden</option>
+            <option value="all">Semua status</option>
+          </select>
           <select value={sort} disabled={mutating} onChange={(event) => changeFilter('sort', event.target.value)} aria-label="Urutkan produk" style={{ minHeight: 36, padding: '0 .6rem', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--background)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
             <option value="name">Nama A-Z</option><option value="name_desc">Nama Z-A</option><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="price_asc">Harga termurah</option><option value="price_desc">Harga termahal</option><option value="stock_asc">Stok terendah</option><option value="stock_desc">Stok tertinggi</option>
           </select>
@@ -369,7 +374,7 @@ export default function ProductsPage() {
           </label>}</div>
         <div className="product-description product-card__content">
           <div className="product-card__identity">
-            <strong>{product.name}</strong>
+            <strong>{product.name}{(product.is_active === false || Number(product.is_active) === 0) && <span className="tag" style={{ marginLeft: 6, background: '#fee2e2', color: '#991b1b' }}>Nonaktif</span>}</strong>
             <span>{product.categories?.map(({ name }) => name).join(', ') || product.category_name || 'Tanpa kategori'}</span>
           </div>
           <div className="product-actions">

@@ -313,12 +313,27 @@ router.delete('/categories/:id', authorize('owner'), async (req, res, next) => {
     const [existing] = await connection.execute('SELECT id FROM categories WHERE id = ? FOR UPDATE', [id]);
     if (!existing[0]) throw Object.assign(new Error('Kategori tidak ditemukan'), { status: 404 });
     const params = [];
+    const filterSql = productCategoryFilter([id], params);
     const [products] = await connection.execute(
-      `SELECT COUNT(*) AS cnt FROM products p WHERE p.is_active = TRUE AND ${productCategoryFilter([id], params)}`,
+      `SELECT COUNT(*) AS cnt FROM products p WHERE p.is_active = TRUE AND ${filterSql}`,
       params,
     );
     if (Number(products[0].cnt) > 0) {
-      throw Object.assign(new Error(`Kategori masih digunakan oleh ${products[0].cnt} produk. Lepas kategori ini dari produk terlebih dahulu.`), { status: 400 });
+      const [sampleRows] = await connection.execute(
+        `SELECT p.name, b.name AS branch_name
+         FROM products p
+         LEFT JOIN branches b ON b.id = p.branch_id
+         WHERE p.is_active = TRUE AND ${filterSql}
+         ORDER BY p.name ASC
+         LIMIT 10`,
+        [...params],
+      );
+      const names = sampleRows.map((row) => (row.branch_name ? `${row.name} (${row.branch_name})` : row.name));
+      const suffix = Number(products[0].cnt) > names.length ? ', …' : '';
+      throw Object.assign(
+        new Error(`Kategori masih digunakan oleh ${products[0].cnt} produk: ${names.join(', ')}${suffix}. Lepas kategori ini dari produk terlebih dahulu.`),
+        { status: 400 },
+      );
     }
     await connection.execute('UPDATE categories SET is_active = FALSE WHERE id = ?', [id]);
     await connection.commit();
@@ -492,7 +507,12 @@ router.get('/', async (req, res, next) => {
     const offset = (page - 1) * limit;
     const branchId = await readableBranchId(req);
     const params = [];
-    let where = 'WHERE p.is_active = TRUE';
+    const statusFilter = String(req.query.status || 'active').toLowerCase();
+    let where = statusFilter === 'inactive'
+      ? 'WHERE p.is_active = FALSE'
+      : statusFilter === 'all'
+        ? 'WHERE 1=1'
+        : 'WHERE p.is_active = TRUE';
     if (branchId === 'all') {
       where += ' AND p.branch_id IN (SELECT id FROM branches WHERE type = \'gudang\' AND is_active = TRUE)';
     } else {
@@ -523,7 +543,7 @@ router.get('/', async (req, res, next) => {
               (SELECT JSON_ARRAYAGG(JSON_OBJECT('min_qty', wp.min_qty, 'max_qty', wp.max_qty, 'price', wp.price))
                FROM wholesale_prices wp WHERE wp.product_id = p.id AND wp.is_active = TRUE) AS wholesale_prices` : '';
     const [rows] = await db.execute(
-      `SELECT p.id, p.branch_id, p.name, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.tiktok_url, p.category_id,
+      `SELECT p.id, p.branch_id, p.name, p.sku, p.barcode, p.price, p.cost, p.stock, p.min_stock, p.gender, p.tiktok_url, p.category_id, p.is_active,
               b.type AS branch_type, b.is_active AS branch_active, b.warehouse_catalog_delete_enabled,
               c.name AS category_name, c.color AS category_color, c.sort_order AS category_sort_order,
               ${additionalCategoriesSql},

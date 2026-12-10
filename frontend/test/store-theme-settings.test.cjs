@@ -51,19 +51,21 @@ test('app-state, AppStateProvider, dan backend menerima semua tema dan kunci kus
     assert.match(provider, new RegExp(`'${id}'`));
     assert.match(backendSettings, new RegExp(`'${id}'`));
   }
-  for (const key of ['theme_sidebar_style', 'theme_custom_button', 'theme_custom_sidebar_top', 'theme_custom_sidebar_bottom']) {
+  for (const key of ['theme_sidebar_style', 'theme_font_scale', 'theme_custom_button', 'theme_custom_sidebar_top', 'theme_custom_sidebar_bottom']) {
     assert.match(backendSettings, new RegExp(`'${key}'`));
   }
 
   const storage = {
     getItem: (key) => ({
       pos_brand_sidebar_style: 'solid',
+      pos_brand_font_scale: '115',
       pos_brand_custom: JSON.stringify({ button: '#AA1122', sidebarTop: '#112233', sidebarBottom: '#001122' }),
     })[key],
   };
   const appearance = readBrandAppearance(storage);
   assert.deepEqual(appearance, {
     sidebarStyle: 'solid',
+    fontScale: 115,
     custom: { button: '#aa1122', sidebarTop: '#112233', sidebarBottom: '#001122' },
   });
   const props = {};
