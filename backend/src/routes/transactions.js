@@ -242,7 +242,7 @@ router.get('/', async (req, res, next) => {
     const total = Number(countRows[0].total || 0);
 
     const [rows] = await db.execute(
-      `SELECT t.id, t.branch_id, t.user_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.payment_method, t.status, t.price_tier, t.cancelled_amount, t.notes, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, COALESCE(NULLIF(t.source_customer_name, ''), c.name) AS customer, c.price_tier AS customer_tier
+      `SELECT t.id, t.branch_id, t.user_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.payment_method, t.status, t.price_tier, t.cancelled_amount, t.refunded_amount, t.notes, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, COALESCE(NULLIF(t.source_customer_name, ''), c.name) AS customer, c.price_tier AS customer_tier
        FROM transactions t JOIN users u ON u.id = t.user_id LEFT JOIN customers c ON c.id = t.customer_id
        ${where} ORDER BY t.transaction_date DESC, t.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
       params
@@ -569,10 +569,11 @@ router.post('/', authorize('owner', 'manager', 'admin', 'kasir'), async (req, re
 router.get('/:id', async (req, res, next) => {
   try {
     const branchId = transactionBranch(req.user, req.query.branch_id);
-    const [transactions] = await db.execute("SELECT t.id, t.branch_id, t.user_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.amount_paid, t.`change`, t.cancelled_amount, t.cancel_reason, t.payment_method, t.status, t.price_tier, t.subtotal, t.discount, t.notes, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, t.source_customer_name FROM transactions t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ? AND t.branch_id = ?", [req.params.id, branchId]);
+    const [transactions] = await db.execute("SELECT t.id, t.branch_id, t.user_id, t.invoice_no, t.offline_invoice_no, t.source_system, t.source_order_no, t.grand_total, t.amount_paid, t.`change`, t.cancelled_amount, t.refunded_amount, t.cancel_reason, t.payment_method, t.status, t.price_tier, t.subtotal, t.discount, t.notes, t.created_at, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS transaction_date, COALESCE(NULLIF(t.source_cashier, ''), u.name) AS cashier, t.source_customer_name FROM transactions t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ? AND t.branch_id = ?", [req.params.id, branchId]);
     if (!transactions[0]) return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
     const [items] = await db.execute('SELECT id AS transaction_item_id, product_name, product_sku, variant_detail, quantity, cancelled_qty, returned_qty, cancel_reason, price, original_price, price_override, discount, subtotal FROM transaction_items WHERE transaction_id = ?', [req.params.id]);
-    res.json({ success: true, data: { ...transactions[0], items } });
+    const [payments] = await db.execute('SELECT payment_method, amount, reference FROM transaction_payments WHERE transaction_id = ? ORDER BY id', [req.params.id]);
+    res.json({ success: true, data: { ...transactions[0], items, payments } });
   } catch (error) { next(error); }
 });
 
@@ -640,6 +641,66 @@ router.put('/:id/notes', async (req, res, next) => {
     }
     await connection.commit();
     res.json({ success: true, data: { notes: nextNotes } });
+  } catch (error) {
+    await connection.rollback();
+    next(error);
+  } finally { connection.release(); }
+});
+
+router.put('/:id/payment-method', authorize('owner'), async (req, res, next) => {
+  const connection = await db.getConnection();
+  try {
+    const branchId = transactionBranch(req.user, req.body?.branch_id ?? req.query?.branch_id);
+    await connection.beginTransaction();
+    const [transactions] = await connection.execute(
+      'SELECT id, invoice_no, grand_total, payment_method, amount_paid, `change`, status FROM transactions WHERE id = ? AND branch_id = ? FOR UPDATE',
+      [req.params.id, branchId]
+    );
+    if (!transactions[0]) throw httpError(404, 'Transaksi tidak ditemukan');
+    const tx = transactions[0];
+    if (['cancelled', 'refunded'].includes(tx.status)) {
+      throw httpError(400, 'Metode pembayaran transaksi yang sudah dibatalkan atau diretur penuh tidak dapat diubah');
+    }
+
+    const grandTotal = money(tx.grand_total);
+    const body = { ...(req.body || {}) };
+    if (!Array.isArray(body.payments) && body.amount_paid == null) {
+      body.amount_paid = grandTotal;
+    }
+    const summary = normalizePayments(body, grandTotal);
+
+    const [existingPayments] = await connection.execute(
+      'SELECT payment_method, amount, reference FROM transaction_payments WHERE transaction_id = ? ORDER BY id',
+      [req.params.id]
+    );
+    const serializePayments = (list, fallbackMethod, total) => {
+      if (Array.isArray(list) && list.length) {
+        return list.map((p) => `${p.payment_method}:${money(p.amount)}`).join('+');
+      }
+      return `${fallbackMethod || '-'}:${money(total)}`;
+    };
+    const prevSummary = serializePayments(existingPayments, tx.payment_method, grandTotal);
+    const nextSummary = serializePayments(summary.payments, summary.method, grandTotal);
+    const prevPaid = money(tx.amount_paid);
+
+    if (prevSummary !== nextSummary || tx.payment_method !== summary.method || prevPaid !== summary.paid) {
+      await persistPayments(connection, req.params.id, summary);
+      await connection.execute(
+        'INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)',
+        [req.user.id, 'transaction_payment_method_edit', `Invoice ${tx.invoice_no}: metode pembayaran ${prevSummary} menjadi ${nextSummary}`, req.ip, req.get('user-agent') || null]
+      );
+    }
+
+    await connection.commit();
+    res.json({
+      success: true,
+      data: {
+        payment_method: summary.method,
+        amount_paid: summary.paid,
+        change: summary.change,
+        payments: summary.payments,
+      },
+    });
   } catch (error) {
     await connection.rollback();
     next(error);

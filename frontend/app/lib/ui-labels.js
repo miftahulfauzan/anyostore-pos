@@ -16,6 +16,7 @@ export const paymentLabels = {
   qris: 'QRIS',
   debit: 'Debit',
   transfer: 'Transfer',
+  credit: 'Kredit',
   split: 'Gabungan',
   other: 'Lainnya / tidak diketahui',
 };

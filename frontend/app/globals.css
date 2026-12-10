@@ -6118,14 +6118,16 @@ html[data-theme] .app-main :where(button[type="submit"], .button-link, .view-but
 .app-main .history-detail-content { margin-top: 16px; }
 .app-main .history-info-content { display: grid; gap: 12px; }
 .app-main .history-primary-actions { display: grid; gap: 8px; }
-.app-main .history-primary-actions > .history-action-link {
+.app-main .history-secondary-actions { display: grid; gap: 8px; grid-template-columns: 1fr; }
+.app-main .history-secondary-actions.has-invoice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-main .history-primary-actions .history-action-link {
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 48px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  padding: 10px 16px;
+  padding: 9px 14px;
   border-radius: 8px;
   font-size: var(--fs-md);
   line-height: 1.25;
@@ -6135,9 +6137,80 @@ html[data-theme] .app-main :where(button[type="submit"], .button-link, .view-but
   box-shadow: none;
 }
 .app-main .history-primary-actions > .history-action-primary {
+  min-height: 46px;
   box-shadow: 0 2px 4px rgba(15, 23, 42, .14);
 }
-.app-main .history-primary-actions > .history-action-details { font-weight: 600; }
+.app-main .history-primary-actions .history-action-details { font-weight: 600; }
+.app-main .history-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: var(--fs-xs);
+}
+.app-main .history-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.app-main .history-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+.app-main .history-items-list { display: grid; }
+.app-main .history-item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.app-main .history-item-row:first-child { padding-top: 2px; border-top: 0; }
+.app-main .history-item-row:last-child { padding-bottom: 2px; }
+.app-main .history-inline-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.app-main .history-inline-edit > label { min-width: 0; }
+.app-main .history-inline-edit > button {
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.app-main .history-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.app-main .history-card-footer > button { white-space: nowrap; }
+.app-main .history-split-controls { display: grid; }
+.app-main .history-split-list { display: grid; gap: 8px; }
+.app-main .history-split-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.app-main .history-split-row > button {
+  min-width: 38px;
+  min-height: 44px;
+  padding: 0 10px;
+}
+@media (max-width: 480px) {
+  .app-main .history-secondary-actions.has-invoice { grid-template-columns: 1fr; }
+  .app-main .history-inline-edit { grid-template-columns: 1fr; }
+  .app-main .history-inline-edit > button { width: 100%; }
+}
 
 /* Chip periode aktif ikut satu warna aksi (termasuk mode gelap). */
 .date-range-presets button[aria-pressed="true"],

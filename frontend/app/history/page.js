@@ -25,6 +25,8 @@ export default function HistoryPage() {
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(null);
   const [transactionDateDraft, setTransactionDateDraft] = useState('');
+  const [paymentMethodDraft, setPaymentMethodDraft] = useState('cash');
+  const [splitPaymentsDraft, setSplitPaymentsDraft] = useState([]);
   const [notesDraft, setNotesDraft] = useState('');
   const [quantities, setQuantities] = useState({});
   const [cancelQuantities, setCancelQuantities] = useState({});
@@ -55,6 +57,7 @@ export default function HistoryPage() {
   const h = () => ({});
   const canCancel = ['owner', 'manager', 'admin'].includes(user?.role);
   const canEditTransactionDate = user?.role === 'owner';
+  const canEditPaymentMethod = Boolean(selected && user?.role === 'owner' && !['cancelled', 'refunded'].includes(selected.status));
   const canEditNotes = Boolean(selected && (user?.role === 'owner' || (user?.id != null && Number(selected.user_id) === Number(user.id))));
 
   async function load(p = page, override = null) {
@@ -144,6 +147,20 @@ export default function HistoryPage() {
       if (!r.ok) throw Error(b.message);
       setSelected(b.data);
       setTransactionDateDraft(String(b.data.transaction_date || '').slice(0, 10));
+      const existingPayments = Array.isArray(b.data.payments) ? b.data.payments : [];
+      const initialPaymentMethod = b.data.payment_method || (existingPayments.length > 1 ? 'split' : existingPayments[0]?.payment_method) || 'cash';
+      setPaymentMethodDraft(initialPaymentMethod);
+      setSplitPaymentsDraft(
+        existingPayments.length > 1
+          ? existingPayments.map((p) => ({
+              payment_method: p.payment_method || 'cash',
+              amount: String(Math.round(Number(p.amount || 0))),
+            }))
+          : [
+              { payment_method: existingPayments[0]?.payment_method || (initialPaymentMethod !== 'split' ? initialPaymentMethod : 'cash'), amount: String(Math.round(Number(b.data.grand_total || 0))) },
+              { payment_method: 'qris', amount: '0' },
+            ]
+      );
       setNotesDraft(b.data.notes || '');
       const maxQty = (i) => i.quantity - (i.cancelled_qty || 0) - (i.returned_qty || 0);
       setQuantities(Object.fromEntries(b.data.items.map((i) => [i.transaction_item_id, maxQty(i)])));
@@ -223,6 +240,50 @@ export default function HistoryPage() {
       setNotesDraft(nextNotes);
       setTransactions((current) => current.map((item) => (item.id === selected.id ? { ...item, notes: nextNotes || null } : item)));
       setMessage('Catatan transaksi berhasil diperbarui.');
+    } catch (e) { if (seq === detailSeq.current) setMessage(e.message); } finally { setSaving(false); }
+  }
+
+  async function savePaymentMethod() {
+    if (!selected) return;
+    const grandTotal = Math.round(Number(selected.grand_total || 0));
+    const payload = { branch_id: selected.branch_id };
+    if (paymentMethodDraft === 'split') {
+      const cleaned = splitPaymentsDraft
+        .map((row) => ({ payment_method: row.payment_method, amount: Math.round(Number(row.amount || 0)) }))
+        .filter((row) => row.amount > 0);
+      if (cleaned.length < 2) {
+        setMessage('Pembayaran gabungan minimal 2 metode dengan nominal lebih dari 0.');
+        return;
+      }
+      const totalSplit = cleaned.reduce((sum, row) => sum + row.amount, 0);
+      if (totalSplit !== grandTotal) {
+        setMessage(`Total pembayaran gabungan (${rp(totalSplit)}) harus sama dengan total transaksi (${rp(grandTotal)}).`);
+        return;
+      }
+      payload.payments = cleaned;
+    } else {
+      payload.payment_method = paymentMethodDraft;
+    }
+    const seq = detailSeq.current;
+    try {
+      setSaving(true);
+      const r = await fetch(`${api}/transactions/${selected.id}/payment-method`, {
+        method: 'PUT',
+        headers: { ...h(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const b = await r.json();
+      if (seq !== detailSeq.current) return;
+      if (!r.ok) throw Error(b.message);
+      setSelected((current) => (current ? {
+        ...current,
+        payment_method: b.data.payment_method,
+        amount_paid: b.data.amount_paid,
+        change: b.data.change,
+        payments: b.data.payments,
+      } : current));
+      setTransactions((current) => current.map((item) => (item.id === selected.id ? { ...item, payment_method: b.data.payment_method } : item)));
+      setMessage('Metode pembayaran berhasil diperbarui.');
     } catch (e) { if (seq === detailSeq.current) setMessage(e.message); } finally { setSaving(false); }
   }
 
@@ -320,7 +381,7 @@ export default function HistoryPage() {
                 <div className="section-heading">
                   <div>
                     <h2 id={isMobile ? 'transaction-detail-title' : undefined} style={{ fontSize: '1.1rem' }}>{selected.invoice_no}</h2>
-                    <p>{transactionDateTime(selected)} • {labelFor(paymentLabels, selected.payment_method)} • {rp(selected.grand_total)}{selected.cancelled_amount ? ` • refund ${rp(selected.cancelled_amount)}` : ''}</p>
+                    <p>{transactionDateTime(selected)} • {labelFor(paymentLabels, selected.payment_method)} • {rp(selected.grand_total)}{Number(selected.cancelled_amount || 0) + Number(selected.refunded_amount || 0) > 0 ? ` • refund ${rp(Number(selected.cancelled_amount || 0) + Number(selected.refunded_amount || 0))}` : ''}</p>
                   </div>
                   <button type="button" className="small secondary" data-dialog-close onClick={() => setSelected(null)}>Tutup</button>
                 </div>
@@ -348,51 +409,157 @@ export default function HistoryPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                       >Cetak ulang struk</a>
-                      {selected.status === 'completed' && (
-                        <a className="button-link secondary history-action-link" href={`/receipt/${selected.id}?invoice=paid`} target="_blank" rel="noopener noreferrer">
-                          Cetak ulang invoice
-                        </a>
-                      )}
-                      <a
-                        href={'/receipt/' + selected.id}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="small secondary history-action-link history-action-details"
-                      >Lihat rincian lengkap</a>
-                      {(selected.source_system !== 'olsera' || canCancel) && (
-                        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
-                          {selected.source_system !== 'olsera' && (
-                            <button type="button" onClick={() => setActiveTab('retur')} style={{ border: 0, background: 'none', padding: 0, color: '#1e3a5f', fontWeight: 700, fontSize: 'var(--fs-sm)', cursor: 'pointer' }}>Buat retur…</button>
-                          )}
-                          {canCancel && selected.source_system !== 'olsera' && (
-                            <button type="button" onClick={() => setActiveTab('cancel')} style={{ border: 0, background: 'none', padding: 0, color: '#b42318', fontWeight: 700, fontSize: 'var(--fs-sm)', cursor: 'pointer' }}>Batalkan transaksi…</button>
-                          )}
-                        </div>
-                      )}
-                      <div style={{ borderTop: '1px solid var(--border)', margin: '.25rem 0 0' }} />
+                      <div className={`history-secondary-actions${selected.status === 'completed' ? ' has-invoice' : ''}`}>
+                        {selected.status === 'completed' && (
+                          <a className="button-link secondary history-action-link" href={`/receipt/${selected.id}?invoice=paid`} target="_blank" rel="noopener noreferrer">
+                            Cetak ulang invoice
+                          </a>
+                        )}
+                        <a
+                          href={'/receipt/' + selected.id}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="button-link secondary history-action-link history-action-details"
+                        >Lihat rincian lengkap</a>
+                      </div>
                     </div>
                     {selected.source_system === 'olsera' || selected.status !== 'completed' ? (
-                      <p className="muted" style={{ margin: 0 }}>{selected.source_system === 'olsera' ? `Riwayat impor Olsera · nomor sumber ${selected.source_order_no || selected.offline_invoice_no || '-'}. Retur stok dan pembatalan dinonaktifkan untuk data lama.` : ''} {selected.status !== 'completed' ? `Status: ${labelFor(statusLabels, selected.status)}. Alasan: ${selected.cancel_reason || '-'}` : ''}</p>
+                      <p className="muted history-notice">{selected.source_system === 'olsera' ? `Riwayat impor Olsera · nomor sumber ${selected.source_order_no || selected.offline_invoice_no || '-'}. Retur stok dan pembatalan dinonaktifkan untuk data lama.` : ''} {selected.status !== 'completed' ? `Status: ${labelFor(statusLabels, selected.status)}. Alasan: ${selected.cancel_reason || '-'}` : ''}</p>
                     ) : null}
-                    {canEditTransactionDate && <div style={{ display: 'grid', gap: '.5rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
-                      <label>Tanggal transaksi<input type="date" value={transactionDateDraft} max={todayStr()} onChange={(event) => setTransactionDateDraft(event.target.value)} disabled={saving} /></label>
-                      <button type="button" className="small" onClick={saveTransactionDate} disabled={saving || !transactionDateDraft || transactionDateDraft === selected.transaction_date}>{saving ? 'Menyimpan…' : 'Simpan tanggal'}</button>
-                      <small className="muted" style={{ gridColumn: '1 / -1' }}>Waktu pencatatan dan nomor invoice tetap. Perubahan tercatat di log aktivitas.</small>
-                    </div>}
-                    {selected.items.map((it) => (
-                      <div key={it.transaction_item_id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8 }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <strong style={{ fontSize: 'var(--fs-md)' }}>{it.product_name}</strong>
-                          <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)', color: '#64748b' }}>{it.product_sku} {it.variant_detail ? `· ${it.variant_detail}` : ''}{it.cancelled_qty ? ` · batal ${it.cancelled_qty}` : ''}</p>
-                        </div>
-                        <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>×{it.quantity}</div>
-                          <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>{rp(it.price)}</div>
-                        </div>
+                    <div className="history-card history-items-card">
+                      <div className="history-card-head">
+                        <strong>Item transaksi</strong>
+                        <span className="muted">{selected.items.length} item</span>
                       </div>
-                    ))}
+                      <div className="history-items-list">
+                        {selected.items.map((it) => (
+                          <div key={it.transaction_item_id} className="history-item-row">
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <strong style={{ fontSize: 'var(--fs-md)' }}>{it.product_name}</strong>
+                              <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--muted-foreground)' }}>{it.product_sku} {it.variant_detail ? `· ${it.variant_detail}` : ''}{Number(it.cancelled_qty || 0) > 0 ? ` · batal ${it.cancelled_qty}` : ''}{Number(it.returned_qty || 0) > 0 ? ` · retur ${it.returned_qty}` : ''}</p>
+                            </div>
+                            <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>×{it.quantity}</div>
+                              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted-foreground)' }}>{rp(it.price)}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    {(canEditPaymentMethod || (Array.isArray(selected.payments) && selected.payments.length > 0)) && (
+                      <div className="history-card">
+                        <div className="history-card-head">
+                          <strong>Metode pembayaran</strong>
+                          <span className="tag">{labelFor(paymentLabels, selected.payment_method)}</span>
+                        </div>
+                        {Array.isArray(selected.payments) && selected.payments.length > 1 && (
+                          <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-xs)' }}>
+                            Rincian: {selected.payments.map((p) => `${labelFor(paymentLabels, p.payment_method)} ${rp(p.amount)}`).join(' · ')}
+                          </p>
+                        )}
+                        {canEditPaymentMethod && (() => {
+                          const currentPayments = Array.isArray(selected.payments) ? selected.payments : [];
+                          const isSplit = paymentMethodDraft === 'split';
+                          const splitChanged = isSplit && (
+                            selected.payment_method !== 'split'
+                            || splitPaymentsDraft.length !== currentPayments.length
+                            || splitPaymentsDraft.some((row, idx) => row.payment_method !== currentPayments[idx]?.payment_method || Math.round(Number(row.amount || 0)) !== Math.round(Number(currentPayments[idx]?.amount || 0)))
+                          );
+                          const singleChanged = !isSplit && paymentMethodDraft !== selected.payment_method;
+                          const canSavePayment = !saving && (isSplit ? splitChanged : singleChanged);
+                          const splitSum = splitPaymentsDraft.reduce((sum, row) => sum + Math.round(Number(row.amount || 0)), 0);
+                          const grandTotal = Math.round(Number(selected.grand_total || 0));
+                          return (
+                            <>
+                              <div className={isSplit ? 'history-split-controls' : 'history-inline-edit'}>
+                                <label htmlFor="history-payment-method">
+                                  Ubah metode
+                                  <select
+                                    id="history-payment-method"
+                                    value={paymentMethodDraft}
+                                    onChange={(e) => setPaymentMethodDraft(e.target.value)}
+                                    disabled={saving}
+                                  >
+                                    <option value="cash">Tunai</option>
+                                    <option value="qris">QRIS</option>
+                                    <option value="debit">Debit</option>
+                                    <option value="transfer">Transfer</option>
+                                    <option value="split">Gabungan</option>
+                                  </select>
+                                </label>
+                                {!isSplit && (
+                                  <button type="button" className="small" onClick={savePaymentMethod} disabled={!canSavePayment}>
+                                    {saving ? 'Menyimpan…' : 'Simpan metode'}
+                                  </button>
+                                )}
+                              </div>
+                              {isSplit && (
+                                <div className="history-split-list">
+                                  {splitPaymentsDraft.map((row, index) => (
+                                    <div key={index} className="history-split-row">
+                                      <select
+                                        aria-label={`Metode pembayaran ${index + 1}`}
+                                        value={row.payment_method}
+                                        disabled={saving}
+                                        onChange={(e) => setSplitPaymentsDraft((prev) => prev.map((item, i) => (i === index ? { ...item, payment_method: e.target.value } : item)))}
+                                      >
+                                        <option value="cash">Tunai</option>
+                                        <option value="qris">QRIS</option>
+                                        <option value="debit">Debit</option>
+                                        <option value="transfer">Transfer</option>
+                                      </select>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        aria-label={`Nominal pembayaran ${index + 1}`}
+                                        value={row.amount}
+                                        disabled={saving}
+                                        onChange={(e) => setSplitPaymentsDraft((prev) => prev.map((item, i) => (i === index ? { ...item, amount: e.target.value } : item)))}
+                                      />
+                                      {splitPaymentsDraft.length > 2 && (
+                                        <button
+                                          type="button"
+                                          className="small secondary"
+                                          disabled={saving}
+                                          onClick={() => setSplitPaymentsDraft((prev) => prev.filter((_, i) => i !== index))}
+                                          aria-label="Hapus baris pembayaran"
+                                        >×</button>
+                                      )}
+                                    </div>
+                                  ))}
+                                  <div className="history-card-footer">
+                                    <button
+                                      type="button"
+                                      className="small secondary"
+                                      disabled={saving}
+                                      onClick={() => setSplitPaymentsDraft((prev) => [...prev, { payment_method: 'transfer', amount: String(Math.max(0, grandTotal - splitSum)) }])}
+                                    >+ Tambah metode</button>
+                                    <span className="muted" style={{ fontSize: 'var(--fs-xs)', color: splitSum === grandTotal ? undefined : '#b42318' }}>
+                                      {rp(splitSum)} / {rp(grandTotal)}
+                                    </span>
+                                    <button type="button" className="small" onClick={savePaymentMethod} disabled={!canSavePayment || splitSum !== grandTotal}>
+                                      {saving ? 'Menyimpan…' : 'Simpan metode'}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                              <small className="muted">Perubahan metode pembayaran tercatat di log aktivitas.</small>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+                    {canEditTransactionDate && (
+                      <div className="history-card">
+                        <div className="history-inline-edit">
+                          <label>Tanggal transaksi<input type="date" value={transactionDateDraft} max={todayStr()} onChange={(event) => setTransactionDateDraft(event.target.value)} disabled={saving} /></label>
+                          <button type="button" className="small" onClick={saveTransactionDate} disabled={saving || !transactionDateDraft || transactionDateDraft === selected.transaction_date}>{saving ? 'Menyimpan…' : 'Simpan tanggal'}</button>
+                        </div>
+                        <small className="muted">Waktu pencatatan dan nomor invoice tetap. Perubahan tercatat di log aktivitas.</small>
+                      </div>
+                    )}
                     {canEditNotes ? (
-                      <div style={{ display: 'grid', gap: '.5rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
+                      <div className="history-card">
                         <label htmlFor="history-transaction-notes">
                           Catatan transaksi
                           <textarea
@@ -404,18 +571,20 @@ export default function HistoryPage() {
                             disabled={saving}
                           />
                         </label>
-                        <button
-                          type="button"
-                          className="small"
-                          onClick={saveTransactionNotes}
-                          disabled={saving || notesDraft.trim() === (selected.notes || '').trim()}
-                        >
-                          {saving ? 'Menyimpan…' : 'Simpan catatan'}
-                        </button>
-                        <small className="muted">Perubahan catatan tercatat di log aktivitas.</small>
+                        <div className="history-card-footer">
+                          <small className="muted">Perubahan catatan tercatat di log aktivitas.</small>
+                          <button
+                            type="button"
+                            className="small"
+                            onClick={saveTransactionNotes}
+                            disabled={saving || notesDraft.trim() === (selected.notes || '').trim()}
+                          >
+                            {saving ? 'Menyimpan…' : 'Simpan catatan'}
+                          </button>
+                        </div>
                       </div>
                     ) : selected.notes ? (
-                      <div style={{ display: 'grid', gap: '.25rem', padding: '.75rem', border: '1px solid var(--border)', borderRadius: 8 }}>
+                      <div className="history-card">
                         <strong style={{ fontSize: 'var(--fs-sm)' }}>Catatan transaksi</strong>
                         <p style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 'var(--fs-sm)' }}>{selected.notes}</p>
                       </div>
