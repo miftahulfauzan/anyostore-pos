@@ -17,4 +17,6 @@ test('halaman riwayat menyediakan fitur ubah metode pembayaran khusus owner dan 
   assert.doesNotMatch(historyPage, /Batalkan transaksi…/);
   assert.match(historyPage, /history-secondary-actions/);
   assert.match(historyPage, /history-items-list/);
+  assert.match(historyPage, /history-list-item/);
+  assert.doesNotMatch(historyPage, /#eff6ff/i);
 });

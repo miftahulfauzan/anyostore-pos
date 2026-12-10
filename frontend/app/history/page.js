@@ -348,11 +348,18 @@ export default function HistoryPage() {
           <section className="panel">
             <div className="product-list" role="list">
               {transactions.map((t) => (
-                <article key={t.id} role="button" tabIndex={0} onClick={() => inspect(t)} onKeyDown={(e) => { if ((e.key === 'Enter' && !e.isComposing) || e.key === ' ') { e.preventDefault(); inspect(t); } }} style={{ cursor: 'pointer', border: selected?.id === t.id ? '1px solid #2563eb' : undefined, borderRadius: 6, padding: '.6rem', background: selected?.id === t.id ? '#eff6ff' : undefined }}>
+                <article
+                  key={t.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => inspect(t)}
+                  onKeyDown={(e) => { if ((e.key === 'Enter' && !e.isComposing) || e.key === ' ') { e.preventDefault(); inspect(t); } }}
+                  className={`history-list-item${selected?.id === t.id ? ' is-selected' : ''}`}
+                >
                   <div>
                     <strong style={{ fontSize: 'var(--fs-md)' }}>{t.invoice_no}{t.source_system === 'olsera' ? <small className="muted"> · Olsera</small> : null}</strong>
                     <span>{t.cashier} {t.customer ? `• ${t.customer} (${t.customer_tier})` : ''} • {transactionDateTime(t)}</span>
-                    {t.notes ? <span style={{ display: 'block', marginTop: 2, color: '#475569', fontSize: 'var(--fs-xs)' }}>Catatan: {t.notes}</span> : null}
+                    {t.notes ? <span style={{ display: 'block', marginTop: 2, color: 'var(--muted-foreground)', fontSize: 'var(--fs-xs)' }}>Catatan: {t.notes}</span> : null}
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <strong>{rp(t.grand_total)}</strong>
