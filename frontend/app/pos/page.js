@@ -747,7 +747,7 @@ export default function PosPage() {
     setPaymentSheetOpen(true);
   }
   function toggleCartActions() {
-    const next = !showCartActions;
+    const next = !showCartOptions;
     setShowCartActions(next);
     setShowCartOptions(next);
   }
@@ -956,74 +956,13 @@ export default function PosPage() {
             <button type="button" className="cart-actions-toggle" onClick={toggleCartActions} aria-label="Opsi transaksi" aria-expanded={showCartActions}><SlidersHorizontal aria-hidden="true" size={18} /><span>Opsi</span></button>
           </div>
           <div className="pos-cart-scroll">
-          {/* Pelanggan selalu terlihat; input pencarian dan pilihan disatukan. */}
-          <div className="pos-customer-row" ref={customerBoxRef}>
-            <div className="pos-customer-select">
-              <span><UserRound aria-hidden="true" size={16} /> Pelanggan</span>
-              <div className="pos-customer-combobox">
-                <input
-                  type="text"
-                  role="combobox"
-                  aria-expanded={customerDropdownOpen}
-                  aria-label="Pilih atau cari pelanggan berdasarkan nama atau nomor telepon"
-                  placeholder={customersLoading ? 'Memuat pelanggan…' : 'Umum (tanpa pelanggan) · Cari nama / HP'}
-                  value={customerDropdownOpen ? customerSearch : (selectedCustomer ? `${selectedCustomer.name}${selectedCustomer.phone ? ` (${selectedCustomer.phone})` : ''}` : (customerId ? `Pelanggan dari draft #${customerId}` : ''))}
-                  onFocus={() => setCustomerDropdownOpen(true)}
-                  onChange={(event) => {
-                    setCustomerSearch(event.target.value);
-                    if (!customerDropdownOpen) setCustomerDropdownOpen(true);
-                  }}
-                  disabled={loadingStore}
-                />
-                {customerId && !loadingStore && (
-                  <button
-                    type="button"
-                    className="pos-customer-clear"
-                    onClick={() => selectCustomerById('')}
-                    aria-label="Hapus pilihan pelanggan"
-                    title="Kembali ke Umum (tanpa pelanggan)"
-                  >
-                    ×
-                  </button>
-                )}
-                {customerDropdownOpen && (
-                  <div className="pos-customer-dropdown" role="listbox" aria-label="Daftar pelanggan">
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={!customerId}
-                      className={`pos-customer-option${!customerId ? ' is-selected' : ''}`}
-                      onClick={() => selectCustomerById('')}
-                    >
-                      <strong>Umum (tanpa pelanggan)</strong>
-                    </button>
-                    {customersLoading && <p className="pos-customer-option-state">Memuat pelanggan…</p>}
-                    {!customersLoading && !customerOptions.length && <p className="pos-customer-option-state">{customerSearch.trim() ? 'Tidak ada pelanggan cocok' : 'Belum ada pelanggan di toko ini'}</p>}
-                    {customerOptions.map((customer) => {
-                      const active = String(customer.id) === String(customerId);
-                      return (
-                        <button
-                          key={customer.id}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          className={`pos-customer-option${active ? ' is-selected' : ''}`}
-                          onClick={() => selectCustomerById(String(customer.id))}
-                        >
-                          <strong>{customer.name}</strong>
-                          <small>
-                            {customer.phone || 'Tanpa HP'}
-                            {tiersEnabled ? ` · ${tierLabel[customer.price_tier || 'retail']}` : ''}
-                          </small>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-            {['owner', 'manager', 'admin'].includes(user?.role) && <a className="pos-customer-add" href="/customers">Tambah</a>}
-          </div>
+          {selectedCustomer && (
+            <button type="button" className="pos-cart-selected-customer" onClick={() => setShowCartOptions(true)}>
+              <UserRound aria-hidden="true" size={15} />
+              <span>{selectedCustomer.name}{selectedCustomer.phone ? ` (${selectedCustomer.phone})` : ''}</span>
+              <small>Ubah</small>
+            </button>
+          )}
           {cart.length > 0 && tiersEnabled && <div className="pos-tier-badge"><span className={`tier-badge ${effectiveTier}`}>{tierLabel[effectiveTier]}</span><small>{priceTier === 'retail' ? 'Harga mengikuti qty otomatis' : 'Harga mengikuti tipe pelanggan'}</small></div>}
           {cart.length ? <div className="cart-lines"><div className="cart-lines-header" aria-hidden="true"><span>Nama</span><span>Qty</span><span>Total</span><span /></div>{cart.map((item) => (
             <article key={item.cart_id}>
@@ -1074,16 +1013,6 @@ export default function PosPage() {
             </article>
               ))}</div> : <p className="cart-empty">Keranjang masih kosong.</p>}
               {user?.role === 'owner' && <label className="pos-cart-date pos-transaction-date"><span>Tanggal transaksi</span><input type="date" value={transactionDate} max={localDateString()} onChange={(event) => setTransactionDate(event.target.value)} disabled={loadingStore || submitting} /><small>Tanggal default hari ini.</small></label>}
-          {showCartActions && <div className="pos-cart-actions" aria-label="Aksi keranjang">
-            <button type="button" onClick={() => setShowCartOptions(true)}><Tag aria-hidden="true" size={18} /> Diskon</button>
-            <button type="button" onClick={() => document.getElementById('pos-transaction-notes')?.focus()}><StickyNote aria-hidden="true" size={18} /> Catatan</button>
-            <button type="button" onClick={holdCart} disabled={!cart.length || submitting}><PauseCircle aria-hidden="true" size={18} /> Tahan</button>
-            <button type="button" onClick={() => setShowCartOptions((current) => !current)}><ChevronDown aria-hidden="true" size={18} /> Lainnya</button>
-          </div>}
-          {showCartOptions && <section className="pos-cart-options" aria-label="Opsi transaksi">
-            <label className="pos-discount-field" htmlFor="pos-manual-discount"><span>Diskon (Rp)</span><span className="pos-discount-input"><span aria-hidden="true">Rp</span><input id="pos-manual-discount" type="number" inputMode="numeric" min="0" step="1" max={Math.floor(subtotal)} value={manualDiscount} onChange={(event) => { const value = event.target.value; if (value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0)) setManualDiscount(value); }} placeholder="0" disabled={loadingStore || !cart.length} aria-describedby={discountExceedsSubtotal ? 'pos-discount-error' : undefined} /></span>{discountExceedsSubtotal && <small id="pos-discount-error" className="pos-discount-error" role="alert">Diskon melebihi subtotal {rupiah(subtotal)}.</small>}</label>
-          </section>}
-          <label className="pos-notes-field" htmlFor="pos-transaction-notes"><span>Catatan</span><textarea id="pos-transaction-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Catatan transaksi (opsional)" rows="2" /></label>
               {!compactViewport && renderPaymentControls('pos-inline-payment')}
           </div>
           <div className="pos-cart-footer">
@@ -1099,6 +1028,133 @@ export default function PosPage() {
         </aside>
         </section>
       </div>
+      {showCartOptions && (
+        <div className="pos-options-sheet-backdrop" role="presentation" onMouseDown={() => { setShowCartOptions(false); setShowCartActions(false); }}>
+          <section className="pos-options-sheet pos-cart-options" role="dialog" aria-modal="true" aria-labelledby="pos-options-title" onMouseDown={(event) => event.stopPropagation()}>
+            <span className="pos-options-handle" aria-hidden="true" />
+            <div className="pos-options-header">
+              <strong id="pos-options-title">Opsi transaksi</strong>
+              <small>Perubahan langsung tersimpan.</small>
+            </div>
+            <div className="pos-options-body">
+              <div className="pos-options-section">
+                <div className="pos-options-heading">
+                  <span className="pos-options-icon is-blue"><UserRound aria-hidden="true" size={17} /></span>
+                  <div><strong>Pelanggan</strong><small>Untuk komisi dan riwayat pembeli</small></div>
+                  {['owner', 'manager', 'admin'].includes(user?.role) && <a className="pos-customer-add" href="/customers">Tambah</a>}
+                </div>
+                <div className="pos-customer-row" ref={customerBoxRef}>
+                  <div className="pos-customer-combobox">
+                    <input
+                      type="text"
+                      role="combobox"
+                      aria-expanded={customerDropdownOpen}
+                      aria-label="Pilih atau cari pelanggan berdasarkan nama atau nomor telepon"
+                      placeholder={customersLoading ? 'Memuat pelanggan…' : 'Umum (tanpa pelanggan) · Cari nama / HP'}
+                      value={customerDropdownOpen ? customerSearch : (selectedCustomer ? `${selectedCustomer.name}${selectedCustomer.phone ? ` (${selectedCustomer.phone})` : ''}` : (customerId ? `Pelanggan dari draft #${customerId}` : ''))}
+                      onFocus={() => setCustomerDropdownOpen(true)}
+                      onChange={(event) => {
+                        setCustomerSearch(event.target.value);
+                        if (!customerDropdownOpen) setCustomerDropdownOpen(true);
+                      }}
+                      disabled={loadingStore}
+                    />
+                    {customerId && !loadingStore && (
+                      <button
+                        type="button"
+                        className="pos-customer-clear"
+                        onClick={() => selectCustomerById('')}
+                        aria-label="Hapus pilihan pelanggan"
+                        title="Kembali ke Umum (tanpa pelanggan)"
+                      >
+                        ×
+                      </button>
+                    )}
+                    {customerDropdownOpen && (
+                      <div className="pos-customer-dropdown" role="listbox" aria-label="Daftar pelanggan">
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={!customerId}
+                          className={`pos-customer-option${!customerId ? ' is-selected' : ''}`}
+                          onClick={() => selectCustomerById('')}
+                        >
+                          <strong>Umum (tanpa pelanggan)</strong>
+                        </button>
+                        {customersLoading && <p className="pos-customer-option-state">Memuat pelanggan…</p>}
+                        {!customersLoading && !customerOptions.length && <p className="pos-customer-option-state">{customerSearch.trim() ? 'Tidak ada pelanggan cocok' : 'Belum ada pelanggan di toko ini'}</p>}
+                        {customerOptions.map((customer) => {
+                          const active = String(customer.id) === String(customerId);
+                          return (
+                            <button
+                              key={customer.id}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              className={`pos-customer-option${active ? ' is-selected' : ''}`}
+                              onClick={() => selectCustomerById(String(customer.id))}
+                            >
+                              <strong>{customer.name}</strong>
+                              <small>
+                                {customer.phone || 'Tanpa HP'}
+                                {tiersEnabled ? ` · ${tierLabel[customer.price_tier || 'retail']}` : ''}
+                              </small>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pos-options-section">
+                <div className="pos-options-heading">
+                  <span className="pos-options-icon is-amber"><Tag aria-hidden="true" size={17} /></span>
+                  <div><strong>Diskon</strong><small>Potongan dari subtotal</small></div>
+                </div>
+                <label className="pos-discount-field" htmlFor="pos-manual-discount">
+                  <span className="pos-discount-input">
+                    <span aria-hidden="true">Rp</span>
+                    <input id="pos-manual-discount" type="number" inputMode="numeric" min="0" step="1" max={Math.floor(subtotal)} value={manualDiscount} onChange={(event) => { const value = event.target.value; if (value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0)) setManualDiscount(value); }} placeholder="0" disabled={loadingStore || !cart.length} aria-describedby={discountExceedsSubtotal ? 'pos-discount-error' : undefined} />
+                  </span>
+                  {discountExceedsSubtotal && <small id="pos-discount-error" className="pos-discount-error" role="alert">Diskon melebihi subtotal {rupiah(subtotal)}.</small>}
+                </label>
+                <div className="pos-discount-chips" role="group" aria-label="Preset diskon">
+                  {[[5000, '5rb'], [10000, '10rb'], [20000, '20rb'], [50000, '50rb']].map(([amount, label]) => (
+                    <button
+                      key={amount}
+                      type="button"
+                      className={`pos-discount-chip${Number(manualDiscount) === amount ? ' is-active' : ''}`}
+                      disabled={loadingStore || !cart.length}
+                      onClick={() => setManualDiscount(Number(manualDiscount) === amount ? '' : String(amount))}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pos-options-section">
+                <div className="pos-options-heading">
+                  <span className="pos-options-icon is-green"><StickyNote aria-hidden="true" size={17} /></span>
+                  <div><strong>Catatan</strong><small>Langsung di sini, tanpa dialog</small></div>
+                </div>
+                <label className="pos-notes-field" htmlFor="pos-transaction-notes">
+                  <textarea id="pos-transaction-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Contoh: kirim ke toko cabang" rows="2" />
+                </label>
+              </div>
+
+              <div className="pos-options-hold-row">
+                <span className="pos-options-icon is-purple"><PauseCircle aria-hidden="true" size={17} /></span>
+                <div><strong>Tahan transaksi</strong><small>Simpan keranjang, lanjutkan nanti</small></div>
+                <button type="button" className="pos-options-hold-btn" onClick={() => { setShowCartOptions(false); setShowCartActions(false); holdCart(); }} disabled={!cart.length || submitting}>Tahan</button>
+              </div>
+            </div>
+            <button type="button" className="pos-options-done" onClick={() => { setShowCartOptions(false); setShowCartActions(false); }}>Selesai</button>
+          </section>
+        </div>
+      )}
       {draftsOpen && <div className="pos-drafts-backdrop" role="presentation" onMouseDown={() => setDraftsOpen(false)}><section className="pos-drafts-dialog" role="dialog" aria-modal="true" aria-labelledby="pos-drafts-title" onMouseDown={(event) => event.stopPropagation()}>
         <div className="pos-drafts-heading"><div><strong id="pos-drafts-title">Draft</strong><span>Pilih transaksi yang ingin dilanjutkan</span></div><button type="button" onClick={() => setDraftsOpen(false)} aria-label="Tutup Draft"><X aria-hidden="true" size={19} /></button></div>
         {draftsLoading && <p className="pos-drafts-state">Memuat Draft…</p>}

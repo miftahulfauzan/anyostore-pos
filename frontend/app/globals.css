@@ -5086,7 +5086,17 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
     max-width: 100%;
     overflow-x: hidden;
   }
-  .cart-lines-header { display: none; }
+  .cart-lines-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 56px minmax(80px, auto) 34px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 800;
+  }
   .cart-lines article {
     grid-template-columns: minmax(0, 1fr) 56px minmax(80px, auto) 30px;
     gap: 8px;
@@ -11022,3 +11032,136 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   background: color-mix(in srgb, var(--action-bg, #2e5d8f) 26%, #182135);
   color: #ffffff;
 }
+
+/* Sheet Opsi transaksi (mirip APK Android). */
+.pos-cart-selected-customer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 10px;
+  background: var(--muted, #f8fafc);
+  color: var(--foreground, #0f172a);
+  font-size: var(--fs-xs, 11px);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.pos-cart-selected-customer span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-cart-selected-customer small { color: var(--action-bg, #1e3a5f); font-weight: 800; }
+
+.pos-options-sheet-backdrop {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 0 0;
+  background: rgba(15, 23, 42, .52);
+}
+@media (min-width: 701px) {
+  .pos-options-sheet-backdrop { align-items: center; padding: 16px; }
+  .pos-options-sheet { border-radius: 20px !important; max-width: 440px; }
+}
+.pos-options-sheet {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-height: 88dvh;
+  padding: 10px 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  box-shadow: 0 -10px 32px rgba(15, 23, 42, .22);
+}
+.pos-options-handle {
+  justify-self: center;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border, #cbd5e1);
+}
+.pos-options-header { display: grid; gap: 2px; }
+.pos-options-header strong { font-size: var(--fs-lg, 16px); font-weight: 800; }
+.pos-options-header small { color: var(--muted-foreground, #64748b); font-size: var(--fs-xs, 11px); }
+.pos-options-body { display: grid; gap: 16px; }
+.pos-options-section { display: grid; gap: 8px; }
+.pos-options-heading { display: flex; align-items: center; gap: 10px; }
+.pos-options-heading > div { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.pos-options-heading strong { font-size: var(--fs-sm, 12.5px); font-weight: 800; }
+.pos-options-heading small { color: var(--muted-foreground, #64748b); font-size: var(--fs-2xs, 10.5px); }
+.pos-options-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.pos-options-icon.is-blue { background: #e0edff; color: #2563eb; }
+.pos-options-icon.is-amber { background: #ffedd5; color: #ea580c; }
+.pos-options-icon.is-green { background: #dcfce7; color: #16a34a; }
+.pos-options-icon.is-purple { background: #ede9fe; color: #7c3aed; }
+
+.pos-discount-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.pos-discount-chip {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 10px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  font-size: var(--fs-xs, 11.5px);
+  font-weight: 700;
+  cursor: pointer;
+}
+.pos-discount-chip.is-active {
+  border-color: var(--action-bg, #1e3a5f);
+  background: color-mix(in srgb, var(--action-bg, #1e3a5f) 10%, #ffffff);
+  color: var(--action-bg, #1e3a5f);
+}
+.pos-options-hold-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.pos-options-hold-row > div { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.pos-options-hold-row strong { font-size: var(--fs-sm, 12.5px); font-weight: 800; }
+.pos-options-hold-row small { color: var(--muted-foreground, #64748b); font-size: var(--fs-2xs, 10.5px); }
+.pos-options-hold-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground, #0f172a);
+  font-size: var(--fs-sm, 12px);
+  font-weight: 800;
+  cursor: pointer;
+}
+.pos-options-hold-btn:disabled { opacity: .45; cursor: not-allowed; }
+.pos-options-done {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--action-bg, #1e3a5f);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dark .pos-options-sheet { background: #182135; color: #f1f5f9; }
+.dark .pos-discount-chip { border-color: #334155; background: #1e293b; color: #e2e8f0; }
+.dark .pos-options-hold-btn { color: #e2e8f0; }
+.dark .pos-cart-selected-customer { border-color: #334155; background: #1e293b; color: #f1f5f9; }
