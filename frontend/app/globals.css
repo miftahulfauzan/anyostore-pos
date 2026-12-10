@@ -2284,7 +2284,7 @@ textarea { min-height: 96px; resize: vertical; }
 .pos-workspace {
   width: 100%;
 }
-.pos-standalone-header { padding-inline: max(16px, calc((100vw - 1500px) / 2)); }
+.pos-standalone-header { padding-inline: max(clamp(16px, 3vw, 34px), calc((100vw - 1500px) / 2 + clamp(16px, 3vw, 34px))); }
 
 @media (max-width: 1024px) {
   .app-main { padding-inline: 24px; }
