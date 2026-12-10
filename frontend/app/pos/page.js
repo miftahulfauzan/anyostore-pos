@@ -84,6 +84,9 @@ export default function PosPage() {
   const storeLoadSequence = useRef(createRequestSequence());
   const productSearchSequence = useRef(createRequestSequence());
   const customerSearchSequence = useRef(createRequestSequence());
+  const loadMoreButtonRef = useRef(null);
+  const loadMoreFnRef = useRef(null);
+  const lastAutoLoadKeyRef = useRef('');
   useUnsavedWork('pos-cart', cart.length > 0 || Boolean(notes.trim()));
   const newClientTransactionId = () => (typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID()
@@ -390,6 +393,28 @@ export default function PosPage() {
       if (productSearchSequence.current.isCurrent(requestId)) setProductsLoading(false);
     }
   }
+
+  loadMoreFnRef.current = loadMoreProducts;
+
+  useEffect(() => {
+    if (typeof IntersectionObserver !== 'function') return undefined;
+    const target = loadMoreButtonRef.current;
+    if (!target || !storeId || productsLoading || loadingStore || products.length >= productsTotal) return undefined;
+    const loadKey = `${storeId}|${search}|${selectedCategoryId}|${productPage}`;
+    if (lastAutoLoadKeyRef.current === loadKey) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          lastAutoLoadKeyRef.current = loadKey;
+          observer.disconnect();
+          loadMoreFnRef.current?.();
+        }
+      },
+      { rootMargin: '160px 0px', threshold: 0.01 }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [storeId, search, selectedCategoryId, productPage, products.length, productsTotal, productsLoading, loadingStore]);
 
   async function changeStore(event) {
     const nextId = event.target.value;
@@ -947,7 +972,7 @@ export default function PosPage() {
             </div>
           )}
           <div className="catalog-grid">{filteredProducts.map((product) => { const availableStock = Number(product.stock || 0); const stockState = availableStock <= 0 ? 'out' : availableStock < 5 ? 'low' : 'safe'; const categoryAccent = categoryColorFor({ name: product.category_name, storedHex: product.category_color }); return <button type="button" className="product-tile" style={{ '--category-accent': categoryAccent }} key={product.id} onClick={() => addToCart(product)} disabled={loadingStore} aria-label={`${product.name}, ${rupiah(product.price)}, stok ${availableStock}`}>{product.photo_path ? <img src={mediaUrl(product.photo_path)} alt="" loading="lazy" /> : <span className="pos-photo-placeholder">Tanpa foto</span>}<strong>{product.name}</strong><div className="pos-product-meta"><span>{rupiah(product.price)}</span><small className={`pos-product-stock is-${stockState}`}>{availableStock}</small></div></button>; })}{!filteredProducts.length && <p className="muted">{productsLoading ? 'Memuat produk…' : search.trim() ? `Tidak ada produk cocok "${search}"` : 'Belum ada produk'}</p>}</div>
-          {products.length < productsTotal && <button type="button" className="pos-load-more secondary" onClick={loadMoreProducts} disabled={productsLoading || loadingStore}>{productsLoading ? 'Memuat produk…' : `Muat produk berikutnya (${productsTotal - products.length} tersisa)`}</button>}
+          {products.length < productsTotal && <button type="button" ref={loadMoreButtonRef} className="pos-load-more secondary" onClick={loadMoreProducts} disabled={productsLoading || loadingStore}>{productsLoading ? 'Memuat produk…' : `Muat produk berikutnya (${productsTotal - products.length} tersisa)`}</button>}
         </section>
         <aside className={`panel cart ${mobileCartOpen ? 'mobile-cart-open' : ''}`}>
           <div className="cart-mobile-header">
