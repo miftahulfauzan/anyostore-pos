@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { APP_ORIGIN, CatalogFooter, CatalogHeader, GROSIR_ORIGIN } from '../catalog/CatalogChrome';
 import { catalogApi } from '../catalog/photo';
 import catalogStyles from '../catalog/catalog.module.css';
@@ -67,24 +68,34 @@ const RESELLER_FAQS = [
   },
 ];
 
-function StepsCard({ subtitle, title, steps, href, ctaLabel }) {
+function StepsCard({ subtitle, title, steps, href, ctaLabel, single = false }) {
   return (
-    <div style={{ padding: 18, borderRadius: 12, border: '1px solid var(--catalog-line)', background: 'var(--catalog-paper)', display: 'grid', gap: 10 }}>
-      <div>
-        <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--catalog-muted)' }}>
-          {subtitle}
+    <div className="faq-steps-card">
+      <div className="faq-steps-head">
+        <div>
+          <div className="faq-steps-eyebrow">{subtitle}</div>
+          <h3 className="faq-steps-title">{title}</h3>
         </div>
-        <h3 style={{ margin: '4px 0 0', fontSize: 16, fontWeight: 700 }}>{title}</h3>
+        {href && single && (
+          <a href={href} className="faq-cta-btn">
+            {ctaLabel} →
+          </a>
+        )}
       </div>
-      <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 'var(--fs-sm)', color: 'var(--catalog-muted)', lineHeight: 1.55 }}>
+      <ol className={`faq-steps-grid${single ? ' single' : ''}`}>
         {steps.map((text, idx) => (
-          <li key={idx}>{text}</li>
+          <li key={idx} className="faq-step-item">
+            <span className="faq-step-num" aria-hidden="true">{idx + 1}</span>
+            <span>{text}</span>
+          </li>
         ))}
       </ol>
-      {href && (
-        <a href={href} className={catalogStyles.textAction} style={{ minHeight: 32 }}>
-          {ctaLabel} →
-        </a>
+      {href && !single && (
+        <div>
+          <a href={href} className={catalogStyles.textAction} style={{ minHeight: 32 }}>
+            {ctaLabel} →
+          </a>
+        </div>
       )}
     </div>
   );
@@ -92,19 +103,14 @@ function StepsCard({ subtitle, title, steps, href, ctaLabel }) {
 
 function FaqList({ items }) {
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div className="faq-list">
       {items.map((item, idx) => (
-        <details
-          key={idx}
-          open={idx === 0}
-          style={{ padding: '14px 16px', borderRadius: 10, border: '1px solid var(--catalog-line)', background: 'var(--catalog-paper)' }}
-        >
-          <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-md)', fontWeight: 700, color: 'var(--catalog-ink)', listStylePosition: 'outside' }}>
-            {item.q}
+        <details key={idx} open={idx === 0} className="faq-item">
+          <summary className="faq-summary">
+            <span>{item.q}</span>
+            <ChevronDown size={18} className="faq-chevron" aria-hidden="true" />
           </summary>
-          <p style={{ margin: '8px 0 0', fontSize: 'var(--fs-sm)', lineHeight: 1.65, color: 'var(--catalog-muted)' }}>
-            {item.a}
-          </p>
+          <p className="faq-answer">{item.a}</p>
         </details>
       ))}
     </div>
@@ -153,82 +159,86 @@ export default function FaqClient({ brandName = 'Anyostore', hostRole = 'gateway
       </CatalogHeader>
 
       <main className={catalogStyles.collection} id="main-content">
-        <div className={catalogStyles.heading}>
-          <div>
-            <h1 id="faq-title">{headingTitle}</h1>
-            <p className={catalogStyles.note}>{headingNote}</p>
-          </div>
-          {!isSubdomain && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <a href={`${GROSIR_ORIGIN}/faq`} className={catalogStyles.textAction}>FAQ Grosir ↗</a>
-              <a href={`${RESELLER_ORIGIN}/faq`} className={catalogStyles.textAction}>FAQ Reseller ↗</a>
+        <div className="faq-shell">
+          <div className={catalogStyles.heading}>
+            <div>
+              <h1 id="faq-title">{headingTitle}</h1>
+              <p className={catalogStyles.note}>{headingNote}</p>
             </div>
-          )}
-        </div>
+            {!isSubdomain && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                <a href={`${GROSIR_ORIGIN}/faq`} className={catalogStyles.textAction}>FAQ Grosir ↗</a>
+                <a href={`${RESELLER_ORIGIN}/faq`} className={catalogStyles.textAction}>FAQ Reseller ↗</a>
+              </div>
+            )}
+          </div>
 
-        {/* Cara Pesan */}
-        <section aria-labelledby="cara-pesan-title" style={{ marginTop: 20 }}>
-          <h2 id="cara-pesan-title" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em' }}>
-            Cara Pesan
-          </h2>
-          {isGrosir ? (
-            <StepsCard
-              subtitle="grosir.anyostore.id"
-              title="Jalur Grosir (BASIK)"
-              steps={GROSIR_STEPS}
-              href="/"
-              ctaLabel="Kembali ke Katalog Grosir"
-            />
-          ) : isReseller ? (
-            <StepsCard
-              subtitle="reseller.anyostore.id"
-              title="Jalur Reseller (Satuan)"
-              steps={RESELLER_STEPS}
-              href="/"
-              ctaLabel="Kembali ke Katalog Reseller"
-            />
-          ) : (
-            <div className="faq-two-col" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+          {/* Cara Pesan */}
+          <section aria-labelledby="cara-pesan-title" style={{ marginTop: 22 }}>
+            <h2 id="cara-pesan-title" className="faq-section-title">
+              Cara Pesan
+            </h2>
+            {isGrosir ? (
               <StepsCard
                 subtitle="grosir.anyostore.id"
                 title="Jalur Grosir (BASIK)"
                 steps={GROSIR_STEPS}
-                href={`${GROSIR_ORIGIN}/faq`}
-                ctaLabel="Buka FAQ Grosir"
+                href="/"
+                ctaLabel="Kembali ke Katalog Grosir"
+                single
               />
+            ) : isReseller ? (
               <StepsCard
                 subtitle="reseller.anyostore.id"
                 title="Jalur Reseller (Satuan)"
                 steps={RESELLER_STEPS}
-                href={`${RESELLER_ORIGIN}/faq`}
-                ctaLabel="Buka FAQ Reseller"
+                href="/"
+                ctaLabel="Kembali ke Katalog Reseller"
+                single
               />
-            </div>
-          )}
-        </section>
+            ) : (
+              <div className="faq-two-col">
+                <StepsCard
+                  subtitle="grosir.anyostore.id"
+                  title="Jalur Grosir (BASIK)"
+                  steps={GROSIR_STEPS}
+                  href={`${GROSIR_ORIGIN}/faq`}
+                  ctaLabel="Buka FAQ Grosir"
+                />
+                <StepsCard
+                  subtitle="reseller.anyostore.id"
+                  title="Jalur Reseller (Satuan)"
+                  steps={RESELLER_STEPS}
+                  href={`${RESELLER_ORIGIN}/faq`}
+                  ctaLabel="Buka FAQ Reseller"
+                />
+              </div>
+            )}
+          </section>
 
-        {/* FAQ */}
-        <section aria-labelledby="pertanyaan-title" style={{ marginTop: 28 }}>
-          <h2 id="pertanyaan-title" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em' }}>
-            Pertanyaan yang Sering Diajukan (FAQ)
-          </h2>
-          {isGrosir ? (
-            <FaqList items={GROSIR_FAQS} />
-          ) : isReseller ? (
-            <FaqList items={RESELLER_FAQS} />
-          ) : (
-            <div style={{ display: 'grid', gap: 22 }}>
-              <div>
-                <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Grosir (BASIK)</h3>
-                <FaqList items={GROSIR_FAQS} />
+          {/* FAQ */}
+          <section aria-labelledby="pertanyaan-title" style={{ marginTop: 30 }}>
+            <h2 id="pertanyaan-title" className="faq-section-title">
+              Pertanyaan yang Sering Diajukan (FAQ)
+            </h2>
+            {isGrosir ? (
+              <FaqList items={GROSIR_FAQS} />
+            ) : isReseller ? (
+              <FaqList items={RESELLER_FAQS} />
+            ) : (
+              <div style={{ display: 'grid', gap: 22 }}>
+                <div>
+                  <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Grosir (BASIK)</h3>
+                  <FaqList items={GROSIR_FAQS} />
+                </div>
+                <div>
+                  <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Reseller (Satuan)</h3>
+                  <FaqList items={RESELLER_FAQS} />
+                </div>
               </div>
-              <div>
-                <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Reseller (Satuan)</h3>
-                <FaqList items={RESELLER_FAQS} />
-              </div>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       </main>
 
       <CatalogFooter brandName={brandName}>
@@ -251,8 +261,122 @@ export default function FaqClient({ brandName = 'Anyostore', hostRole = 'gateway
       </CatalogFooter>
 
       <style>{`
+        .faq-shell { max-width: 880px; margin: 0 auto; }
+        .faq-section-title { margin: 0 0 12px; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--catalog-ink); }
+        .faq-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .faq-steps-card {
+          padding: 20px;
+          border-radius: 12px;
+          border: 1px solid var(--catalog-line);
+          background: var(--catalog-paper);
+          display: grid;
+          gap: 16px;
+        }
+        .faq-steps-head {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding-bottom: 12px;
+          border-bottom: 1px solid var(--catalog-line);
+        }
+        .faq-steps-eyebrow {
+          font-size: var(--fs-xs);
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: .08em;
+          color: var(--catalog-muted);
+        }
+        .faq-steps-title { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: var(--catalog-ink); }
+        .faq-cta-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 38px;
+          padding: 0 14px;
+          border-radius: 8px;
+          background: var(--catalog-denim);
+          color: #fff;
+          font-size: var(--fs-sm);
+          font-weight: 600;
+          text-decoration: none;
+          white-space: nowrap;
+        }
+        .faq-cta-btn:hover { opacity: 0.92; }
+        .faq-steps-grid {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+          display: grid;
+          gap: 12px;
+        }
+        .faq-steps-grid.single {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px 20px;
+        }
+        .faq-step-item {
+          display: grid;
+          grid-template-columns: 26px minmax(0, 1fr);
+          gap: 10px;
+          align-items: start;
+          font-size: var(--fs-sm);
+          line-height: 1.55;
+          color: var(--catalog-ink);
+        }
+        .faq-step-num {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 26px;
+          height: 26px;
+          border-radius: 999px;
+          background: rgba(30, 58, 95, 0.1);
+          color: var(--catalog-denim);
+          font-size: var(--fs-xs);
+          font-weight: 700;
+          margin-top: 1px;
+        }
+        .faq-list { display: grid; gap: 10px; }
+        .faq-item {
+          border-radius: 10px;
+          border: 1px solid var(--catalog-line);
+          background: var(--catalog-paper);
+          transition: border-color 150ms ease;
+        }
+        .faq-item[open] { border-color: rgba(30, 58, 95, 0.35); }
+        .faq-summary {
+          list-style: none;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 15px 18px;
+          cursor: pointer;
+          font-size: var(--fs-md);
+          font-weight: 700;
+          color: var(--catalog-ink);
+          user-select: none;
+        }
+        .faq-summary::-webkit-details-marker { display: none; }
+        .faq-chevron {
+          flex: 0 0 auto;
+          color: var(--catalog-muted);
+          transition: transform 180ms ease;
+        }
+        .faq-item[open] .faq-chevron { transform: rotate(180deg); color: var(--catalog-denim); }
+        .faq-answer {
+          margin: 0;
+          padding: 0 18px 16px;
+          max-width: 72ch;
+          font-size: var(--fs-sm);
+          line-height: 1.65;
+          color: var(--catalog-muted);
+        }
         @media (max-width: 720px) {
-          .faq-two-col { grid-template-columns: 1fr !important; }
+          .faq-two-col { grid-template-columns: 1fr; }
+          .faq-steps-grid.single { grid-template-columns: 1fr; }
+          .faq-cta-btn { width: 100%; }
         }
       `}</style>
     </div>
