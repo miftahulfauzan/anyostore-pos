@@ -7888,7 +7888,10 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
    ikut melar sampai ~200px. Input dikunci setinggi normal dan daftar mulai
    dari atas. */
 .customer-search { align-self: start; min-height: 40px; }
-.customer-list { align-content: start; }
+.customer-list { align-content: start; min-width: 0; }
+.customer-list article { min-width: 0; }
+.customer-list article > div:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.customer-list .actions { flex-shrink: 0; }
 .customer-list .actions button { min-width: 64px; white-space: nowrap; }
 
 /* Badge tipe harga di daftar pelanggan tampil sebagai pil sebaris, bukan
@@ -8901,8 +8904,12 @@ html[data-motion="full"] .m-animated-value.is-bumped {
   animation: m-pop 420ms var(--ease-emphasized);
 }
 
-/* Garis grafik digambar sekali (pathLength=1 membuat dasharray konsisten). */
-html[data-motion="full"] .dashboard-report-chart-line,
+/* Garis grafik: tampil utuh (non-scaling-stroke + pathLength=1 bisa membuat garis putus-putus). */
+html[data-motion="full"] .dashboard-report-chart-line {
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  animation: m-fade-in 420ms var(--ease-standard) both;
+}
 html[data-motion="full"] .trend-line,
 html[data-motion="full"] .mutation-chart-line {
   stroke-dasharray: 1;
