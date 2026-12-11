@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Info, LoaderCircle, X, XCircle } from 'lucide-react';
 import { isExpectedRequestAbort } from './fetch-error-policy.cjs';
+import { appendNotificationHistory } from './notification-history.cjs';
 
 const ERROR_WORDS = /gagal|error|kesalahan|tidak dapat|tidak valid|wajib|pilih minimal|maksimal|ditolak|habis|kurang|token/i;
 const SUCCESS_WORDS = /berhasil|tersimpan|disimpan|dibuat|diperbarui|ditambahkan|dibuka|ditutup|disetujui|dibayar|selesai/i;
@@ -40,43 +41,61 @@ function isCompactPosRoute() {
 
 export default function NotificationCenter() {
   const [notice, setNotice] = useState(null);
+  const [closing, setClosing] = useState(false);
   const pendingRequests = useRef(new Set());
   const requestSequence = useRef(0);
   const inlineMessageAt = useRef(0);
   const dismissTimer = useRef(null);
+  const exitTimer = useRef(null);
   const successTimer = useRef(null);
   const lastNotice = useRef({ message: '', at: 0 });
 
   const clearTimers = useCallback(() => {
     window.clearTimeout(dismissTimer.current);
+    window.clearTimeout(exitTimer.current);
     window.clearTimeout(successTimer.current);
+  }, []);
+
+  const dismissSmoothly = useCallback(() => {
+    window.clearTimeout(dismissTimer.current);
+    window.clearTimeout(exitTimer.current);
+    setClosing(true);
+    exitTimer.current = window.setTimeout(() => {
+      setNotice(null);
+      setClosing(false);
+    }, 160);
   }, []);
 
   const show = useCallback((type, message, options = {}) => {
     const cleanMessage = String(message || '').trim();
     if (!cleanMessage) return;
 
+    const now = Date.now();
+    if (type !== 'loading' && lastNotice.current.message === cleanMessage && now - lastNotice.current.at < 900) return;
+    if (type !== 'loading') {
+      lastNotice.current = { message: cleanMessage, at: now };
+      appendNotificationHistory({ type, message: cleanMessage, createdAt: now });
+    }
+
     if (isCompactPosRoute() && (type === 'loading' || type === 'success')) {
       if (type === 'success') setNotice((current) => current?.type === 'loading' ? null : current);
       return;
     }
 
-    const now = Date.now();
-    if (type !== 'loading' && lastNotice.current.message === cleanMessage && now - lastNotice.current.at < 900) return;
-    lastNotice.current = { message: cleanMessage, at: now };
     window.clearTimeout(dismissTimer.current);
+    window.clearTimeout(exitTimer.current);
+    setClosing(false);
     setNotice({ type, message: cleanMessage });
 
     if (type !== 'loading') {
-      dismissTimer.current = window.setTimeout(() => setNotice(null), options.duration || (type === 'error' ? 5000 : 3500));
+      dismissTimer.current = window.setTimeout(() => dismissSmoothly(), options.duration || (type === 'error' ? 4500 : 2400));
     }
-  }, []);
+  }, [dismissSmoothly]);
 
   const close = useCallback(() => {
     if (notice?.type === 'loading') return;
-    window.clearTimeout(dismissTimer.current);
-    setNotice(null);
-  }, [notice]);
+    dismissSmoothly();
+  }, [dismissSmoothly, notice]);
 
   useEffect(() => {
     const originalFetch = window.fetch.bind(window);
@@ -211,17 +230,13 @@ export default function NotificationCenter() {
   if (!notice) return null;
 
   const Icon = notice.type === 'success' ? CheckCircle2 : notice.type === 'error' ? XCircle : notice.type === 'info' ? Info : LoaderCircle;
-  const title = notice.type === 'loading' ? 'Mohon tunggu' : notice.type === 'success' ? 'Berhasil' : notice.type === 'error' ? 'Proses gagal' : 'Informasi';
 
   return (
     <div className={`notification-layer ${notice.type === 'loading' ? 'is-loading' : ''}`} aria-live={notice.type === 'error' ? 'assertive' : 'polite'}>
-      <section className={`notification-popup ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'} aria-atomic="true">
-        <span className="notification-icon" aria-hidden="true"><Icon size={24} /></span>
-        <div>
-          <strong>{title}</strong>
-          <p>{notice.message}</p>
-        </div>
-        {notice.type !== 'loading' && <button type="button" className="notification-close" onClick={close} aria-label="Tutup notifikasi"><X size={18} /></button>}
+      <section className={`notification-popup ${notice.type}${closing ? ' is-closing' : ''}`} role={notice.type === 'error' ? 'alert' : 'status'} aria-atomic="true">
+        <span className="notification-icon" aria-hidden="true"><Icon size={16} /></span>
+        <span className="notification-message">{notice.message}</span>
+        {notice.type !== 'loading' && <button type="button" className="notification-close" onClick={close} aria-label="Tutup notifikasi"><X size={14} /></button>}
       </section>
     </div>
   );

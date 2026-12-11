@@ -38,6 +38,7 @@ import {
 import { roleLabel } from '../lib/roles';
 import { useAppSession } from './AppStateProvider';
 import BranchSwitcher from './BranchSwitcher';
+import NotificationHistoryButton from './NotificationHistoryButton';
 
 // Roles per item: owner/manajer/admin/kasir/gudang.
 // Jika field `roles` tidak ada → tampil untuk semua role login.
@@ -515,6 +516,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
             <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}>
               {theme === 'dark' ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
             </button>
+            <NotificationHistoryButton />
             {actions ? (
               <button
                 type="button"

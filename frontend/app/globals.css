@@ -2,7 +2,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root { color-scheme: light; font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; background: var(--background); color: var(--foreground); --expressive-primary:#1e3a5f; --expressive-secondary:#2563eb; --expressive-success:#16A34A; --expressive-warning:#D97706; --expressive-danger:#DC2626; --expressive-surface:#FFFFFF; --expressive-text:#111827; --background:#f8fafc; --foreground:#111827; --card:#ffffff; --card-foreground:#111827; --popover:#ffffff; --popover-foreground:#111827; --primary:#1e3a5f; --primary-foreground:#ffffff; --secondary:#2563eb; --secondary-foreground:#ffffff; --muted:#f1f5f9; --muted-foreground:#64748b; --accent:#dbeafe; --accent-foreground:#1e3a5f; --destructive:#dc2626; --border:#dbe3ee; --input:#cbd5e1; --ring:#1e3a5f; --chart-1:#1e3a5f; --chart-2:#2563eb; --chart-3:#16A34A; --chart-4:#D97706; --chart-5:#DC2626; --radius:.5rem; --sidebar:#111827; --sidebar-foreground:#e2e8f0; --sidebar-primary:#1e3a5f; --sidebar-primary-foreground:#ffffff; --sidebar-accent:#1e293b; --sidebar-accent-foreground:#ffffff; --sidebar-border:#334155; --sidebar-ring:#1e3a5f; }
+:root { color-scheme: light; font-family: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--background); color: var(--foreground); --expressive-primary:#1e3a5f; --expressive-secondary:#2563eb; --expressive-success:#16A34A; --expressive-warning:#D97706; --expressive-danger:#DC2626; --expressive-surface:#FFFFFF; --expressive-text:#111827; --background:#f8fafc; --foreground:#111827; --card:#ffffff; --card-foreground:#111827; --popover:#ffffff; --popover-foreground:#111827; --primary:#1e3a5f; --primary-foreground:#ffffff; --secondary:#2563eb; --secondary-foreground:#ffffff; --muted:#f1f5f9; --muted-foreground:#64748b; --accent:#dbeafe; --accent-foreground:#1e3a5f; --destructive:#dc2626; --border:#dbe3ee; --input:#cbd5e1; --ring:#1e3a5f; --chart-1:#1e3a5f; --chart-2:#2563eb; --chart-3:#16A34A; --chart-4:#D97706; --chart-5:#DC2626; --radius:.5rem; --sidebar:#111827; --sidebar-foreground:#e2e8f0; --sidebar-primary:#1e3a5f; --sidebar-primary-foreground:#ffffff; --sidebar-accent:#1e293b; --sidebar-accent-foreground:#ffffff; --sidebar-border:#334155; --sidebar-ring:#1e3a5f; }
 /* Tema brand hanya mengubah warna aksen (var), TIDAK memaksa semua tombol &
    link global (yang bikin tulisan tak terbaca di sidebar & tombol sekunder). */
 html[data-theme="blue"] { --expressive-primary:#1d5fa8; --expressive-secondary:#1d5fa8; --primary:#1d5fa8; --ring:#1d5fa8; }
@@ -11285,5 +11285,403 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     width: 100%;
     max-width: none;
     margin-inline: 0;
+  }
+}
+
+/* Tipografi angka, harga, SKU, nomor invoice, dan metrik agar kolom sejajar */
+:is(
+  .font-mono-num,
+  .metric-card strong,
+  .dashboard-sales-metrics strong,
+  .dashboard-recent-item__main strong,
+  .dashboard-recent-item__amount strong,
+  .report-closing-grid strong,
+  .report-closing-methods header b,
+  .report-product-disclosure-total,
+  .cash-figures strong,
+  .cash-diff strong,
+  .cash-movement span:first-child,
+  .cash-movement strong,
+  .stock-overview-total strong,
+  .stock-overview-product-count strong,
+  .stock-status-legend strong,
+  .stock-matrix .is-number strong,
+  .stock-product-total strong,
+  .opname-progress-stats strong,
+  .opname-progress-meter > strong,
+  .opname-table td,
+  .opname-review-stats strong,
+  .opname-review-list > div > span:last-child,
+  .mutation-insights-metrics strong,
+  .mutation-chart-labels,
+  .mutation-top-detail b,
+  .mutasi-cart-summary strong,
+  .cart-unit-price,
+  .cart-unit-price input,
+  .cart-line-total,
+  .cart-total,
+  .pos-payment-total,
+  .print-prompt-total,
+  .pos-cart-summary strong,
+  .pos-cart-total,
+  .product-tile span,
+  .pcard-price,
+  .pcard-sku,
+  .sku-code,
+  .invoice-no
+) {
+  font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Penyeragaman gaya UI button di seluruh web (mengikuti gaya tombol Bayar POS). */
+:is(
+  .app-main .button-link,
+  .app-main button[type="submit"],
+  .app-main button.secondary,
+  .app-main button.danger,
+  .app-main .header-action-links > button:not(.icon-action),
+  .app-main .header-action-links > .button-link,
+  .app-main .report-closing-actions > button,
+  .app-main .report-closing-actions > .button-link,
+  .app-main .print-prompt-actions > button,
+  .app-main .pos-price-dialog-actions > button,
+  .app-main .opname-review-actions > button,
+  .login-card button[type="submit"]
+):not(.small):not(.icon-action) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  font-size: var(--fs-sm, 12.5px);
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: none;
+  transition: background-color var(--motion-fast, 140ms) var(--ease-standard, ease), border-color var(--motion-fast, 140ms) var(--ease-standard, ease), transform var(--motion-fast, 140ms) var(--ease-standard, ease);
+}
+
+:is(
+  .app-main .button-link,
+  .app-main button[type="submit"],
+  .app-main .header-action-links > button,
+  .app-main .header-action-links > .button-link,
+  .app-main .report-closing-actions > button,
+  .app-main .report-closing-actions > .button-link,
+  .app-main .print-prompt-actions > button,
+  .app-main .pos-price-dialog-actions > button,
+  .app-main .opname-review-actions > button,
+  .login-card button[type="submit"]
+):not(.secondary):not(.danger):not(.small):not(.icon-action) {
+  background: var(--action-bg, #1e3a5f);
+  border: 1px solid var(--action-bg, #1e3a5f);
+  color: #ffffff !important;
+}
+
+:is(
+  .app-main .button-link,
+  .app-main button[type="submit"],
+  .app-main .header-action-links > button,
+  .app-main .header-action-links > .button-link,
+  .app-main .report-closing-actions > button,
+  .app-main .report-closing-actions > .button-link,
+  .app-main .print-prompt-actions > button,
+  .app-main .pos-price-dialog-actions > button,
+  .app-main .opname-review-actions > button,
+  .login-card button[type="submit"]
+):not(.secondary):not(.danger):not(.small):not(.icon-action):hover:not(:disabled) {
+  background: var(--action-bg-hover, #16304f);
+  border-color: var(--action-bg-hover, #16304f);
+  color: #ffffff !important;
+  box-shadow: none;
+}
+
+/* ========================================================================
+   Notifikasi Frosted Glass Pil (Opsi 3) + Riwayat Notifikasi
+   ======================================================================== */
+@keyframes glassPilEnter {
+  0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes glassPilExit {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(8px) scale(0.96); }
+}
+
+.notification-layer,
+.notification-layer.is-loading {
+  place-items: end end;
+  padding: 20px;
+  background: transparent;
+  pointer-events: none;
+}
+.notification-popup {
+  display: inline-flex;
+  grid-template-columns: none;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  max-width: min(400px, calc(100vw - 32px));
+  min-height: 44px;
+  padding: 6px 10px 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-left-width: 1px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  color: #0f172a;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+  animation: glassPilEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.notification-popup.is-closing {
+  animation: glassPilExit 160ms ease-in both;
+}
+.notification-popup.error {
+  border-color: rgba(252, 165, 165, 0.9);
+}
+.notification-popup.loading {
+  padding-right: 16px;
+}
+.notification-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 9999px;
+}
+.notification-popup.success .notification-icon { background: rgba(22, 163, 74, 0.14); color: #15803d; }
+.notification-popup.error .notification-icon { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+.notification-popup.loading .notification-icon { background: rgba(30, 58, 95, 0.12); color: #1e3a5f; }
+.notification-popup.info .notification-icon { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+.notification-message {
+  min-width: 0;
+  font-size: var(--fs-sm, 12.5px);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notification-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
+  cursor: pointer;
+}
+.notification-close:hover {
+  background: rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+}
+.dark .notification-popup {
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(24, 33, 53, 0.86);
+  color: #f8fafc;
+}
+.dark .notification-popup.error {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+.dark .notification-popup.success .notification-icon { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+.dark .notification-popup.error .notification-icon { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
+.dark .notification-popup.loading .notification-icon { background: rgba(147, 197, 253, 0.2); color: #93c5fd; }
+.dark .notification-close {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+.dark .notification-close:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+
+@media (max-width: 520px) {
+  .notification-layer,
+  .notification-layer.is-loading {
+    place-items: end center;
+    padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .notification-popup {
+    max-width: calc(100vw - 24px);
+    border-radius: 20px;
+  }
+  .notification-message {
+    white-space: normal;
+  }
+}
+
+/* Tombol & popover Riwayat Notifikasi di header */
+.notification-history-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.header-actions > .notification-history-wrap .notification-history-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  cursor: pointer;
+}
+.header-actions > .notification-history-wrap .notification-history-trigger:hover {
+  background: var(--muted, #f1f5f9);
+}
+.notification-history-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.notification-history-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 420px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+  overflow: hidden;
+}
+.notification-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border, #dbe3ee);
+}
+.notification-history-head strong {
+  font-size: var(--fs-md, 13px);
+  font-weight: 800;
+}
+.notification-history-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.notification-history-clear,
+.notification-history-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground, #64748b);
+  font-size: var(--fs-xs, 11.5px);
+  font-weight: 700;
+  cursor: pointer;
+}
+.notification-history-clear:hover,
+.notification-history-close:hover {
+  background: var(--muted, #f1f5f9) !important;
+  color: var(--foreground, #0f172a) !important;
+}
+.notification-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+}
+.notification-history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.notification-history-item:hover {
+  background: var(--muted, #f1f5f9);
+}
+.notification-history-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.notification-history-item.is-success .notification-history-item-icon { background: #dcfce7; color: #15803d; }
+.notification-history-item.is-error .notification-history-item-icon { background: #fee2e2; color: #b91c1c; }
+.notification-history-item.is-info .notification-history-item-icon { background: #dbeafe; color: #1d4ed8; }
+.notification-history-item-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.notification-history-item-body span {
+  font-size: var(--fs-sm, 12px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground, #0f172a);
+}
+.notification-history-item-body small {
+  font-size: var(--fs-2xs, 10.5px);
+  color: var(--muted-foreground, #64748b);
+}
+.notification-history-empty {
+  margin: 0;
+  padding: 24px 16px;
+  text-align: center;
+  font-size: var(--fs-sm, 12px);
+  color: var(--muted-foreground, #64748b);
+}
+.dark .header-actions > .notification-history-wrap .notification-history-trigger {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.dark .notification-history-popover {
+  background: rgba(24, 33, 53, 0.94);
+  border-color: var(--border);
+}
+@media (max-width: 520px) {
+  .notification-history-popover {
+    position: fixed;
+    top: max(68px, calc(env(safe-area-inset-top) + 56px));
+    right: 12px;
+    left: 12px;
+    width: auto;
   }
 }
