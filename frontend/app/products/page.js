@@ -382,11 +382,11 @@ export default function ProductsPage() {
       {message && <p className="message" role="status">{message}</p>}
       {failures.length > 0 && <div className="catalog-failures" role="alert"><strong>Produk gagal tetap dipilih untuk dicoba lagi.</strong><ul>{failures.map((failure) => <li key={failure.id}>{failure.name}: {failure.message}{failure.status ? ` (${failure.status})` : ''}</li>)}</ul></div>}
       {loading ? <p>Memuat produk…</p> : <div className={`product-list ${view === 'grid' ? 'grid-view' : ''}`}>{products.map((product) => <article key={product.id} className="product-row product-card" style={selected.has(product.id) ? { outline: '2px solid var(--primary)', outlineOffset: 2, borderRadius: 12 } : undefined}>
-        {selectionPlacement === 'column' && <label className="product-select-control product-select-control--list" title="Pilih produk">
+        {selectionPlacement === 'column' && <label className="product-select-control product-select-control--list">
           <input type="checkbox" disabled={mutating || !product.capabilities?.delete} checked={selected.has(product.id)} onChange={() => toggleSelect(product.id)} aria-label={`Pilih ${product.name}`} />
         </label>}
         <div className="product-photo" style={{ position: 'relative' }}>{product.photo_path ? <img src={mediaUrl(product.photo_path)} alt={`Foto ${product.name}`} loading="lazy" style={product.photo_transform ? (()=>{const t=(product.photo_transform||'').split(',').map(Number); return {objectFit:'cover',objectPosition:'center',transform:`translate(${t[1]||0}%,${t[2]||0}%) scale(${t[0]})`,width:'100%',height:'100%'};})():{}} /> : <span>Tanpa foto</span>}
-          {selectionPlacement === 'thumbnail' && <label className="product-select-control" title="Pilih produk">
+          {selectionPlacement === 'thumbnail' && <label className="product-select-control">
             <input type="checkbox" disabled={mutating || !product.capabilities?.delete} checked={selected.has(product.id)} onChange={() => toggleSelect(product.id)} aria-label={`Pilih ${product.name}`} />
           </label>}</div>
         <div className="product-description product-card__content">
@@ -437,7 +437,10 @@ export default function ProductsPage() {
           </div>
           {(!product.capabilities?.edit || !product.capabilities?.copy || !product.capabilities?.delete) && <small className="product-permissions">Aksi yang redup tidak diizinkan untuk akun Anda di cabang produk ini.</small>}
         </div>
-        <div className="product-card__inventory"><strong>Rp{Number(product.price).toLocaleString('id-ID')}</strong><span>Stok {product.stock}</span></div>
+        <div className="product-card__inventory">
+          <strong>Rp{Number(product.price).toLocaleString('id-ID')}</strong>
+          <span className={`product-stock-pill ${Number(product.stock) <= 0 ? 'is-empty' : Number(product.stock) <= Number(product.min_stock || 5) ? 'is-low' : 'is-ok'}`}>Stok {product.stock}</span>
+        </div>
       </article>)}{!products.length && <div className="empty-state"><strong>Produk tidak ditemukan.</strong><span>Coba kata kunci lain atau tambahkan produk baru.</span><a href="/products/new">Tambah produk</a></div>}</div>}
       <nav className="catalog-pagination" aria-label="Paginasi produk">
         <button type="button" className="secondary" disabled={loading || mutating || page <= 1} onClick={() => changeFilter('page', page - 1)}>Sebelumnya</button>
