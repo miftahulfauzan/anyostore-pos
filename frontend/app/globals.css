@@ -11767,3 +11767,14 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   object-fit: cover;
   border-radius: inherit;
 }
+
+/* Samakan ukuran font input tanggal di semua halaman (desktop & mobile/PWA) */
+.app-main input[type="date"],
+.app-main input[type="time"],
+.app-main input[type="month"],
+.app-main input[type="datetime-local"] {
+  font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm, 12.5px);
+  font-weight: 600;
+}
