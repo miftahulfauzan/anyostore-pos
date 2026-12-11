@@ -719,7 +719,7 @@ export default function EditProductPage() {
               uploadPhoto={uploadVariantPhoto}
             />
             <section className="wholesale-section"><div className="section-heading"><div><h3>Harga grosir</h3><p>Atur harga berdasarkan jumlah pembelian.</p></div><button type="button" className="secondary small" onClick={() => setTiers((current) => [...current, { min_qty: '', max_qty: '', price: '' }])}>Tambah tingkat</button></div>{tiers.map((tier, index) => <div className="wholesale-row" key={index}><label>Min. qty<input type="number" min="1" value={tier.min_qty} onChange={(event) => updateTier(index, 'min_qty', event.target.value)} required /></label><label>Maks. qty<input type="number" min="1" value={tier.max_qty} onChange={(event) => updateTier(index, 'max_qty', event.target.value)} placeholder="Tanpa batas" /></label><label>Harga/unit<input type="number" min="0" value={tier.price} onChange={(event) => updateTier(index, 'price', event.target.value)} required /></label><button type="button" className="remove-tier" onClick={() => setTiers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Hapus</button></div>)}</section>
-            <div className="form-actions"><button type="submit" disabled={saving || variantPhotoUploading}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button><a href="/products">Batal</a></div>
+            <div className="form-actions"><button type="submit" disabled={saving || variantPhotoUploading}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button><a href="/products" className="button-link secondary">Batal</a></div>
             {message && <p className="message" role="status">{message}</p>}
           </form>
         )}
