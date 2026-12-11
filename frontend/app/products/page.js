@@ -404,7 +404,6 @@ export default function ProductsPage() {
               <button
                 type="button"
                 className="icon-action product-more-trigger"
-                title="Aksi lainnya"
                 aria-label={`Aksi lainnya untuk ${product.name}`}
                 aria-haspopup="menu"
                 aria-expanded={openActionMenuId === product.id}
