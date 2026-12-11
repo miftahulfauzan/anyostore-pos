@@ -11720,3 +11720,35 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   border-color: #475569;
   color: #bfdbfe !important;
 }
+
+/* Samakan tinggi dan radius semua kontrol header (desktop 44px, mobile/PWA 40px) */
+.header-actions > .branch-switcher .branch-switcher-trigger {
+  min-height: 44px;
+  border-radius: 12px;
+}
+.header-actions > .theme-toggle,
+.header-actions > .header-actions-menu,
+.header-actions > .notification-history-wrap .notification-history-trigger {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+@media (max-width: 820px) {
+  .header-actions > .branch-switcher .branch-switcher-trigger {
+    height: 40px !important;
+    min-height: 40px !important;
+    border-radius: 12px !important;
+  }
+  .header-actions > .theme-toggle,
+  .header-actions > .header-actions-menu,
+  .header-actions > .notification-history-wrap .notification-history-trigger {
+    flex: 0 0 40px !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 12px !important;
+  }
+}
