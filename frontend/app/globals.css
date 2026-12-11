@@ -11990,64 +11990,101 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 }
 
 /* Rapikan toolbar & filter Daftar Produk agar ringkas di desktop & HP */
-.catalog-head-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+.section-heading.catalog-head-row {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
 }
 .catalog-title-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
-.catalog-title-group h2 { margin: 0; }
+.catalog-title-group h2 {
+  margin: 0;
+  font-size: var(--fs-lg, 15px);
+}
+.catalog-head-row .view-segmented {
+  flex: 0 0 auto;
+}
+.catalog-head-row .view-segmented .view-button {
+  min-height: 32px;
+  padding: 4px 10px;
+}
 .catalog-toolbar--compact {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .catalog-filter-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(120px, 1fr));
-  gap: 8px;
+  grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(110px, 1fr));
+  gap: 6px;
   align-items: center;
 }
 .catalog-filter-row .catalog-search-input,
 .catalog-filter-row select,
 .catalog-filter-row summary {
   width: 100%;
-  height: 40px;
-  min-height: 40px;
+  height: 36px;
+  min-height: 36px;
   margin: 0;
   padding: 0 10px;
   border: 1px solid var(--border, #dbe3ee);
   border-radius: 10px;
   background: var(--card, #ffffff);
   color: var(--foreground, #0f172a);
-  font-size: var(--fs-sm, 12.5px) !important;
+  font-size: var(--fs-xs, 12px) !important;
   font-weight: 600;
   box-sizing: border-box;
+}
+.catalog-filter-row details {
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 .catalog-filter-row details > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 @media (max-width: 760px) {
   .catalog-filter-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .catalog-filter-row .catalog-search-input {
     grid-column: 1 / -1;
+    height: 38px;
+    min-height: 38px;
+  }
+  .catalog-filter-row select,
+  .catalog-filter-row summary {
+    padding: 0 6px;
+    font-size: var(--fs-2xs, 11px) !important;
   }
 }
-.selection-toolbar {
+.selection-toolbar:not(.active) {
+  padding: 2px 0 !important;
+  min-height: 28px !important;
+  margin-bottom: 8px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.selection-toolbar.active {
   padding: 8px 12px !important;
   min-height: 42px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .product-actions > * {
   min-width: 0 !important;
