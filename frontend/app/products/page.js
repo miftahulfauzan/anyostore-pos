@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Barcode, Copy, History, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Barcode, Copy, History, Pencil, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import BarcodeLabel from '../components/BarcodeLabel';
 import CategoryManager from '../components/CategoryManager';
@@ -117,23 +117,6 @@ export default function ProductsPage() {
   const [mutating, setMutating] = useState(false);
   const mutationLock = useRef(false);
   const [failures, setFailures] = useState([]);
-  const [openActionMenuId, setOpenActionMenuId] = useState(null);
-
-  useEffect(() => {
-    if (openActionMenuId === null) return undefined;
-    const onPointerDown = (event) => {
-      if (!event.target?.closest?.('.product-more-wrap')) setOpenActionMenuId(null);
-    };
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') setOpenActionMenuId(null);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [openActionMenuId]);
 
   useEffect(() => {
     setBarcodePortalTarget(document.body);
@@ -314,31 +297,30 @@ export default function ProductsPage() {
 
   return <AppShell title="Produk & Inventori" eyebrow="KATALOG PRODUK" actions={<><button type="button" className="button-link" onClick={() => setCategoryOpen(true)}>Kelola Kategori</button><a className="button-link" href="/inventory/barcodes">Cetak Barcode</a><a className="button-link" href="/products/photos">Upload Foto Massal</a><a className="button-link" href="/products/excel">Excel Massal</a><a className="button-link" href="/products/new">Tambah Produk</a></>}>
     <section className="panel catalog-panel">
-      <div className="section-heading" style={{ alignItems: 'center', marginBottom: 14 }}>
-        <div><h2>Daftar Produk</h2><p>Cari nama, SKU, atau barcode. Kelola foto, video, varian, dan cetak barcode dari daftar ini.</p></div>
-        <div className="catalog-view-controls">
-          <span className="item-count">{loading ? 'Memuat…' : `${total} produk · ${products.length} ditampilkan`}</span>
-          <select value={status} disabled={mutating} onChange={(event) => changeFilter('status', event.target.value)} aria-label="Filter status produk" style={{ minHeight: 36, padding: '0 .6rem', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--background)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
+      <div className="section-heading catalog-head-row" style={{ alignItems: 'center', marginBottom: 12 }}>
+        <div className="catalog-title-group">
+          <h2>Daftar Produk</h2>
+          <span className="item-count">{loading ? 'Memuat…' : `${total} produk · ${products.length} tampil`}</span>
+        </div>
+        <div className="view-segmented">
+          <button type="button" className={view === 'grid' ? 'view-button selected' : 'view-button'} onClick={() => setView('grid')} aria-pressed={view === 'grid'}>Grid</button>
+          <button type="button" className={view === 'list' ? 'view-button selected' : 'view-button'} onClick={() => setView('list')} aria-pressed={view === 'list'}>Daftar</button>
+        </div>
+      </div>
+      <div className="catalog-toolbar catalog-toolbar--compact">
+        <div className="catalog-filter-row">
+          <input type="search" className="catalog-search-input" value={search} disabled={mutating} onChange={(event) => changeFilter('search', event.target.value)} placeholder="Cari nama, SKU, atau barcode…" aria-label="Cari produk" autoComplete="off" />
+          <select value={status} disabled={mutating} onChange={(event) => changeFilter('status', event.target.value)} aria-label="Filter status produk">
             <option value="active">Produk aktif</option>
             <option value="inactive">Nonaktif / Hidden</option>
             <option value="all">Semua status</option>
           </select>
-          <select value={sort} disabled={mutating} onChange={(event) => changeFilter('sort', event.target.value)} aria-label="Urutkan produk" style={{ minHeight: 36, padding: '0 .6rem', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--background)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
+          <select value={sort} disabled={mutating} onChange={(event) => changeFilter('sort', event.target.value)} aria-label="Urutkan produk">
             <option value="name">Nama A-Z</option><option value="name_desc">Nama Z-A</option><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="price_asc">Harga termurah</option><option value="price_desc">Harga termahal</option><option value="stock_asc">Stok terendah</option><option value="stock_desc">Stok tertinggi</option>
           </select>
-          <div className="view-segmented">
-            <button type="button" className={view === 'grid' ? 'view-button selected' : 'view-button'} onClick={() => setView('grid')} aria-pressed={view === 'grid'}>Grid</button>
-            <button type="button" className={view === 'list' ? 'view-button selected' : 'view-button'} onClick={() => setView('list')} aria-pressed={view === 'list'}>Daftar</button>
-          </div>
-        </div>
-      </div>
-      <div className="catalog-toolbar">
-        <label style={{ alignSelf: 'start' }}>Cari produk<input type="search" value={search} disabled={mutating} onChange={(event) => changeFilter('search', event.target.value)} placeholder="Nama, SKU, atau barcode" autoComplete="off" /></label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <div className={categoryStyles.filter} role="group" aria-label="Filter kategori">
-            <span>Kategori</span>
             <details className={categoryStyles.additional}>
-              <summary>{categoryIds.length ? `${categoryIds.length} kategori dipilih` : 'Semua kategori'}</summary>
+              <summary>{categoryIds.length ? `${categoryIds.length} kategori` : 'Semua kategori'}</summary>
               <div className={categoryStyles.options}>
                 {categories.map(({ id, name }) => {
                   const value = Number(id);
@@ -355,11 +337,11 @@ export default function ProductsPage() {
             </details>
           </div>
           {isGudang && (
-            <label style={{ flex: '1 1 140px' }}>Gudang / Cabang<select value={branchId} disabled={mutating} onChange={(event) => changeFilter('branchId', event.target.value)}>
+            <select value={branchId} disabled={mutating} onChange={(event) => changeFilter('branchId', event.target.value)} aria-label="Gudang atau cabang">
               <option value="">Gudang saya</option>
               <option value="all">Semua Gudang</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select></label>
+            </select>
           )}
         </div>
       </div>
@@ -394,45 +376,16 @@ export default function ProductsPage() {
             <strong>{product.name}{(product.is_active === false || Number(product.is_active) === 0) && <span className="tag" style={{ marginLeft: 6, background: '#fee2e2', color: '#991b1b' }}>Nonaktif</span>}</strong>
             <span>{product.categories?.map(({ name }) => name).join(', ') || product.category_name || 'Tanpa kategori'}</span>
           </div>
-          <ProductRackLocations product={product} includeBranchName={effectiveBranchId === 'all'} />
-          <ProductVariantSummary product={product} photoSrc={mediaUrl(product.photo_path)} />
+          <div className="product-card__meta">
+            <ProductRackLocations product={product} includeBranchName={effectiveBranchId === 'all'} />
+            <ProductVariantSummary product={product} photoSrc={mediaUrl(product.photo_path)} />
+          </div>
           <div className="product-actions">
-            <button type="button" className="icon-action" title="Cetak barcode" aria-label={`Cetak barcode ${product.name}`} onClick={() => { setOpenActionMenuId(null); setBarcodeProduct(product); setBarcodeCopies(1); }}><Barcode size={15} /></button>
+            <button type="button" className="icon-action" aria-label={`Salin ${product.name}`} disabled={mutating || !product.capabilities?.copy} title={product.capabilities?.copy ? 'Salin produk' : 'Tidak memiliki izin salin di cabang produk ini'} onClick={() => copyProduct(product)}><Copy size={15} /></button>
+            <button type="button" className="icon-action" title="Cetak barcode" aria-label={`Cetak barcode ${product.name}`} onClick={() => { setBarcodeProduct(product); setBarcodeCopies(1); }}><Barcode size={15} /></button>
             {product.capabilities?.edit && !mutating ? <a className="icon-action" title="Kelola produk" aria-label={`Kelola ${product.name}`} href={`/products/${product.id}/edit${productBranchQuery(product)}`}><Pencil size={15} /></a> : <button type="button" className="icon-action" disabled aria-label={`Kelola ${product.name}`} title="Tidak memiliki izin edit di cabang produk ini"><Pencil size={15} /></button>}
-            <button type="button" className="icon-action danger" aria-label={`Hapus ${product.name}`} disabled={mutating || !product.capabilities?.delete} title={product.capabilities?.delete ? 'Hapus produk' : 'Tidak memiliki izin hapus di cabang produk ini'} onClick={() => { setOpenActionMenuId(null); deleteProduct(product); }}><Trash2 size={15} /></button>
-            <div className="product-more-wrap">
-              <button
-                type="button"
-                className="icon-action product-more-trigger"
-                aria-label={`Aksi lainnya untuk ${product.name}`}
-                aria-haspopup="menu"
-                aria-expanded={openActionMenuId === product.id}
-                onClick={() => setOpenActionMenuId((current) => (current === product.id ? null : product.id))}
-              >
-                <MoreVertical size={15} />
-              </button>
-              {openActionMenuId === product.id && (
-                <div className="product-more-menu" role="menu" aria-label={`Menu aksi ${product.name}`}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={mutating || !product.capabilities?.copy}
-                    onClick={() => { setOpenActionMenuId(null); copyProduct(product); }}
-                  >
-                    <Copy size={14} aria-hidden="true" />
-                    <span>Salin produk</span>
-                  </button>
-                  <a
-                    role="menuitem"
-                    href={`/products/${product.id}/history${productBranchQuery(product)}`}
-                    onClick={() => setOpenActionMenuId(null)}
-                  >
-                    <History size={14} aria-hidden="true" />
-                    <span>Riwayat stok</span>
-                  </a>
-                </div>
-              )}
-            </div>
+            <a className="icon-action" title="Riwayat perubahan stok" aria-label={`Riwayat stok ${product.name}`} href={`/products/${product.id}/history${productBranchQuery(product)}`}><History size={15} /></a>
+            <button type="button" className="icon-action danger" aria-label={`Hapus ${product.name}`} disabled={mutating || !product.capabilities?.delete} title={product.capabilities?.delete ? 'Hapus produk' : 'Tidak memiliki izin hapus di cabang produk ini'} onClick={() => deleteProduct(product)}><Trash2 size={15} /></button>
           </div>
           {(!product.capabilities?.edit || !product.capabilities?.copy || !product.capabilities?.delete) && <small className="product-permissions">Aksi yang redup tidak diizinkan untuk akun Anda di cabang produk ini.</small>}
         </div>

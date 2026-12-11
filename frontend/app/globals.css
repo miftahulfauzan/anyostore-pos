@@ -11820,21 +11820,24 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   gap: 4px;
   text-align: right;
 }
-.product-list:not(.grid-view) .product-card .product-card__locations,
-.product-list:not(.grid-view) .product-card .variant-summary,
+.product-list:not(.grid-view) .product-card .product-card__meta,
 .product-list:not(.grid-view) .product-card .product-permissions {
   grid-column: 3;
   grid-row: 2;
   align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 .product-list:not(.grid-view) .product-card .product-actions {
   grid-column: 4;
   grid-row: 2;
   justify-self: end;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  width: 164px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  width: 210px;
   margin-top: 0;
   padding-top: 8px;
   border-top: 1px solid var(--border, #e2e8f0);
@@ -11848,8 +11851,7 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     width: 64px;
     height: 64px;
   }
-  .product-list:not(.grid-view) .product-card .product-card__locations,
-  .product-list:not(.grid-view) .product-card .variant-summary {
+  .product-list:not(.grid-view) .product-card .product-card__meta {
     grid-column: 3 / -1;
     grid-row: 2;
   }
@@ -11904,6 +11906,7 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 .product-list.grid-view .product-card .product-card__identity { order: 2; }
 .product-list.grid-view .product-card .product-card__inventory {
   order: 3;
+  width: 100% !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
@@ -11911,13 +11914,12 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   padding-top: 2px !important;
   border-top: 0 !important;
 }
-.product-list.grid-view .product-card .product-card__locations,
-.product-list.grid-view .product-card .variant-summary,
+.product-list.grid-view .product-card .product-card__meta,
 .product-list.grid-view .product-card .product-permissions { order: 4; }
 .product-list.grid-view .product-card .product-actions {
   order: 5;
   display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   gap: 4px !important;
   width: 100% !important;
   margin-top: auto !important;
@@ -11985,4 +11987,73 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 .dark .product-more-menu {
   background: #182135;
   border-color: #334155;
+}
+
+/* Rapikan toolbar & filter Daftar Produk agar ringkas di desktop & HP */
+.catalog-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.catalog-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.catalog-title-group h2 { margin: 0; }
+.catalog-toolbar--compact {
+  display: block;
+  margin-bottom: 10px;
+}
+.catalog-filter-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(120px, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+.catalog-filter-row .catalog-search-input,
+.catalog-filter-row select,
+.catalog-filter-row summary {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 10px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  font-size: var(--fs-sm, 12.5px) !important;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+.catalog-filter-row details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .catalog-filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog-filter-row .catalog-search-input {
+    grid-column: 1 / -1;
+  }
+}
+.selection-toolbar {
+  padding: 8px 12px !important;
+  min-height: 42px;
+  margin-bottom: 12px;
+}
+.product-actions > * {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.product-more-wrap {
+  display: flex;
+  width: 100%;
 }
