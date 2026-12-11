@@ -36,15 +36,15 @@ router.get('/branches', async (req, res, next) => {
     let rows;
     if (req.user.role === 'owner') {
       [rows] = await db.execute(
-        'SELECT b.id,b.name,b.address,b.phone,b.email,b.npwp,b.pricing_tier_enabled,b.semi_grosir_enabled,b.is_active,b.type,(SELECT COUNT(*) FROM products WHERE branch_id=b.id) AS product_count,(SELECT COUNT(*) FROM users WHERE branch_id=b.id AND is_active=TRUE) AS user_count FROM branches b ORDER BY b.id'
+        'SELECT b.id,b.name,b.address,b.phone,b.email,b.npwp,b.pricing_tier_enabled,b.semi_grosir_enabled,b.is_active,b.type,(SELECT `value` FROM store_settings WHERE branch_id=b.id AND `key`=\'store_logo\' LIMIT 1) AS store_logo,(SELECT COUNT(*) FROM products WHERE branch_id=b.id) AS product_count,(SELECT COUNT(*) FROM users WHERE branch_id=b.id AND is_active=TRUE) AS user_count FROM branches b ORDER BY b.id'
       );
     } else if (req.user.role === 'gudang') {
       // Admin Gudang perlu melihat semua cabang tipe gudang (untuk Daftar Produk, Stok, dll).
       [rows] = await db.execute(
-        'SELECT id,name,address,phone,email,npwp,pricing_tier_enabled,semi_grosir_enabled,is_active,type FROM branches WHERE is_active=TRUE AND type=\'gudang\' ORDER BY id'
+        'SELECT b.id,b.name,b.address,b.phone,b.email,b.npwp,b.pricing_tier_enabled,b.semi_grosir_enabled,b.is_active,b.type,(SELECT `value` FROM store_settings WHERE branch_id=b.id AND `key`=\'store_logo\' LIMIT 1) AS store_logo FROM branches b WHERE b.is_active=TRUE AND b.type=\'gudang\' ORDER BY b.id'
       );
     } else {
-      [rows] = await db.execute('SELECT id,name,address,phone,email,npwp,pricing_tier_enabled,semi_grosir_enabled,is_active,type FROM branches WHERE id=?', [req.user.branch_id]);
+      [rows] = await db.execute('SELECT b.id,b.name,b.address,b.phone,b.email,b.npwp,b.pricing_tier_enabled,b.semi_grosir_enabled,b.is_active,b.type,(SELECT `value` FROM store_settings WHERE branch_id=b.id AND `key`=\'store_logo\' LIMIT 1) AS store_logo FROM branches b WHERE b.id=?', [req.user.branch_id]);
     }
     res.json({ success: true, data: rows });
   } catch (error) { next(error); }

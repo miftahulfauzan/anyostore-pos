@@ -11752,3 +11752,18 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     border-radius: 12px !important;
   }
 }
+
+.branch-switcher-avatar:has(.branch-switcher-logo),
+.branch-switcher-option-icon:has(.branch-switcher-logo) {
+  overflow: hidden;
+  padding: 0;
+  background: #ffffff;
+  border: 1px solid var(--border, #dbe3ee);
+}
+.branch-switcher-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}

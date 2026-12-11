@@ -12,6 +12,14 @@ function branchLabel(branch) {
   return `${branch.type === 'gudang' ? 'Gudang' : 'Toko'} · ${branch.name}`;
 }
 
+function branchLogoUrl(branch) {
+  const raw = String(branch?.store_logo || '').trim();
+  if (!raw) return '';
+  if (/^(https?:)?\/\//i.test(raw) || raw.startsWith('data:')) return raw;
+  const base = api.replace(/\/api\/?$/, '');
+  return `${base}${raw.startsWith('/') ? '' : '/'}${raw}`;
+}
+
 export default function BranchSwitcher() {
   const pathname = usePathname();
   const storesOnly = pathname === '/pos';
@@ -20,6 +28,7 @@ export default function BranchSwitcher() {
   const [open, setOpen] = useState(false);
   const [panelStyle, setPanelStyle] = useState(null);
   const [message, setMessage] = useState('');
+  const [failedLogos, setFailedLogos] = useState({});
   const trigger = useRef(null);
   const panel = useRef(null);
 
@@ -91,7 +100,13 @@ export default function BranchSwitcher() {
   if (user?.role !== 'owner') return null;
   const branches = storesOnly ? allBranches.filter((branch) => branch.type !== 'gudang') : allBranches;
   const selected = allBranches.find((branch) => String(branch.id) === String(activeBranchId));
+  const selectedLogo = branchLogoUrl(selected);
   const currentLabel = activeBranchId === 'all' ? 'Semua Toko/Gudang' : selected ? branchLabel(selected) : 'Memuat toko…';
+
+  function markLogoFailed(url) {
+    if (!url) return;
+    setFailedLogos((current) => (current[url] ? current : { ...current, [url]: true }));
+  }
 
   function choose(value) {
     setMessage('');
@@ -112,7 +127,9 @@ export default function BranchSwitcher() {
         <span className="branch-switcher-avatar" aria-hidden="true">
           {activeBranchId === 'all'
             ? <Building2 size={15} />
-            : (selected?.name || 'A').trim().charAt(0).toUpperCase()}
+            : (selectedLogo && !failedLogos[selectedLogo]
+              ? <img src={selectedLogo} alt="" className="branch-switcher-logo" onError={() => markLogoFailed(selectedLogo)} />
+              : (selected?.name || 'A').trim().charAt(0).toUpperCase())}
         </span>
         <span className="branch-switcher-copy">
           <strong className="branch-switcher-name">{activeBranchId === 'all' ? 'Semua Toko' : selected?.name || currentLabel}</strong>
@@ -136,13 +153,20 @@ export default function BranchSwitcher() {
                 {activeBranchId === 'all' && <Check aria-hidden="true" size={17} />}
               </button>
             )}
-            {branches.map((branch) => (
-              <button type="button" key={branch.id} className={`branch-option${String(activeBranchId) === String(branch.id) ? ' selected' : ''}`} onClick={() => choose(String(branch.id))}>
-                <span className="branch-switcher-option-icon">{branch.type === 'gudang' ? <Building2 aria-hidden="true" size={17} /> : <Store aria-hidden="true" size={17} />}</span>
-                <span><strong>{branchLabel(branch)}</strong>{branch.address && <small>{branch.address}</small>}</span>
-                {String(activeBranchId) === String(branch.id) && <Check aria-hidden="true" size={17} />}
-              </button>
-            ))}
+            {branches.map((branch) => {
+              const logoUrl = branchLogoUrl(branch);
+              return (
+                <button type="button" key={branch.id} className={`branch-option${String(activeBranchId) === String(branch.id) ? ' selected' : ''}`} onClick={() => choose(String(branch.id))}>
+                  <span className="branch-switcher-option-icon">
+                    {logoUrl && !failedLogos[logoUrl]
+                      ? <img src={logoUrl} alt="" className="branch-switcher-logo" onError={() => markLogoFailed(logoUrl)} />
+                      : (branch.type === 'gudang' ? <Building2 aria-hidden="true" size={17} /> : <Store aria-hidden="true" size={17} />)}
+                  </span>
+                  <span><strong>{branchLabel(branch)}</strong>{branch.address && <small>{branch.address}</small>}</span>
+                  {String(activeBranchId) === String(branch.id) && <Check aria-hidden="true" size={17} />}
+                </button>
+              );
+            })}
             {!branches.length && !message && <p className="branch-switcher-loading">Memuat daftar toko…</p>}
           </div>
         </section>
