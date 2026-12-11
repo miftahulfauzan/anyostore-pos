@@ -22,7 +22,7 @@ test('reports overview exposes sales, profit, products and return sections', asy
         if (sql.includes('AS transaction_discount')) {
           return [[{ transaction_discount: '5000', item_discount: '0' }]];
         }
-        if (sql.includes('COUNT(*) AS transactions') && sql.includes('AS revenue')) {
+        if (sql.includes('AS transactions') && sql.includes('AS revenue') && !sql.includes('GROUP BY')) {
           return [[{ transactions: '2', revenue: '100000', discounts: '5000' }]];
         }
         if (sql.includes('item_profit')) {

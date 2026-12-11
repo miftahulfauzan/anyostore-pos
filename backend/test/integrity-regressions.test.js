@@ -43,3 +43,19 @@ test('product revenue excludes cancelled and returned item quantities', () => {
   assert.match(productQuery, /ti\.quantity - ti\.cancelled_qty - ti\.returned_qty/);
   assert.doesNotMatch(productQuery, /t\.grand_total - t\.cancelled_amount - t\.refunded_amount/);
 });
+
+test('transaction list and detail include refunded_amount', () => {
+  const tx = source('src/routes/transactions.js');
+  const listStart = tx.indexOf('SELECT t.id, t.branch_id, t.user_id, t.invoice_no');
+  const listSelect = tx.slice(listStart, tx.indexOf('FROM transactions t JOIN users u', listStart));
+  const detailSelect = tx.slice(tx.indexOf("router.get('/:id'"), tx.indexOf("router.put('/:id/date'"));
+  assert.match(listSelect, /t\.refunded_amount/);
+  assert.match(detailSelect, /t\.refunded_amount/);
+});
+
+test('reports and dashboard exclude fully refunded transactions from order counts', () => {
+  const report = source('src/routes/reports.js');
+  const dashboard = source('src/routes/dashboard.js');
+  assert.match(report, /COUNT\(CASE WHEN status <> 'refunded' THEN 1 END\) AS transactions/);
+  assert.match(dashboard, /COUNT\(CASE WHEN t\.status <> 'refunded' THEN 1 END\) AS transactions/);
+});
