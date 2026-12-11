@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Barcode, Copy, History, Pencil, Trash2 } from 'lucide-react';
+import { Barcode, Copy, History, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import BarcodeLabel from '../components/BarcodeLabel';
 import CategoryManager from '../components/CategoryManager';
@@ -117,6 +117,23 @@ export default function ProductsPage() {
   const [mutating, setMutating] = useState(false);
   const mutationLock = useRef(false);
   const [failures, setFailures] = useState([]);
+  const [openActionMenuId, setOpenActionMenuId] = useState(null);
+
+  useEffect(() => {
+    if (openActionMenuId === null) return undefined;
+    const onPointerDown = (event) => {
+      if (!event.target?.closest?.('.product-more-wrap')) setOpenActionMenuId(null);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpenActionMenuId(null);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openActionMenuId]);
 
   useEffect(() => {
     setBarcodePortalTarget(document.body);
@@ -377,15 +394,47 @@ export default function ProductsPage() {
             <strong>{product.name}{(product.is_active === false || Number(product.is_active) === 0) && <span className="tag" style={{ marginLeft: 6, background: '#fee2e2', color: '#991b1b' }}>Nonaktif</span>}</strong>
             <span>{product.categories?.map(({ name }) => name).join(', ') || product.category_name || 'Tanpa kategori'}</span>
           </div>
-          <div className="product-actions">
-            <button type="button" className="icon-action" aria-label={`Salin ${product.name}`} disabled={mutating || !product.capabilities?.copy} title={product.capabilities?.copy ? 'Salin produk' : 'Tidak memiliki izin salin di cabang produk ini'} onClick={() => copyProduct(product)}><Copy size={15} /></button>
-            <button type="button" className="icon-action" title="Cetak barcode" aria-label={`Cetak barcode ${product.name}`} onClick={() => { setBarcodeProduct(product); setBarcodeCopies(1); }}><Barcode size={15} /></button>
-            {product.capabilities?.edit && !mutating ? <a className="icon-action" title="Kelola produk" aria-label={`Kelola ${product.name}`} href={`/products/${product.id}/edit${productBranchQuery(product)}`}><Pencil size={15} /></a> : <button type="button" className="icon-action" disabled aria-label={`Kelola ${product.name}`} title="Tidak memiliki izin edit di cabang produk ini"><Pencil size={15} /></button>}
-            <a className="icon-action" title="Riwayat perubahan stok" aria-label={`Riwayat stok ${product.name}`} href={`/products/${product.id}/history${productBranchQuery(product)}`}><History size={15} /></a>
-            <button type="button" className="icon-action danger" aria-label={`Hapus ${product.name}`} disabled={mutating || !product.capabilities?.delete} title={product.capabilities?.delete ? 'Hapus produk' : 'Tidak memiliki izin hapus di cabang produk ini'} onClick={() => deleteProduct(product)}><Trash2 size={15} /></button>
-          </div>
           <ProductRackLocations product={product} includeBranchName={effectiveBranchId === 'all'} />
           <ProductVariantSummary product={product} photoSrc={mediaUrl(product.photo_path)} />
+          <div className="product-actions">
+            <button type="button" className="icon-action" title="Cetak barcode" aria-label={`Cetak barcode ${product.name}`} onClick={() => { setOpenActionMenuId(null); setBarcodeProduct(product); setBarcodeCopies(1); }}><Barcode size={15} /></button>
+            {product.capabilities?.edit && !mutating ? <a className="icon-action" title="Kelola produk" aria-label={`Kelola ${product.name}`} href={`/products/${product.id}/edit${productBranchQuery(product)}`}><Pencil size={15} /></a> : <button type="button" className="icon-action" disabled aria-label={`Kelola ${product.name}`} title="Tidak memiliki izin edit di cabang produk ini"><Pencil size={15} /></button>}
+            <button type="button" className="icon-action danger" aria-label={`Hapus ${product.name}`} disabled={mutating || !product.capabilities?.delete} title={product.capabilities?.delete ? 'Hapus produk' : 'Tidak memiliki izin hapus di cabang produk ini'} onClick={() => { setOpenActionMenuId(null); deleteProduct(product); }}><Trash2 size={15} /></button>
+            <div className="product-more-wrap">
+              <button
+                type="button"
+                className="icon-action product-more-trigger"
+                title="Aksi lainnya"
+                aria-label={`Aksi lainnya untuk ${product.name}`}
+                aria-haspopup="menu"
+                aria-expanded={openActionMenuId === product.id}
+                onClick={() => setOpenActionMenuId((current) => (current === product.id ? null : product.id))}
+              >
+                <MoreVertical size={15} />
+              </button>
+              {openActionMenuId === product.id && (
+                <div className="product-more-menu" role="menu" aria-label={`Menu aksi ${product.name}`}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={mutating || !product.capabilities?.copy}
+                    onClick={() => { setOpenActionMenuId(null); copyProduct(product); }}
+                  >
+                    <Copy size={14} aria-hidden="true" />
+                    <span>Salin produk</span>
+                  </button>
+                  <a
+                    role="menuitem"
+                    href={`/products/${product.id}/history${productBranchQuery(product)}`}
+                    onClick={() => setOpenActionMenuId(null)}
+                  >
+                    <History size={14} aria-hidden="true" />
+                    <span>Riwayat stok</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
           {(!product.capabilities?.edit || !product.capabilities?.copy || !product.capabilities?.delete) && <small className="product-permissions">Aksi yang redup tidak diizinkan untuk akun Anda di cabang produk ini.</small>}
         </div>
         <div className="product-card__inventory"><strong>Rp{Number(product.price).toLocaleString('id-ID')}</strong><span>Stok {product.stock}</span></div>

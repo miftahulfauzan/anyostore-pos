@@ -11778,3 +11778,89 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   font-size: var(--fs-sm, 12.5px);
   font-weight: 600;
 }
+
+/* Product Card Opsi 2: info utuh di atas, 4 tombol aksi adaptif 1 baris + menu ⋮ */
+.product-list:not(.grid-view) .product-row.product-card {
+  align-items: start;
+}
+.product-list:not(.grid-view) .product-card .product-card__content {
+  gap: 6px;
+}
+.product-list:not(.grid-view) .product-card .product-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: min(190px, 100%);
+  margin-top: 4px;
+}
+.product-list:not(.grid-view) .product-card .product-actions > .icon-action,
+.product-list:not(.grid-view) .product-card .product-more-trigger {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 10px;
+}
+.product-list.grid-view .product-card .product-actions {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  width: 100% !important;
+}
+.product-list.grid-view .product-card .product-actions > .icon-action,
+.product-list.grid-view .product-card .product-more-trigger {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  border-radius: 10px;
+}
+.product-more-wrap {
+  position: relative;
+  min-width: 0;
+}
+.product-more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  min-width: 164px;
+  padding: 6px;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  display: grid;
+  gap: 2px;
+}
+.product-more-menu > button,
+.product-more-menu > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent !important;
+  color: var(--foreground, #0f172a) !important;
+  font-size: var(--fs-sm, 12px);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.product-more-menu > button:hover:not(:disabled),
+.product-more-menu > a:hover {
+  background: var(--muted, #f1f5f9) !important;
+}
+.product-more-menu > button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dark .product-more-menu {
+  background: #182135;
+  border-color: #334155;
+}
