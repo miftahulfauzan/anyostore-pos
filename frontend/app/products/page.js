@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Barcode, Copy, History, Pencil, Trash2 } from 'lucide-react';
+import { Barcode, Copy, FileSpreadsheet, History, Images, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import BarcodeLabel from '../components/BarcodeLabel';
 import CategoryManager from '../components/CategoryManager';
@@ -295,7 +295,7 @@ export default function ProductsPage() {
   const selectionPlacement = getProductSelectionPlacement(view);
   const deletableProducts = products.filter((product) => product.capabilities?.delete);
 
-  return <AppShell title="Produk & Inventori" eyebrow="KATALOG PRODUK" actions={<><button type="button" className="button-link" onClick={() => setCategoryOpen(true)}>Kelola Kategori</button><a className="button-link" href="/inventory/barcodes">Cetak Barcode</a><a className="button-link" href="/products/photos">Upload Foto Massal</a><a className="button-link" href="/products/excel">Excel Massal</a><a className="button-link" href="/products/new">Tambah Produk</a></>}>
+  return <AppShell title="Produk & Inventori" eyebrow="KATALOG PRODUK" actions={<><button type="button" className="button-link" onClick={() => setCategoryOpen(true)}><Tag size={15} aria-hidden="true" /><span>Kelola Kategori</span></button><a className="button-link" href="/inventory/barcodes"><Barcode size={15} aria-hidden="true" /><span>Cetak Barcode</span></a><a className="button-link" href="/products/photos"><Images size={15} aria-hidden="true" /><span>Upload Foto Massal</span></a><a className="button-link" href="/products/excel"><FileSpreadsheet size={15} aria-hidden="true" /><span>Excel Massal</span></a><a className="button-link" href="/products/new"><Plus size={15} aria-hidden="true" /><span>Tambah Produk</span></a></>}>
     <section className="panel catalog-panel">
       <div className="section-heading catalog-head-row" style={{ alignItems: 'center', marginBottom: 12 }}>
         <div className="catalog-title-group">

@@ -5,7 +5,7 @@ import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 import DateRangePresets from '../components/DateRangePresets';
 import { labelFor, paymentLabels, statusLabels } from '../lib/ui-labels';
-import { ChevronDown } from 'lucide-react';
+import { Ban, Check, ChevronDown, Eye, FileText, Info, Printer, RotateCcw, X } from 'lucide-react';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
@@ -384,51 +384,51 @@ export default function HistoryPage() {
         {selected && (
           <div onClick={isMobile ? () => setSelected(null) : undefined} style={isMobile ? { position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', zIndex: 100, overflow: 'auto', padding: 12, WebkitOverflowScrolling: 'touch' } : { position: 'sticky', top: '1rem', display: 'grid', gap: '1rem' }}>
             <div ref={detailRef} tabIndex={-1} role={isMobile ? 'dialog' : undefined} aria-modal={isMobile ? 'true' : undefined} aria-labelledby={isMobile ? 'transaction-detail-title' : undefined} onClick={(e) => e.stopPropagation()} style={isMobile ? { maxWidth: 720, margin: '0 auto', display: 'grid', gap: '1rem' } : { display: 'grid', gap: '1rem' }}>
-              <section className="panel">
-                <div className="section-heading">
-                  <div>
-                    <h2 id={isMobile ? 'transaction-detail-title' : undefined} style={{ fontSize: '1.1rem' }}>{selected.invoice_no}</h2>
-                    <p>{transactionDateTime(selected)} • {labelFor(paymentLabels, selected.payment_method)} • {rp(selected.grand_total)}{Number(selected.cancelled_amount || 0) + Number(selected.refunded_amount || 0) > 0 ? ` • refund ${rp(Number(selected.cancelled_amount || 0) + Number(selected.refunded_amount || 0))}` : ''}</p>
+              <section className="panel history-detail-panel">
+                <div className="section-heading history-detail-head">
+                  <div style={{ minWidth: 0 }}>
+                    <h2 id={isMobile ? 'transaction-detail-title' : undefined} style={{ fontSize: '1.05rem', margin: 0 }}>{selected.invoice_no}</h2>
+                    <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)' }}>{transactionDateTime(selected)} • {labelFor(paymentLabels, selected.payment_method)} • {rp(selected.grand_total)}{Number(selected.cancelled_amount || 0) + Number(selected.refunded_amount || 0) > 0 ? ` • refund ${rp(Number(selected.cancelled_amount || 0) + Number(selected.refunded_amount || 0))}` : ''}</p>
                   </div>
-                  <button type="button" className="small secondary" data-dialog-close onClick={() => setSelected(null)}>Tutup</button>
+                  <button type="button" className="history-detail-close" data-dialog-close onClick={() => setSelected(null)} aria-label="Tutup">
+                    <X size={18} aria-hidden="true" />
+                  </button>
                 </div>
 
               <div className="history-detail-tabs">
-                <button type="button" className={activeTab === 'info' ? 'small' : 'small secondary'} onClick={() => setActiveTab('info')}>Info</button>
-                {selected.source_system !== 'olsera' && <button type="button" className={activeTab === 'retur' ? 'small' : 'small secondary'} onClick={() => setActiveTab('retur')}>Retur</button>}
+                <button type="button" className={activeTab === 'info' ? 'small' : 'small secondary'} onClick={() => setActiveTab('info')}><Info size={14} aria-hidden="true" /><span>Info</span></button>
+                {selected.source_system !== 'olsera' && <button type="button" className={activeTab === 'retur' ? 'small' : 'small secondary'} onClick={() => setActiveTab('retur')}><RotateCcw size={14} aria-hidden="true" /><span>Retur</span></button>}
                 {canCancel && selected.source_system !== 'olsera' && (
                   <button
                     type="button"
                     className={activeTab === 'cancel' ? 'small' : 'small secondary'}
                     onClick={() => setActiveTab('cancel')}
                     style={activeTab === 'cancel' ? { background: '#b42318', color: '#fff', borderColor: '#b42318' } : { color: '#b42318', borderColor: '#fca5a5' }}
-                  >Batal</button>
+                  ><Ban size={14} aria-hidden="true" /><span>Batal</span></button>
                 )}
               </div>
 
               <div className="history-detail-content">
                 {activeTab === 'info' && (
                   <div className="history-info-content">
-                    <div className="history-primary-actions">
+                    <div className={`history-action-strip history-secondary-actions${selected.status === 'completed' ? ' has-invoice' : ''}`}>
                       <a
                         className="button-link history-action-link history-action-primary"
                         href={'/receipt/' + selected.id + '?print=1'}
                         target="_blank"
                         rel="noopener noreferrer"
-                      >Cetak ulang struk</a>
-                      <div className={`history-secondary-actions${selected.status === 'completed' ? ' has-invoice' : ''}`}>
-                        {selected.status === 'completed' && (
-                          <a className="button-link secondary history-action-link" href={`/receipt/${selected.id}?invoice=paid`} target="_blank" rel="noopener noreferrer">
-                            Cetak ulang invoice
-                          </a>
-                        )}
-                        <a
-                          href={'/receipt/' + selected.id}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="button-link secondary history-action-link history-action-details"
-                        >Lihat rincian lengkap</a>
-                      </div>
+                      ><Printer size={14} aria-hidden="true" /><span>Struk</span></a>
+                      {selected.status === 'completed' && (
+                        <a className="button-link secondary history-action-link" href={`/receipt/${selected.id}?invoice=paid`} target="_blank" rel="noopener noreferrer">
+                          <FileText size={14} aria-hidden="true" /><span>Invoice</span>
+                        </a>
+                      )}
+                      <a
+                        href={'/receipt/' + selected.id}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="button-link secondary history-action-link history-action-details"
+                      ><Eye size={14} aria-hidden="true" /><span>Rincian</span></a>
                     </div>
                     {selected.source_system === 'olsera' || selected.status !== 'completed' ? (
                       <p className="muted history-notice">{selected.source_system === 'olsera' ? `Riwayat impor Olsera · nomor sumber ${selected.source_order_no || selected.offline_invoice_no || '-'}. Retur stok dan pembatalan dinonaktifkan untuk data lama.` : ''} {selected.status !== 'completed' ? `Status: ${labelFor(statusLabels, selected.status)}. Alasan: ${selected.cancel_reason || '-'}` : ''}</p>
@@ -496,7 +496,7 @@ export default function HistoryPage() {
                                 </label>
                                 {!isSplit && (
                                   <button type="button" className="small" onClick={savePaymentMethod} disabled={!canSavePayment}>
-                                    {saving ? 'Menyimpan…' : 'Simpan metode'}
+                                    <Check size={14} aria-hidden="true" /><span>{saving ? 'Menyimpan…' : 'Simpan metode'}</span>
                                   </button>
                                 )}
                               </div>
@@ -545,7 +545,7 @@ export default function HistoryPage() {
                                       {rp(splitSum)} / {rp(grandTotal)}
                                     </span>
                                     <button type="button" className="small" onClick={savePaymentMethod} disabled={!canSavePayment || splitSum !== grandTotal}>
-                                      {saving ? 'Menyimpan…' : 'Simpan metode'}
+                                      <Check size={14} aria-hidden="true" /><span>{saving ? 'Menyimpan…' : 'Simpan metode'}</span>
                                     </button>
                                   </div>
                                 </div>
@@ -560,7 +560,7 @@ export default function HistoryPage() {
                       <div className="history-card">
                         <div className="history-inline-edit">
                           <label>Tanggal transaksi<input type="date" value={transactionDateDraft} max={todayStr()} onChange={(event) => setTransactionDateDraft(event.target.value)} disabled={saving} /></label>
-                          <button type="button" className="small" onClick={saveTransactionDate} disabled={saving || !transactionDateDraft || transactionDateDraft === selected.transaction_date}>{saving ? 'Menyimpan…' : 'Simpan tanggal'}</button>
+                          <button type="button" className="small" onClick={saveTransactionDate} disabled={saving || !transactionDateDraft || transactionDateDraft === selected.transaction_date}><Check size={14} aria-hidden="true" /><span>{saving ? 'Menyimpan…' : 'Simpan'}</span></button>
                         </div>
                         <small className="muted">Waktu pencatatan dan nomor invoice tetap. Perubahan tercatat di log aktivitas.</small>
                       </div>

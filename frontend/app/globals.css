@@ -12086,6 +12086,114 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   min-height: 42px;
   margin-bottom: 10px;
 }
+
+/* Riwayat Transaksi: detail ringkas 1 layar di PWA + ikon pada tombol */
+.history-detail-panel {
+  gap: 10px !important;
+  padding: 14px !important;
+}
+.section-heading.history-detail-head {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin-bottom: 0 !important;
+}
+.history-detail-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 10px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  cursor: pointer;
+}
+.history-detail-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px !important;
+  margin-top: 2px !important;
+}
+.history-detail-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px !important;
+  padding: 6px 8px !important;
+  border-radius: 10px !important;
+  font-size: var(--fs-xs, 12px) !important;
+}
+.history-action-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.history-action-strip.has-invoice {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.history-action-strip .history-action-link {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px !important;
+  padding: 6px 8px !important;
+  border-radius: 12px !important;
+  font-size: var(--fs-xs, 12px) !important;
+  gap: 6px !important;
+}
+.history-info-content {
+  gap: 8px !important;
+}
+.history-card {
+  padding: 10px 12px !important;
+  gap: 6px !important;
+  border-radius: 12px !important;
+}
+.history-items-list {
+  max-height: 150px;
+  overflow-y: auto;
+}
+.history-inline-edit {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: end !important;
+  gap: 8px !important;
+}
+.history-inline-edit > label {
+  min-width: 0;
+  font-size: var(--fs-xs, 11.5px);
+}
+.history-inline-edit > label input,
+.history-inline-edit > label select {
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 4px 8px !important;
+}
+.history-inline-edit > button.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .history-detail-panel .history-card > small.muted {
+    display: none;
+  }
+}
 .product-actions > * {
   min-width: 0 !important;
   width: 100% !important;
