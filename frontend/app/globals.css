@@ -12134,13 +12134,13 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   border-radius: 10px !important;
   font-size: var(--fs-xs, 12px) !important;
 }
-.history-action-strip {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+.app-main .history-action-strip {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
 }
-.history-action-strip.has-invoice {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.app-main .history-action-strip.has-invoice {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 .history-action-strip .history-action-link {
   width: 100%;
@@ -12174,14 +12174,26 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   font-size: var(--fs-xs, 11.5px);
 }
 .history-inline-edit > label input,
-.history-inline-edit > label select {
+.history-inline-edit > label select,
+.history-split-row select,
+.history-card textarea {
   min-height: 36px !important;
   height: 36px !important;
   padding: 4px 8px !important;
+  font-size: var(--fs-sm, 12.5px) !important;
+  font-weight: 600;
 }
-.history-inline-edit > button.small {
+.history-card textarea {
+  height: auto !important;
+  min-height: 54px !important;
+  padding: 8px 10px !important;
+  font-weight: 500;
+}
+.history-inline-edit > button.small,
+.history-card-footer > button.small {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   min-height: 36px !important;
   height: 36px !important;
@@ -12190,8 +12202,32 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   white-space: nowrap;
 }
 @media (max-width: 520px) {
-  .history-detail-panel .history-card > small.muted {
+  .history-detail-panel .history-card > small.muted,
+  .history-detail-panel .history-card-footer > small.muted {
     display: none;
+  }
+  .history-card-footer {
+    justify-content: flex-end !important;
+  }
+}
+
+/* Keranjang Stok Masuk / Keluar / Transfer di PWA: penuh 1 layar seperti POS agar tidak berpindah-pindah */
+@media (max-width: 900px) {
+  .mutasi-cart.open {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+  .mutasi-cart-header::before {
+    display: none !important;
   }
 }
 .product-actions > * {

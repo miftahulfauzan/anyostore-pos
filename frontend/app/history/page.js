@@ -586,7 +586,7 @@ export default function HistoryPage() {
                             onClick={saveTransactionNotes}
                             disabled={saving || notesDraft.trim() === (selected.notes || '').trim()}
                           >
-                            {saving ? 'Menyimpan…' : 'Simpan catatan'}
+                            <Check size={14} aria-hidden="true" /><span>{saving ? 'Menyimpan…' : 'Simpan catatan'}</span>
                           </button>
                         </div>
                       </div>
