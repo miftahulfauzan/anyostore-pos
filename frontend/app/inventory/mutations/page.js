@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ShoppingCart, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import AppShell from '../../components/AppShell';
 import SafeImage from '../../components/SafeImage';
@@ -437,8 +438,8 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
 
       <aside id="mutation-cart" className={`panel mutasi-cart${cartOpen ? ' open' : ''}`} aria-expanded={cartOpen}>
         <div className="mutasi-cart-header">
+          <button type="button" className="cart-close" onClick={() => setCartOpen(false)} aria-label="Tutup keranjang"><ArrowLeft size={20} aria-hidden="true" /></button>
           <h2 style={{ margin: 0 }}>{mode === 'in' ? 'Keranjang Masuk' : 'Keranjang Keluar'}</h2>
-          <button type="button" className="cart-close" onClick={() => setCartOpen(false)} aria-label="Tutup keranjang"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
         </div>
         <div className="mutasi-cart-list">
           {cart.length === 0 && <p className="muted mutasi-cart-empty">Belum ada produk di keranjang.</p>}
@@ -470,7 +471,7 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
                 onChange={(e) => setQty(c.key, e.target.value)}
                 aria-label={`Jumlah ${c.name}${c.color ? ` ${c.color}` : ''}`}
               />
-              <button className="mutasi-cart-remove" type="button" onClick={() => setQty(c.key, 0)} aria-label={`Hapus ${c.name}`}>×</button>
+              <button className="mutasi-cart-remove" type="button" onClick={() => setQty(c.key, 0)} aria-label={`Hapus ${c.name}`}><Trash2 size={16} aria-hidden="true" /></button>
             </div>
           ))}
         </div>
@@ -483,7 +484,7 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
         </div>
       </aside>
     </div>
-    {!cartOpen && cart.length > 0 && <button type="button" className="cart-fab" onClick={openCart} aria-expanded={cartOpen} aria-controls="mutation-cart"><span>Keranjang</span><strong>{cart.length} produk · {totalQty} pcs</strong></button>}
+    {!cartOpen && cart.length > 0 && <button type="button" className="cart-fab" onClick={openCart} aria-expanded={cartOpen} aria-controls="mutation-cart"><span><ShoppingCart size={18} aria-hidden="true" />Keranjang</span><strong>{cart.length} produk · {totalQty} pcs</strong></button>}
     {cartOpen && <div className="cart-backdrop" onClick={() => setCartOpen(false)} aria-hidden="true" />}
     {quantityPrompt && <div className="quantity-dialog-backdrop" onMouseDown={() => setQuantityPrompt(null)}>
       <section className="quantity-dialog" role="dialog" aria-modal="true" aria-labelledby="mutation-quantity-title" onMouseDown={(e) => e.stopPropagation()}>

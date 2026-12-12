@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { ArrowLeft, Printer, ShoppingCart, Trash2 } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import { useAppSession, useUnsavedWork } from '../../components/AppStateProvider';
 import SafeImage from '../../components/SafeImage';
@@ -693,8 +693,8 @@ export default function TransferPage() {
 
       <aside id="transfer-cart" className={`panel mutasi-cart${cartOpen ? ' open' : ''}`} aria-expanded={cartOpen}>
         <div className="mutasi-cart-header">
+          <button type="button" className="cart-close" onClick={() => setCartOpen(false)} aria-label="Tutup keranjang"><ArrowLeft size={20} aria-hidden="true" /></button>
           <h2 style={{ margin: 0 }}>Keranjang Transfer</h2>
-          <button type="button" className="cart-close" onClick={() => setCartOpen(false)} aria-label="Tutup keranjang"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
         </div>
         <div className="mutasi-cart-list">
           {cart.length === 0 && <p className="muted mutasi-cart-empty">Belum ada produk di keranjang.</p>}
@@ -729,7 +729,7 @@ export default function TransferPage() {
                 disabled={saving}
                 aria-label={`Jumlah ${c.name}${c.color ? ` ${c.color}` : ''}`}
               />
-              <button className="mutasi-cart-remove" type="button" onClick={() => setQty(c.key, 0)} disabled={saving} aria-label={`Hapus ${c.name}`}>×</button>
+              <button className="mutasi-cart-remove" type="button" onClick={() => setQty(c.key, 0)} disabled={saving} aria-label={`Hapus ${c.name}`}><Trash2 size={16} aria-hidden="true" /></button>
             </div>
           ))}
         </div>
@@ -742,7 +742,7 @@ export default function TransferPage() {
         </div>
       </aside>
     </div>
-    {!cartOpen && cart.length > 0 && <button type="button" className="cart-fab" onClick={() => setCartOpen(true)} aria-expanded={cartOpen} aria-controls="transfer-cart"><span>Keranjang</span><strong>{cart.length} produk · {totalQty} pcs</strong></button>}
+    {!cartOpen && cart.length > 0 && <button type="button" className="cart-fab" onClick={() => setCartOpen(true)} aria-expanded={cartOpen} aria-controls="transfer-cart"><span><ShoppingCart size={18} aria-hidden="true" />Keranjang</span><strong>{cart.length} produk · {totalQty} pcs</strong></button>}
     {cartOpen && <div className="cart-backdrop" onClick={() => setCartOpen(false)} aria-hidden="true" />}
     </> : <TransferHistory
       rows={historyRows}
