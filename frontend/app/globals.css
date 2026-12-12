@@ -12230,6 +12230,14 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     display: none !important;
   }
 }
+
+/* Jangan perangkap position:fixed / position:sticky keranjang mutasi & transfer di dalam transform animasi .m-page */
+html[data-motion="full"] .app-content.m-page:has(.mutasi-cart),
+html[data-motion="full"] .app-content.m-page:has(.cart-fab),
+html[data-motion="full"] .app-content .panel.mutasi-cart {
+  animation: none !important;
+  transform: none !important;
+}
 .product-actions > * {
   min-width: 0 !important;
   width: 100% !important;
