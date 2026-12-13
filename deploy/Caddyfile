@@ -57,6 +57,20 @@ shopee.{$APP_DOMAIN} {
 	}
 }
 
+# Postiz (social media scheduling) berjalan di stack Docker terpisah di port 4007.
+postiz.{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4007
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+}
+
 # Pertahankan API dan unggahan pada domain lama untuk instalasi Android yang
 # belum diperbarui. Halaman web lama dialihkan ke domain baru dengan path/query.
 anyostore.my.id, www.anyostore.my.id {
