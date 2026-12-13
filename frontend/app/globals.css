@@ -12283,6 +12283,14 @@ html[data-motion="full"] .app-content .panel.mutasi-cart {
 }
 @media (max-width: 900px) {
   .cart-fab {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
     min-height: 52px !important;
     border: 0 !important;
     border-radius: 16px !important;
