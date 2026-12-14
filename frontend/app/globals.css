@@ -9539,23 +9539,28 @@ html[data-motion="off"] .mutation-chart-line {
 
 /* Tombol sekunder/utilitas konsisten (pale blue), bukan hijau lama. */
 .app-main .secondary,
+.app-main .button-secondary,
 .app-main .button-link.secondary {
   background: #eef4fb;
   border: 1px solid #c7d8ea;
   color: #1e3a5f !important;
 }
-html[data-theme] .app-main button.secondary {
+html[data-theme] .app-main button.secondary,
+html[data-theme] .app-main button.button-secondary {
   background: #eef4fb;
   border-color: #c7d8ea;
   color: #1e3a5f !important;
 }
 .app-main .secondary:hover,
+.app-main .button-secondary:hover,
 .app-main .button-link.secondary:hover {
   background: #e2ecf9;
 }
 .dark .app-main .secondary,
+.dark .app-main .button-secondary,
 .dark .app-main .button-link.secondary,
-html[data-theme] .dark .app-main button.secondary {
+html[data-theme] .dark .app-main button.secondary,
+html[data-theme] .dark .app-main button.button-secondary {
   background: #182135;
   border-color: #475569;
   color: #bfdbfe !important;
@@ -11339,7 +11344,11 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   .app-main .button-link,
   .app-main button[type="submit"],
   .app-main button.secondary,
+  .app-main button.button-secondary,
   .app-main button.danger,
+  .app-main button:not([class]):not([aria-label^="Tutup"]):not([aria-label^="Kembali"]):not([role="menuitem"]),
+  .app-main .tabs > button,
+  .app-main .transfer-view-tabs > button,
   .app-main .header-action-links > button:not(.icon-action),
   .app-main .header-action-links > .button-link,
   .app-main .report-closing-actions > button,
@@ -11347,8 +11356,16 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   .app-main .print-prompt-actions > button,
   .app-main .pos-price-dialog-actions > button,
   .app-main .opname-review-actions > button,
+  .app-main .quantity-dialog-actions > button,
+  .app-main .modal-actions > button,
+  .app-main .form-actions > button,
+  .app-main .actions > button,
+  .app-main .barcode-print-dialog-actions > button,
+  .app-main .product-excel-apply-row > button,
+  .app-main .history-detail-tabs > button,
+  .app-main .stock-export-button,
   .login-card button[type="submit"]
-):not(.small):not(.icon-action) {
+):not(.small):not(.icon-action):not(.period-chip):not(.link-button):not(.quantity > button):not(.date-range-presets > button):not(.dashboard-report-periods > button):not(.warehouse-dashboard-periods > button):not(.stock-dashboard-periods > button):not(.mutation-report-periods > button):not(.pos-drafts-heading > button):not(.pos-payment-sheet-header > button):not(.pos-variant-heading > button):not(.cart-line-menu-popover > button):not(.opname-history-heading .button-secondary) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -11366,6 +11383,9 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 :is(
   .app-main .button-link,
   .app-main button[type="submit"],
+  .app-main button:not([class]):not([aria-label^="Tutup"]):not([aria-label^="Kembali"]):not([role="menuitem"]),
+  .app-main .tabs > button.active,
+  .app-main .transfer-view-tabs > button.active,
   .app-main .header-action-links > button,
   .app-main .header-action-links > .button-link,
   .app-main .report-closing-actions > button,
@@ -11373,8 +11393,14 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   .app-main .print-prompt-actions > button,
   .app-main .pos-price-dialog-actions > button,
   .app-main .opname-review-actions > button,
+  .app-main .quantity-dialog-actions > button,
+  .app-main .modal-actions > button,
+  .app-main .form-actions > button,
+  .app-main .actions > button,
+  .app-main .barcode-print-dialog-actions > button,
+  .app-main .product-excel-apply-row > button,
   .login-card button[type="submit"]
-):not(.secondary):not(.danger):not(.small):not(.icon-action) {
+):not(.secondary):not(.button-secondary):not(.danger):not(.small):not(.icon-action):not(.period-chip):not(.link-button):not(.quantity > button):not(.date-range-presets > button):not(.dashboard-report-periods > button):not(.warehouse-dashboard-periods > button):not(.stock-dashboard-periods > button):not(.mutation-report-periods > button):not(.pos-drafts-heading > button):not(.pos-payment-sheet-header > button):not(.pos-variant-heading > button):not(.cart-line-menu-popover > button) {
   background: var(--action-bg, #1e3a5f);
   border: 1px solid var(--action-bg, #1e3a5f);
   color: #ffffff !important;
@@ -11383,6 +11409,9 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 :is(
   .app-main .button-link,
   .app-main button[type="submit"],
+  .app-main button:not([class]):not([aria-label^="Tutup"]):not([aria-label^="Kembali"]):not([role="menuitem"]),
+  .app-main .tabs > button.active,
+  .app-main .transfer-view-tabs > button.active,
   .app-main .header-action-links > button,
   .app-main .header-action-links > .button-link,
   .app-main .report-closing-actions > button,
@@ -11390,8 +11419,14 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   .app-main .print-prompt-actions > button,
   .app-main .pos-price-dialog-actions > button,
   .app-main .opname-review-actions > button,
+  .app-main .quantity-dialog-actions > button,
+  .app-main .modal-actions > button,
+  .app-main .form-actions > button,
+  .app-main .actions > button,
+  .app-main .barcode-print-dialog-actions > button,
+  .app-main .product-excel-apply-row > button,
   .login-card button[type="submit"]
-):not(.secondary):not(.danger):not(.small):not(.icon-action):hover:not(:disabled) {
+):not(.secondary):not(.button-secondary):not(.danger):not(.small):not(.icon-action):not(.period-chip):not(.link-button):not(.quantity > button):not(.date-range-presets > button):not(.dashboard-report-periods > button):not(.warehouse-dashboard-periods > button):not(.stock-dashboard-periods > button):not(.mutation-report-periods > button):not(.pos-drafts-heading > button):not(.pos-payment-sheet-header > button):not(.pos-variant-heading > button):not(.cart-line-menu-popover > button):hover:not(:disabled) {
   background: var(--action-bg-hover, #16304f);
   border-color: var(--action-bg-hover, #16304f);
   color: #ffffff !important;
