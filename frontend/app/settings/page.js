@@ -446,7 +446,7 @@ export default function SettingsPage() {
           {waList.map((num, i) => (
             <div key={i} style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
               <input type="tel" value={num} placeholder={`WA Admin ${i + 1}`} onChange={(e) => { const next = [...waList]; next[i] = e.target.value; setWaList(next); }} style={{ flex: 1 }} />
-              <button type="button" className="danger" onClick={() => setWaList(waList.filter((_, j) => j !== i))} aria-label="Hapus nomor" style={{ minWidth: 40, minHeight: 40, borderRadius: '.45rem', fontWeight: 800, cursor: 'pointer' }}>×</button>
+              <button type="button" className="danger" onClick={() => setWaList(waList.filter((_, j) => j !== i))} aria-label="Hapus nomor" style={{ width: 40, height: 40, minWidth: 40, minHeight: 40, padding: 0, display: 'inline-grid', placeItems: 'center', lineHeight: 1, borderRadius: '.45rem', fontWeight: 800, cursor: 'pointer' }}>×</button>
             </div>
           ))}
           <button type="button" className="secondary" onClick={() => setWaList([...waList, ''])} style={{ justifySelf: 'start', minHeight: 38, padding: '0 14px', borderRadius: '.45rem', fontWeight: 700, cursor: 'pointer' }}>+ Tambah nomor WA</button>

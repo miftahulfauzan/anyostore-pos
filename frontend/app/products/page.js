@@ -404,16 +404,16 @@ export default function ProductsPage() {
     {barcodeProduct && barcodePortalTarget && createPortal((
       <div onClick={() => setBarcodeProduct(null)} className="barcode-print-dialog-overlay" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflowY: 'auto', overscrollBehavior: 'contain', zIndex: 100, padding: 20 }}>
         <div onClick={(e) => e.stopPropagation()} className="barcode-print-dialog" style={{ background: 'var(--card, #fff)', color: 'var(--foreground, #0f172a)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 14, padding: 20, maxWidth: 420, width: '100%', boxShadow: '0 24px 60px rgba(15,23,42,.3)' }}>
-          <div className="barcode-print-dialog-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div className="barcode-print-dialog-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <strong style={{ fontSize: 15 }}>Cetak Barcode: {barcodeProduct.name}</strong>
-            <button type="button" onClick={() => setBarcodeProduct(null)} aria-label="Tutup" style={{ width: 30, height: 30, borderRadius: 8, border: 'none', background: 'var(--muted, #f1f5f9)', fontSize: 16, cursor: 'pointer', color: 'var(--muted-foreground, #475569)' }}>×</button>
+            <button type="button" onClick={() => setBarcodeProduct(null)} aria-label="Tutup" style={{ flex: '0 0 auto', width: 32, height: 32, minHeight: 32, padding: 0, display: 'grid', placeItems: 'center', lineHeight: 1, borderRadius: 8, border: 'none', background: 'var(--muted, #f1f5f9)', fontSize: 18, cursor: 'pointer', color: 'var(--muted-foreground, #475569)' }}>×</button>
           </div>
-          <p style={{ margin: '0 0 8px', color: 'var(--muted-foreground, #475569)', fontSize: 'var(--fs-sm)' }}>Pratinjau satu label. Cetak akan mengulang salinan pada lembar A6, 24 label per halaman.</p>
+          <p style={{ margin: '0 0 12px', color: 'var(--muted-foreground, #475569)', fontSize: 'var(--fs-sm)' }}>Pratinjau satu label. Cetak akan mengulang salinan pada lembar A6, 24 label per halaman.</p>
           {barcodePreview?.barcode_value ? <div className="barcode-print-area" aria-label="Pratinjau label barcode" style={{ display: 'flex', justifyContent: 'center' }}>
             <BarcodeLabel item={barcodePreview} />
           </div> : <p role="status" style={{ margin: '12px 0', color: 'var(--muted-foreground, #475569)' }}>Produk ini belum memiliki barcode atau SKU. Tambahkan salah satunya sebelum mencetak.</p>}
-          <div className="barcode-print-dialog-actions" style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 14 }}>
-            <label style={{ flex: 1 }}>Jumlah salinan<input type="number" min="1" max="99" value={barcodeCopies} onChange={(e) => setBarcodeCopies(e.target.value)} /></label>
+          <div className="barcode-print-dialog-actions" style={{ display: 'flex', gap: 10, alignItems: 'flex-end', marginTop: 16 }}>
+            <label style={{ flex: 1 }}>Jumlah salinan<input type="number" min="1" max="99" value={barcodeCopies} onChange={(e) => setBarcodeCopies(e.target.value)} style={{ minHeight: 42 }} /></label>
             <button type="button" onClick={printProductBarcode} disabled={!barcodePreview?.barcode_value} style={{ flex: 1, minHeight: 42, borderRadius: 8, border: 'none', background: '#1e3a5f', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>Cetak {Math.max(1, Math.min(99, Number.parseInt(barcodeCopies, 10) || 1))} label</button>
           </div>
         </div>
