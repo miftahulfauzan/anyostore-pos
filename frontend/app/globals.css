@@ -1020,6 +1020,7 @@ a, .photo-upload { color:var(--expressive-secondary); }
 }
 .product-tile img, .pos-photo-placeholder {
   width: calc(100% + 20px);
+  max-width: none;
   margin: -10px -10px 8px;
   border-radius: 7px 7px 0 0;
   background: #f1f5f9;
