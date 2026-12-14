@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { Plus, Save, Trash2 } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import { useAppSession } from '../../components/AppStateProvider';
 
@@ -171,7 +172,7 @@ export default function ResellerPaymentSettingsPage() {
           </div>
         ))}
         <button type="button" className="secondary" onClick={() => setRows([...rows, emptyRow()])}>
-          Tambah rekening
+          <Plus aria-hidden="true" size={15} />Tambah rekening
         </button>
 
         <h3 style={{ fontSize: 'var(--fs-md)' }}>QRIS (gambar statis)</h3>
@@ -180,7 +181,7 @@ export default function ResellerPaymentSettingsPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${api.replace('/api', '')}${qris}`} alt="QRIS" style={{ width: 160, border: '1px solid #e5e7eb', borderRadius: 8 }} />
             <button type="button" className="secondary" onClick={removeQris}>
-              Hapus QRIS
+              <Trash2 aria-hidden="true" size={15} />Hapus QRIS
             </button>
           </div>
         ) : (
@@ -206,7 +207,7 @@ export default function ResellerPaymentSettingsPage() {
 
         <div className="row" style={{ gap: 8 }}>
           <button type="button" onClick={save} disabled={saving}>
-            {saving ? 'Menyimpan…' : 'Simpan'}
+            <Save aria-hidden="true" size={16} />{saving ? 'Menyimpan…' : 'Simpan'}
           </button>
         </div>
         {message && <p className="form-message" role="status">{message}</p>}

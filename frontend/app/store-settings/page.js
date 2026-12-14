@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Download, Plus, RefreshCcw } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { applyBrandAppearance } from '../components/app-state.cjs';
 import { useAppSession } from '../components/AppStateProvider';
@@ -795,7 +796,7 @@ export default function StoreSettingsPage() {
               </select>
             </label>
           )}
-          <button type="button" className="secondary" onClick={() => loadSettings(branch)} disabled={loading}>Muat ulang</button>
+          <button type="button" className="secondary" onClick={() => loadSettings(branch)} disabled={loading}><RefreshCcw aria-hidden="true" size={15} />Muat ulang</button>
         </div>
       </section>
 
@@ -1705,14 +1706,14 @@ export default function StoreSettingsPage() {
                 Salin foto produk
               </label>
             </div>
-            <div className="form-actions"><button type="submit" disabled={saving}>Buat toko</button></div>
+            <div className="form-actions"><button type="submit" disabled={saving}><Plus aria-hidden="true" size={16} />Buat toko</button></div>
           </form>
 
           <section className="panel">
             <h2>Alat &amp; data</h2>
             <p className="muted" style={{ marginTop: 0 }}>Backup, impor, dan perbandingan setelan antar toko.</p>
             <div className="form-actions">
-              <button type="button" className="secondary" onClick={downloadBackup}>Unduh backup</button>
+              <button type="button" className="secondary" onClick={downloadBackup}><Download aria-hidden="true" size={16} />Unduh backup</button>
               <a className="button-link" href="/settings/branch-compare">Bandingkan setelan</a>
               <a className="button-link" href="/products/excel">Impor produk</a>
               <a className="button-link" href="/settings/olsera-import">Impor Olsera</a>

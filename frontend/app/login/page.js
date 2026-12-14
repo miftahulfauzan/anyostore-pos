@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { KeyRound, LockKeyhole, LogIn } from 'lucide-react';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
@@ -75,8 +76,8 @@ export default function LoginPage() {
         <div className="login-logo"><span>A</span> Anyostore</div>
         <div><p className="eyebrow">SELAMAT DATANG</p><h2>Masuk ke akun Anda</h2><p className="muted">Gunakan akun pegawai atau owner yang terdaftar.</p></div>
         <div className="login-mode-switch">
-          <button type="button" className={`login-mode-button${mode === 'password' ? ' selected' : ''}`} onClick={() => setMode('password')}>Password</button>
-          <button type="button" className={`login-mode-button${mode === 'pin' ? ' selected' : ''}`} onClick={() => setMode('pin')}>PIN</button>
+          <button type="button" className={`login-mode-button${mode === 'password' ? ' selected' : ''}`} onClick={() => setMode('password')}><LockKeyhole aria-hidden="true" size={15} />Password</button>
+          <button type="button" className={`login-mode-button${mode === 'pin' ? ' selected' : ''}`} onClick={() => setMode('pin')}><KeyRound aria-hidden="true" size={15} />PIN</button>
         </div>
         <label>Email / Username<input name="username" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="email atau username" required /></label>
         {mode === 'pin' ? (
@@ -88,7 +89,7 @@ export default function LoginPage() {
           <input type="checkbox" name="remember_account" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
           <span>Ingat akun ini</span>
         </label>
-        <button type="submit" disabled={loading || checking}>{loading ? 'Memproses…' : 'Masuk ke POS'}</button>
+        <button type="submit" disabled={loading || checking}><LogIn aria-hidden="true" size={16} />{loading ? 'Memproses…' : 'Masuk ke POS'}</button>
         {message && <p className="message" role="status">{message}</p>}
         <p className="muted" style={{ fontSize: 'var(--fs-sm)', textAlign: 'center', marginTop: 6, paddingBottom: 2 }}><a href="/">← Kembali ke Grosir</a></p>
       </form>

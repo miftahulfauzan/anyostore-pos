@@ -2,6 +2,7 @@
 import { localDateString } from '../lib/local-date';
 
 import { useEffect, useState } from 'react';
+import { Save } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import DateRangePresets from '../components/DateRangePresets';
 import { MOTION_CHOICES, currentMotionChoice, setMotionChoice } from '../lib/motion';
@@ -142,7 +143,7 @@ export default function MyAccount() {
               <form onSubmit={saveProfile} style={{ display: 'grid', gap: '.75rem' }}>
                 <label>Nama<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
                 <label>Email login<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-                <button type="submit" disabled={savingProfile}>{savingProfile ? 'Menyimpan…' : 'Simpan Profil'}</button>
+                <button type="submit" disabled={savingProfile}><Save aria-hidden="true" size={16} />{savingProfile ? 'Menyimpan…' : 'Simpan Profil'}</button>
               </form>
             </>
           ) : <p>Memuat profil…</p>}
@@ -175,7 +176,7 @@ export default function MyAccount() {
             <label>Password lama<input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></label>
             <label>Password baru<input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} required minLength={8} /></label>
             <label>Konfirmasi<input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></label>
-            <button type="submit" className="secondary" disabled={loading}>{loading ? 'Menyimpan…' : 'Simpan Password'}</button>
+            <button type="submit" className="secondary" disabled={loading}><Save aria-hidden="true" size={16} />{loading ? 'Menyimpan…' : 'Simpan Password'}</button>
           </form>
         </section>
 
@@ -190,7 +191,7 @@ export default function MyAccount() {
             )}
             <label>PIN baru<input type="password" inputMode="numeric" autoComplete="new-password" value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))} required pattern="[0-9]{6}" maxLength={6} /></label>
             <label>Konfirmasi PIN baru<input type="password" inputMode="numeric" autoComplete="new-password" value={confirmPin} onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6))} required pattern="[0-9]{6}" maxLength={6} /></label>
-            <button type="submit" className="secondary" disabled={savingPin}>{savingPin ? 'Menyimpan…' : 'Simpan PIN'}</button>
+            <button type="submit" className="secondary" disabled={savingPin}><Save aria-hidden="true" size={16} />{savingPin ? 'Menyimpan…' : 'Simpan PIN'}</button>
           </form>
         </section>
 

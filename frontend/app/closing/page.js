@@ -247,7 +247,7 @@ export default function ClosingPage() {
       <div className="closing-page">
         <div className="closing-tabs" role="tablist" aria-label="Laci kas dan penutupan">
           <button type="button" role="tab" aria-selected={tab === 'kas'} className={tab === 'kas' ? 'active' : ''} onClick={() => setTab('kas')}>Laci Kas</button>
-          <button type="button" role="tab" aria-selected={tab === 'penutupan'} className={tab === 'penutupan' ? 'active' : ''} onClick={() => setTab('penutupan')}>Cetak Penutupan</button>
+          <button type="button" role="tab" aria-selected={tab === 'penutupan'} className={tab === 'penutupan' ? 'active' : ''} onClick={() => setTab('penutupan')}><Printer aria-hidden="true" size={15} />Cetak Penutupan</button>
         </div>
 
         {tab === 'kas' ? (

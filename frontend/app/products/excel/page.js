@@ -228,7 +228,7 @@ export default function ProductExcelPage() {
         </div>
 
         {preview.error_count > 0 && <div className="product-excel-errors" role="alert">
-          <div className="product-excel-result-heading"><strong>{preview.error_count} error</strong><button type="button" className="secondary" onClick={() => downloadErrors(errorsToShow)}>Unduh daftar error</button></div>
+          <div className="product-excel-result-heading"><strong>{preview.error_count} error</strong><button type="button" className="secondary" onClick={() => downloadErrors(errorsToShow)}><Download aria-hidden="true" size={16} />Unduh daftar error</button></div>
           <div className="product-excel-table-wrap"><table><thead><tr><th>Sheet</th><th>Baris</th><th>Kolom</th><th>Masalah</th></tr></thead><tbody>
             {errorsToShow.slice(0, 100).map((error, index) => <tr key={`${error.sheet}-${error.row}-${error.field}-${index}`}><td>{error.sheet}</td><td>{error.row}</td><td>{error.field || 'Tidak diisi'}</td><td>{error.message}</td></tr>)}
           </tbody></table></div>

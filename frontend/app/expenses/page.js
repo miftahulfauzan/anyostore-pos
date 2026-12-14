@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Filter, RotateCcw } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 import DateRangePresets from '../components/DateRangePresets';
@@ -168,7 +169,7 @@ export default function ExpensesPage() {
           <label>Kategori<select value={draftFilters.categoryId} onChange={(event) => setDraft('categoryId', event.target.value)}><option value="">Semua kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
           <label>Metode<select value={draftFilters.paymentMethod} onChange={(event) => setDraft('paymentMethod', event.target.value)}><option value="">Semua metode</option><option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="debit">Debit</option></select></label>
           <label className="expense-history-search">Cari keterangan<input value={draftFilters.search} onChange={(event) => setDraft('search', event.target.value)} placeholder="Contoh: sewa, listrik…" /></label>
-          <div className="expense-history-filter-actions"><button type="submit">Terapkan filter</button><button type="button" className="secondary" onClick={resetFilters}>Reset</button></div>
+          <div className="expense-history-filter-actions"><button type="submit"><Filter aria-hidden="true" size={15} />Terapkan filter</button><button type="button" className="secondary" onClick={resetFilters}><RotateCcw aria-hidden="true" size={15} />Reset</button></div>
         </form>
       </section>
 

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Pencil, RotateCcw, Save, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
@@ -100,7 +101,7 @@ export default function CustomersPage() {
             </select>
           </label>
           <div className="form-actions">
-            <button type="submit">{editing ? 'Simpan Perubahan' : 'Simpan'}</button>
+            <button type="submit"><Save aria-hidden="true" size={16} />{editing ? 'Simpan Perubahan' : 'Simpan'}</button>
             {editing && <button type="button" className="secondary" onClick={reset}>Batal</button>}
           </div>
           {message && <p className="message">{message}</p>}
@@ -112,7 +113,7 @@ export default function CustomersPage() {
             {listLoading ? <p role="status">Memuat daftar pelanggan…</p> : listError ? (
               <div className="empty-state" role="alert">
                 <p>Gagal memuat daftar pelanggan. {listError}</p>
-                <button type="button" className="secondary" onClick={() => load(search)}>Coba lagi</button>
+                <button type="button" className="secondary" onClick={() => load(search)}><RotateCcw aria-hidden="true" size={15} />Coba lagi</button>
               </div>
             ) : !customers.length ? <p className="empty-state">Belum ada pelanggan.</p> : customers.map((c) => (
               <article key={c.id}>
@@ -126,8 +127,8 @@ export default function CustomersPage() {
                   </span>
                 </div>
                 <div className="actions">
-                  <button type="button" onClick={() => startEdit(c)}>Edit</button>
-                  <button type="button" className="danger" onClick={() => remove(c.id)}>Hapus</button>
+                  <button type="button" onClick={() => startEdit(c)}><Pencil aria-hidden="true" size={15} />Edit</button>
+                  <button type="button" className="danger" onClick={() => remove(c.id)}><Trash2 aria-hidden="true" size={15} />Hapus</button>
                 </div>
               </article>
             ))}

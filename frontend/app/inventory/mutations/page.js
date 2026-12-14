@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ShoppingCart, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import AppShell from '../../components/AppShell';
 import SafeImage from '../../components/SafeImage';
@@ -513,7 +513,7 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
         {quantityPromptError && <p className="message" role="alert">{quantityPromptError}</p>}
         <div className="quantity-dialog-actions">
           <button type="button" className="secondary" onClick={() => setQuantityPrompt(null)}>Batal</button>
-          <button type="button" onClick={confirmQuantity}>Tambah · {normalizeQuantity(quantityPromptQty) || 0} pcs</button>
+          <button type="button" onClick={confirmQuantity}><Plus aria-hidden="true" size={16} />Tambah · {normalizeQuantity(quantityPromptQty) || 0} pcs</button>
         </div>
       </section>
     </div>}

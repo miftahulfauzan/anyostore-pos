@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FileSpreadsheet } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import SafeImage from '../../components/SafeImage';
 import { useAppSession, useUnsavedWork } from '../../components/AppStateProvider';
@@ -396,7 +397,7 @@ export default function Opname() {
                 {search.trim() ? `${visibleStock.length} dari ${stock.length} item stok` : `${stock.length} item stok`}
               </div>
               <button type="button" className="secondary" onClick={exportOpname} disabled={exporting || stockLoading}>
-                {exporting ? 'Menyiapkan…' : 'Ekspor Excel'}
+                <FileSpreadsheet aria-hidden="true" size={16} />{exporting ? 'Menyiapkan…' : 'Ekspor Excel'}
               </button>
             </div>
             {stockLoading ? <p className={`muted ${styles.empty}`}>Memuat daftar produk…</p> : visibleStock.length ? <div className={`stock-picker-grid ${styles.productGrid}`}>

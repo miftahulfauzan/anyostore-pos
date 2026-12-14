@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Save, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { roleLabel } from '../lib/roles';
 
@@ -131,7 +132,7 @@ export default function Users() {
             </select>
           </label>
           <label>PIN (opsional)<input pattern="[0-9]{6}" value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value })} /></label>
-          <button type="submit">Simpan</button>
+          <button type="submit"><Save aria-hidden="true" size={16} />Simpan</button>
           {message && <p className="message">{message}</p>}
         </form>
 
@@ -148,7 +149,7 @@ export default function Users() {
                   <button type="button" className="link-button" onClick={() => setEditing({ id: u.id, name: u.name, username: u.username || '', email: u.email, role: u.role, pin: '' })}>Edit</button>
                   <button type="button" className="link-button" onClick={() => { setPwTarget({ id: u.id, name: u.name }); setNewPassword(''); }}>Password</button>
                   <button type="button" className="link-button" onClick={() => toggleActive(u)}>{u.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                  <button type="button" className="link-button danger" onClick={() => removeUser(u)}>Hapus</button>
+                  <button type="button" className="link-button danger" onClick={() => removeUser(u)}><Trash2 aria-hidden="true" size={14} /> Hapus</button>
                   <span className={`status-badge ${u.is_active ? 'status-active' : 'status-inactive'}`}>{u.is_active ? 'Aktif' : 'Nonaktif'}</span>
                 </div>
               </article>
@@ -176,7 +177,7 @@ export default function Users() {
             </label>
             <label>PIN baru (kosongkan jika tidak diubah)<input pattern="[0-9]{6}" value={editing.pin} onChange={(e) => setEditing({ ...editing, pin: e.target.value })} /></label>
             <div className="modal-actions">
-              <button type="submit">Simpan</button>
+              <button type="submit"><Save aria-hidden="true" size={16} />Simpan</button>
               <button type="button" className="link-button" onClick={() => setEditing(null)}>Batal</button>
             </div>
           </form>
@@ -189,7 +190,7 @@ export default function Users() {
             <h2>Ganti Password: {pwTarget.name}</h2>
             <label>Password baru<input required minLength="8" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>
             <div className="modal-actions">
-              <button type="submit">Simpan</button>
+              <button type="submit"><Save aria-hidden="true" size={16} />Simpan</button>
               <button type="button" className="link-button" onClick={() => setPwTarget(null)}>Batal</button>
             </div>
           </form>

@@ -1,6 +1,7 @@
 'use client';
 import { localDateString } from '../lib/local-date';
 import { useEffect, useRef, useState } from 'react';
+import { ArrowDownCircle, ArrowUpCircle, Plus, Save } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 
@@ -69,8 +70,8 @@ export default function Finance() {
   return (
     <AppShell title="Keuangan" eyebrow="BISNIS & KEUANGAN" actions={<a className="button-link" href="/expenses">Riwayat Keuangan</a>}>
       <div className="tabs">
-        <button type="button" className={active === 'expense' ? 'active' : ''} onClick={() => setActive('expense')}>Pengeluaran</button>
-        <button type="button" className={active === 'income' ? 'active' : ''} onClick={() => setActive('income')}>Pemasukan</button>
+        <button type="button" className={active === 'expense' ? 'active' : ''} onClick={() => setActive('expense')}><ArrowUpCircle aria-hidden="true" size={15} />Pengeluaran</button>
+        <button type="button" className={active === 'income' ? 'active' : ''} onClick={() => setActive('income')}><ArrowDownCircle aria-hidden="true" size={15} />Pemasukan</button>
       </div>
 
       <section className="panel">
@@ -94,7 +95,7 @@ export default function Finance() {
           </label>
           <label>Tanggal<input required type="date" value={form.expense_date} onChange={(e) => setForm((f) => ({ ...f, expense_date: e.target.value }))} /></label>
           <label className="finance-notes">Catatan<textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></label>
-          <button type="submit" disabled={saving || (user?.role === 'owner' && activeBranchId === 'all')}>{saving ? 'Menyimpan…' : 'Simpan ' + (active === 'income' ? 'Pemasukan' : 'Pengeluaran')}</button>
+          <button type="submit" disabled={saving || (user?.role === 'owner' && activeBranchId === 'all')}><Save aria-hidden="true" size={16} />{saving ? 'Menyimpan…' : 'Simpan ' + (active === 'income' ? 'Pemasukan' : 'Pengeluaran')}</button>
         </form>
         {message && <p className="message" role="status">{message}</p>}
       </section>
@@ -103,7 +104,7 @@ export default function Finance() {
         <form onSubmit={addCategory}>
           <label>Nama<input required value={newCategory.name} onChange={(e) => setNewCategory((n) => ({ ...n, name: e.target.value }))} /></label>
           <label>Kode Akun<input required value={newCategory.account_code} onChange={(e) => setNewCategory((n) => ({ ...n, account_code: e.target.value }))} /></label>
-          <button type="submit">Tambah Kategori</button>
+          <button type="submit"><Plus aria-hidden="true" size={15} />Tambah Kategori</button>
         </form>
       </section>
       <section className="panel finance-history-callout">

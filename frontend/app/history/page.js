@@ -5,7 +5,7 @@ import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 import DateRangePresets from '../components/DateRangePresets';
 import { labelFor, paymentLabels, statusLabels } from '../lib/ui-labels';
-import { Ban, Check, ChevronDown, Eye, FileText, Info, Printer, RotateCcw, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, Eye, FileText, Info, Printer, RotateCcw, Search, X } from 'lucide-react';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
@@ -310,7 +310,7 @@ export default function HistoryPage() {
                     <option value="refunded">Retur penuh</option>
                   </select>
                 </label>
-                <button type="button" onClick={applyFilter} disabled={loading}>{loading ? 'Memuat…' : 'Cari'}</button>
+                <button type="button" onClick={applyFilter} disabled={loading}><Search aria-hidden="true" size={15} />{loading ? 'Memuat…' : 'Cari'}</button>
               </div>
               <div className={`period-filter${periodOpen ? '' : ' period-filter-collapsed'}`}>
                 <button type="button" className="period-filter-toggle period-filter-toggle-compact" onClick={togglePeriod} aria-expanded={periodOpen}>
@@ -627,7 +627,7 @@ export default function HistoryPage() {
                         <option value="debit">Debit</option>
                       </select>
                     </label>
-                    <button type="button" disabled={saving} onClick={createReturn} style={{ minHeight: 44 }}>{saving ? '…' : 'Buat retur'}</button>
+                    <button type="button" disabled={saving} onClick={createReturn} style={{ minHeight: 44 }}><RotateCcw aria-hidden="true" size={15} />{saving ? '…' : 'Buat retur'}</button>
                   </div>
                 )}
                 {activeTab === 'cancel' && canCancel && selected.source_system !== 'olsera' && (
@@ -653,7 +653,7 @@ export default function HistoryPage() {
                         );
                       })}
                       <label style={{ fontSize: 'var(--fs-md)' }}>Alasan batal<input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Opsional, misalnya salah input" style={{ marginTop: 4 }} /></label>
-                      <button type="button" className="secondary" disabled={saving} onClick={cancelItems} style={{ minHeight: 44 }}>{saving ? '…' : 'Batalkan item'}</button>
+                      <button type="button" className="secondary" disabled={saving} onClick={cancelItems} style={{ minHeight: 44 }}><Ban aria-hidden="true" size={15} />{saving ? '…' : 'Batalkan item'}</button>
                     </>}
                   </div>
                 )}

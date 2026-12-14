@@ -2,6 +2,7 @@
 import { localDateString } from '../lib/local-date';
 import SafeImage from '../components/SafeImage';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FileSpreadsheet, FileText } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { useAppSession } from '../components/AppStateProvider';
 import { createPrintWindow } from '../lib/print-utils';
@@ -458,8 +459,8 @@ export default function StockReportSection() {
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             )}
-            <button type="button" className="stock-export-button" onClick={exportCsv} disabled={exportBusy || loading || !visibleGroups.length}>{exportBusy ? 'Menyiapkan…' : 'Unduh Excel'}</button>
-            <button type="button" className="stock-export-button secondary" onClick={printPdf} disabled={exportBusy || loading || !visibleGroups.length}>{exportBusy ? 'Menyiapkan…' : 'Unduh PDF'}</button>
+            <button type="button" className="stock-export-button" onClick={exportCsv} disabled={exportBusy || loading || !visibleGroups.length}><FileSpreadsheet aria-hidden="true" size={16} />{exportBusy ? 'Menyiapkan…' : 'Unduh Excel'}</button>
+            <button type="button" className="stock-export-button secondary" onClick={printPdf} disabled={exportBusy || loading || !visibleGroups.length}><FileText aria-hidden="true" size={16} />{exportBusy ? 'Menyiapkan…' : 'Unduh PDF'}</button>
           </div>
           <details className="stock-mobile-controls">
             <summary aria-label="Buka filter dan tindakan stok">⋯</summary>
@@ -487,8 +488,8 @@ export default function StockReportSection() {
                 </label>
               )}
               <div className="stock-mobile-exports">
-                <button type="button" className="stock-export-button" onClick={exportCsv} disabled={exportBusy || loading || !visibleGroups.length}>{exportBusy ? 'Menyiapkan…' : 'Unduh Excel'}</button>
-                <button type="button" className="stock-export-button secondary" onClick={printPdf} disabled={exportBusy || loading || !visibleGroups.length}>{exportBusy ? 'Menyiapkan…' : 'Unduh PDF'}</button>
+                <button type="button" className="stock-export-button" onClick={exportCsv} disabled={exportBusy || loading || !visibleGroups.length}><FileSpreadsheet aria-hidden="true" size={16} />{exportBusy ? 'Menyiapkan…' : 'Unduh Excel'}</button>
+                <button type="button" className="stock-export-button secondary" onClick={printPdf} disabled={exportBusy || loading || !visibleGroups.length}><FileText aria-hidden="true" size={16} />{exportBusy ? 'Menyiapkan…' : 'Unduh PDF'}</button>
               </div>
             </div>
           </details>

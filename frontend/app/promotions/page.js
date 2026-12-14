@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { Ticket, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 
@@ -90,7 +91,7 @@ export default function PromotionsPage() {
         <label>Minimum belanja<input type="number" min="0" value={form.min_purchase} onChange={(e) => setForm({ ...form, min_purchase: e.target.value })} /></label>
         <label>Maksimum diskon (opsional)<input type="number" min="0" value={form.max_discount} onChange={(e) => setForm({ ...form, max_discount: e.target.value })} /></label>
         <label>Batas pemakaian (opsional)<input type="number" min="1" value={form.usage_limit} onChange={(e) => setForm({ ...form, usage_limit: e.target.value })} /></label>
-        <button type="submit">Simpan voucher</button>
+        <button type="submit"><Ticket aria-hidden="true" size={16} />Simpan voucher</button>
         {message && <p className="message">{message}</p>}
       </form>
       <section className="panel">
@@ -105,7 +106,7 @@ export default function PromotionsPage() {
               </div>
               <div className="actions" style={{ display: 'flex', gap: 6 }}>
                 <button type="button" className="secondary" onClick={() => toggle(p.id)}>{p.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                <button type="button" className="danger" onClick={() => remove(p.id)}>Hapus</button>
+                <button type="button" className="danger" onClick={() => remove(p.id)}><Trash2 aria-hidden="true" size={15} />Hapus</button>
               </div>
             </article>
           ))}

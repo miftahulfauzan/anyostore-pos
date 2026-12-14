@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Printer, Save } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import { useAppSession } from '../../components/AppStateProvider';
 import {
@@ -183,7 +184,7 @@ export default function ReceiptTemplatePage() {
               </select>
             </label>
           )}
-          <button type="button" className="secondary" onClick={printPreview}>Cetak pratinjau</button>
+          <button type="button" className="secondary" onClick={printPreview}><Printer aria-hidden="true" size={16} />Cetak pratinjau</button>
         </div>
       </section>
 
@@ -278,7 +279,7 @@ export default function ReceiptTemplatePage() {
             <small className="muted">Identitas toko (nama, alamat, WA, NPWP, logo) diubah di Pengaturan → Info Toko.</small>
 
             <div className="form-actions">
-              <button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Template'}</button>
+              <button type="submit" disabled={saving}><Save aria-hidden="true" size={16} />{saving ? 'Menyimpan…' : 'Simpan Template'}</button>
             </div>
           </form>
         </div>

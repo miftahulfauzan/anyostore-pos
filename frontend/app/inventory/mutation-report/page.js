@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import { useAppSession } from '../../components/AppStateProvider';
 import { getWarehousePeriodRange, WAREHOUSE_PERIOD_OPTIONS } from '../../dashboard/warehouse-periods.mjs';
@@ -156,8 +157,8 @@ export default function MutationReportPage() {
 
   return (
     <AppShell title={`Laporan Riwayat Barang ${tab === 'out' ? 'Keluar' : 'Masuk'}`} eyebrow="PRODUK & INVENTORI" actions={<>
-      <button type="button" className="button-link" onClick={exportCsv} disabled={!rows.length}>Unduh Excel</button>
-      <button type="button" className="button-link" onClick={() => openPrintView({ selector: '.app-content', title: `Laporan Riwayat Barang ${tab === 'out' ? 'Keluar' : 'Masuk'}` })} disabled={!rows.length}>Unduh PDF</button>
+      <button type="button" className="button-link" onClick={exportCsv} disabled={!rows.length}><FileSpreadsheet aria-hidden="true" size={16} />Unduh Excel</button>
+      <button type="button" className="button-link" onClick={() => openPrintView({ selector: '.app-content', title: `Laporan Riwayat Barang ${tab === 'out' ? 'Keluar' : 'Masuk'}` })} disabled={!rows.length}><FileText aria-hidden="true" size={16} />Unduh PDF</button>
     </>}>
       <div style={{ display: 'grid', gap: '1rem' }}>
         {/* Header khusus cetak */}
@@ -174,8 +175,8 @@ export default function MutationReportPage() {
           </div>
         </div>
         <div className="tabs no-print">
-          <button type="button" className={tab === 'in' ? 'active' : ''} onClick={() => setTab('in')}>Riwayat Masuk</button>
-          <button type="button" className={tab === 'out' ? 'active' : ''} onClick={() => setTab('out')}>Riwayat Keluar</button>
+          <button type="button" className={tab === 'in' ? 'active' : ''} onClick={() => setTab('in')}><ArrowDownToLine aria-hidden="true" size={16} />Riwayat Masuk</button>
+          <button type="button" className={tab === 'out' ? 'active' : ''} onClick={() => setTab('out')}><ArrowUpFromLine aria-hidden="true" size={16} />Riwayat Keluar</button>
         </div>
 
         <section className="panel no-print">
@@ -258,7 +259,7 @@ export default function MutationReportPage() {
                   <td style={{ padding: '8px 10px' }}>{(tab === 'out' ? r.destination : r.description) || <span style={{ color: 'var(--muted-foreground)' }}>-</span>}</td>
                   <td style={{ padding: '8px 10px' }}>{r.admin}</td>
                   <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                    {r.deletable ? <button type="button" className="link-button danger" onClick={() => removeBatch(r)}>Hapus</button> : <span style={{ color: 'var(--muted-foreground)', fontSize: 'var(--fs-xs)' }}>Import</span>}
+                    {r.deletable ? <button type="button" className="link-button danger" onClick={() => removeBatch(r)}><Trash2 aria-hidden="true" size={15} /> Hapus</button> : <span style={{ color: 'var(--muted-foreground)', fontSize: 'var(--fs-xs)' }}>Import</span>}
                   </td>
                 </tr>
               ))}
@@ -298,7 +299,7 @@ export default function MutationReportPage() {
                     </div>
                   )) : <span className="mobile-report-muted">Tidak ada detail produk.</span>}
                 </div>
-                {r.deletable ? <button type="button" className="link-button danger mobile-batch-delete" onClick={() => removeBatch(r)}>Hapus batch</button> : <span className="mobile-report-muted">Data import</span>}
+                {r.deletable ? <button type="button" className="link-button danger mobile-batch-delete" onClick={() => removeBatch(r)}><Trash2 aria-hidden="true" size={15} /> Hapus batch</button> : <span className="mobile-report-muted">Data import</span>}
               </div>
             </details>
           ))}

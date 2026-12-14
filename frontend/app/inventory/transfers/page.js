@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Printer, ShoppingCart, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, History, Printer, RefreshCcw, ShoppingCart, Trash2 } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import { useAppSession, useUnsavedWork } from '../../components/AppStateProvider';
 import SafeImage from '../../components/SafeImage';
@@ -63,7 +63,7 @@ function TransferHistory({
             <h2>Riwayat Transfer</h2>
             <p className="muted">Lihat alur stok dari lokasi asal ke lokasi tujuan berdasarkan transaksi yang tersimpan.</p>
           </div>
-          <button type="button" className="secondary" onClick={onRefresh} disabled={loading}>Muat ulang</button>
+          <button type="button" className="secondary" onClick={onRefresh} disabled={loading}><RefreshCcw aria-hidden="true" size={15} />Muat ulang</button>
         </div>
         <DateRangePresets active={period} onPick={(key, range) => {
           const next = { ...filters, start: range.start, end: range.end };
@@ -623,8 +623,8 @@ export default function TransferPage() {
 
   return <AppShell title="Transfer Stok" eyebrow="PRODUK & INVENTORI" actions={<a className="button-link" href="/inventory">Lihat Stok</a>}>
     <div className="transfer-view-tabs" role="tablist" aria-label="Transfer stok">
-      <button type="button" role="tab" aria-selected={view === 'create'} className={view === 'create' ? 'active' : 'secondary'} onClick={() => changeView('create')}>Buat transfer</button>
-      <button type="button" role="tab" aria-selected={view === 'history'} className={view === 'history' ? 'active' : 'secondary'} onClick={() => changeView('history')}>Riwayat transfer</button>
+      <button type="button" role="tab" aria-selected={view === 'create'} className={view === 'create' ? 'active' : 'secondary'} onClick={() => changeView('create')}><ArrowRightLeft aria-hidden="true" size={15} />Buat transfer</button>
+      <button type="button" role="tab" aria-selected={view === 'history'} className={view === 'history' ? 'active' : 'secondary'} onClick={() => changeView('history')}><History aria-hidden="true" size={15} />Riwayat transfer</button>
     </div>
 
     {view === 'create' ? <>
@@ -737,7 +737,7 @@ export default function TransferPage() {
           <div className="mutasi-cart-summary">
             <span>Total Qty</span><strong>{totalQty}</strong>
           </div>
-          <button className="mutasi-cart-submit" type="button" disabled={saving || !cart.length} onClick={submit}>{saving ? 'Memproses…' : 'Transfer Stok'}</button>
+          <button className="mutasi-cart-submit" type="button" disabled={saving || !cart.length} onClick={submit}><ArrowRightLeft aria-hidden="true" size={16} />{saving ? 'Memproses…' : 'Transfer Stok'}</button>
           {message && <p className="message" role="status">{message}</p>}
         </div>
       </aside>

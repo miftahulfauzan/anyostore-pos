@@ -2,6 +2,7 @@
 import { localDateString } from '../lib/local-date';
 
 import { useEffect, useState } from 'react';
+import { Save } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import DateRangePresets from '../components/DateRangePresets';
 import AnimatedValue from '../components/AnimatedValue';
@@ -480,7 +481,7 @@ export default function CommissionsPage() {
                   <label>Min transaksi<input type="number" min="0" value={form.min_transactions} onChange={(e) => setForm({ ...form, min_transactions: e.target.value })} /></label>
                 </div>
                 <label>Mulai berlaku<input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} required /></label>
-                <button type="submit">Simpan Aturan</button>
+                <button type="submit"><Save aria-hidden="true" size={16} />Simpan Aturan</button>
               </form>
             </section>
 

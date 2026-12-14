@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, KeyRound, Printer } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 import { openPrintView } from '../lib/print-utils';
@@ -310,7 +311,7 @@ export default function ResellerOrdersPage() {
                     <td>{PAYMENT_LABEL[order.payment_status] || order.payment_status}</td>
                     <td>
                       <button type="button" className="secondary" disabled={busy} onClick={() => openOrder(order.id)}>
-                        Detail
+                        <Eye aria-hidden="true" size={15} />Detail
                       </button>
                     </td>
                   </tr>
@@ -363,7 +364,7 @@ export default function ResellerOrdersPage() {
                           {row.status === 'active' ? 'Suspend' : 'Aktifkan'}
                         </button>
                         <button type="button" onClick={() => resetPassword(row)} disabled={busy}>
-                          Reset password
+                          <KeyRound aria-hidden="true" size={15} />Reset password
                         </button>
                       </div>
                     </td>
@@ -507,7 +508,7 @@ export default function ResellerOrdersPage() {
             )}
             {selected.payment_status === 'paid' && !selected.transaction_id && (
               <button type="button" onClick={convertAndPrint} disabled={busy}>
-                Konversi &amp; cetak struk
+                <Printer aria-hidden="true" size={16} />Konversi &amp; cetak struk
               </button>
             )}
             {selected.transaction_id && (
@@ -516,7 +517,7 @@ export default function ResellerOrdersPage() {
               </a>
             )}
             <button type="button" className="secondary" onClick={printLabel} disabled={busy}>
-              Cetak label resi
+              <Printer aria-hidden="true" size={16} />Cetak label resi
             </button>
             <button type="button" className="secondary" onClick={() => setSelected(null)}>
               Tutup
