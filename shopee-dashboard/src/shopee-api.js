@@ -116,6 +116,33 @@ export function createShopeeClient(config = {}) {
         query: signedQuery('/api/v2/logistics/get_tracking_number', { order_sn: orderSn }),
       });
     },
+    async updateItemTitle({ itemId, itemName }) {
+      return requestJson('/api/v2/product/update_item', {
+        method: 'POST',
+        query: signedQuery('/api/v2/product/update_item'),
+        body: { item_id: Number(itemId), item_name: String(itemName || '').trim().slice(0, 120) },
+      });
+    },
+    async getVideoPerformanceList({ startDate, endDate, pageNo = 1, pageSize = 20 }) {
+      return requestJson('/api/v2/video/get_video_performance_list', {
+        query: signedQuery('/api/v2/video/get_video_performance_list', {
+          start_date: startDate,
+          end_date: endDate,
+          page_no: pageNo,
+          page_size: pageSize,
+        }),
+      });
+    },
+    async getAffiliatePerformance({ startDate, endDate, pageNo = 1, pageSize = 50 }) {
+      return requestJson('/api/v2/ams/get_performance_data', {
+        query: signedQuery('/api/v2/ams/get_performance_data', {
+          start_date: startDate,
+          end_date: endDate,
+          page_no: pageNo,
+          page_size: pageSize,
+        }),
+      });
+    },
   };
 }
 

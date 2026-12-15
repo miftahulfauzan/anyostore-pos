@@ -1,12 +1,12 @@
 import { buildRecommendations, recommendTitles, parseKeywordCsv, trendLabel, inventoryAlerts, recommendCampaigns } from './recommendations.js';
 
 const keywordData = [
-  { keyword: 'kaos oversize pria', volume: 16200 },
-  { keyword: 'kaos pria', volume: 11900 },
-  { keyword: 'kaos cotton combed', volume: 8700 },
-  { keyword: 'kaos hitam pria', volume: 5200 },
-  { keyword: 'kaos wanita', volume: 14800 },
-  { keyword: 'celana cargo pria', volume: 9300 },
+  { keyword: 'kemeja denim wanita', volume: 18400 },
+  { keyword: 'kemeja jeans wanita oversize', volume: 14800 },
+  { keyword: 'celana jeans wanita highwaist', volume: 16200 },
+  { keyword: 'jaket jeans wanita oversize', volume: 11900 },
+  { keyword: 'kemeja wanita jumbo ld 120', volume: 9300 },
+  { keyword: 'atasan denim wanita lengan panjang', volume: 8700 },
 ];
 
 const products = [
@@ -32,6 +32,8 @@ const state = {
   orders: [],
   hppMap: {},
   adsEntries: [],
+  affiliateEntries: [],
+  videoEntries: [],
   opex: { dailyFixedCost: 0, packingPerOrder: 0 },
   role: 'owner',
   productSearch: '',
@@ -273,14 +275,41 @@ function renderTitleSuggestions() {
   const product = state.products.find((item) => item.id === state.selectedProduct);
   if (!product) return;
   const suggestions = recommendTitles({ ...product, keywords: state.keywords });
+  const canApplyShopee = state.role === 'owner' && state.shops.length > 0 && /^\d+$/.test(String(product.id));
   $('#title-product').textContent = product.name;
   $('#title-suggestions').innerHTML = suggestions.length ? suggestions.map((item) => `
-    <div class="title-suggestion"><div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.reason)}</span></div><em>${format(item.volume)} volume</em><button class="copy-button" data-title="${escapeHtml(item.title)}">Salin</button></div>
-  `).join('') : '<p class="empty-state">Belum ada keyword relevan. Import CSV keyword untuk menghasilkan rekomendasi.</p>';
+    <div class="title-suggestion"><div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.reason)}</span></div><em>${format(item.volume)} volume</em><div class="title-actions"><button class="copy-button" data-title="${escapeHtml(item.title)}">Salin</button>${canApplyShopee ? `<button class="apply-title-button" data-apply-title="${escapeHtml(item.title)}">Terapkan ke Shopee</button>` : ''}</div></div>
+  `).join('') : '<p class="empty-state">Belum ada keyword yang cocok dengan kategori produk ini. Import CSV keyword yang sesuai untuk menghasilkan rekomendasi.</p>';
   document.querySelectorAll('[data-title]').forEach((button) => button.addEventListener('click', async () => {
     await navigator.clipboard?.writeText(button.dataset.title);
     button.textContent = 'Tersalin';
     setTimeout(() => { button.textContent = 'Salin'; }, 1200);
+  }));
+  document.querySelectorAll('[data-apply-title]').forEach((button) => button.addEventListener('click', async () => {
+    const newTitle = button.dataset.applyTitle;
+    button.disabled = true;
+    button.textContent = 'Menyimpan...';
+    try {
+      const response = await fetch('/api/products/update-title', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          itemId: Number(product.id),
+          shopId: product.shopId || (state.activeShopId !== 'all' ? state.activeShopId : ''),
+          title: newTitle,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Gagal update judul');
+      product.name = newTitle;
+      product.title = newTitle;
+      product.productName = newTitle;
+      $('#title-product').textContent = newTitle;
+      button.textContent = 'Diterapkan';
+    } catch (error) {
+      button.textContent = error.message.slice(0, 32);
+      button.disabled = false;
+    }
   }));
 }
 
@@ -303,9 +332,13 @@ function renderOperations() {
 
 async function loadHppAndAds() {
   if (state.role !== 'owner') return;
-  const [hppRes, adsRes, opexRes] = await Promise.all([fetch('/api/hpp'), fetch('/api/ads'), fetch('/api/opex')]);
+  const [hppRes, adsRes, affRes, vidRes, opexRes] = await Promise.all([
+    fetch('/api/hpp'), fetch('/api/ads'), fetch('/api/affiliates'), fetch('/api/videos'), fetch('/api/opex'),
+  ]);
   if (hppRes.ok) state.hppMap = (await hppRes.json()).items || {};
   if (adsRes.ok) state.adsEntries = (await adsRes.json()).entries || [];
+  if (affRes.ok) state.affiliateEntries = (await affRes.json()).entries || [];
+  if (vidRes.ok) state.videoEntries = (await vidRes.json()).entries || [];
   if (opexRes.ok) {
     state.opex = await opexRes.json();
     $('#opex-daily').value = state.opex.dailyFixedCost || '';
@@ -380,6 +413,8 @@ function render() {
   renderStats();
   renderFinance();
   renderAds();
+  renderAffiliate();
+  renderVideo();
   renderOrders();
   renderRecommendations();
   renderProductTable();
@@ -769,10 +804,181 @@ const VIEW_META = {
   overview: { title: 'Ringkasan Toko', subtitle: 'Pantau performa, laba bersih, stok, dan prioritas tindakan toko Anda.' },
   finance: { title: 'Keuangan & Laba', subtitle: 'Omzet kotor, potongan escrow Shopee, HPP, biaya iklan, dan laba bersih.' },
   ads: { title: 'Iklan & ROAS', subtitle: 'Pantau biaya iklan, GMV, ROAS, BEP ROAS, dan ACOS.' },
+  affiliate: { title: 'Shopee Affiliate', subtitle: 'Pantau performa kreator affiliate, order, GMV, dan komisi.' },
+  video: { title: 'Shopee Video', subtitle: 'Pantau penayangan, likes, order, dan GMV dari Shopee Video.' },
   orders: { title: 'Pesanan & Retur', subtitle: 'Status pesanan, pencairan escrow, dan pemantauan pembatalan/retur.' },
   products: { title: 'Produk & HPP', subtitle: 'Kelola harga modal (HPP), stok Shopee vs POS, dan estimasi laba per produk.' },
   titles: { title: 'Judul & Keyword', subtitle: 'Import keyword pencarian dan optimalkan judul produk.' },
 };
+
+function renderAffiliate() {
+  const entries = (state.affiliateEntries || []).slice(0, 50);
+  const totalOrders = entries.reduce((sum, item) => sum + Number(item.orders || 0), 0);
+  const totalGmv = entries.reduce((sum, item) => sum + Number(item.gmv || 0), 0);
+  const totalCommission = entries.reduce((sum, item) => sum + Number(item.commission || 0), 0);
+  const avgRate = totalGmv > 0 ? ((totalCommission / totalGmv) * 100).toFixed(1) : '0';
+  $('#aff-orders-total').textContent = format(totalOrders);
+  $('#aff-gmv-total').textContent = rupiah(totalGmv);
+  $('#aff-commission-total').textContent = rupiah(totalCommission);
+  $('#aff-rate').textContent = `${avgRate}%`;
+  $('#affiliate-table-body').innerHTML = entries.length
+    ? entries.map((item) => {
+      const rate = item.gmv > 0 ? ((item.commission / item.gmv) * 100).toFixed(1) : '0';
+      return `<tr><td>${escapeHtml(item.date)}</td><td><strong>${escapeHtml(item.name || 'Affiliate')}</strong></td><td>${format(item.orders)}</td><td>${rupiah(item.gmv)}</td><td>${rupiah(item.commission)}</td><td>${rate}%</td></tr>`;
+    }).join('')
+    : '<tr><td colspan="6" class="empty-state">Belum ada data Shopee Affiliate.</td></tr>';
+}
+
+function renderVideo() {
+  const entries = (state.videoEntries || []).slice(0, 50);
+  const totalViews = entries.reduce((sum, item) => sum + Number(item.views || 0), 0);
+  const totalOrders = entries.reduce((sum, item) => sum + Number(item.orders || 0), 0);
+  const totalGmv = entries.reduce((sum, item) => sum + Number(item.gmv || 0), 0);
+  $('#vid-count-total').textContent = format(entries.length);
+  $('#vid-views-total').textContent = format(totalViews);
+  $('#vid-orders-total').textContent = format(totalOrders);
+  $('#vid-gmv-total').textContent = rupiah(totalGmv);
+  $('#video-table-body').innerHTML = entries.length
+    ? entries.map((item) => `<tr><td>${escapeHtml(item.date)}</td><td><strong>${escapeHtml(item.title || 'Video Shopee')}</strong></td><td>${format(item.views)}</td><td>${format(item.likes || 0)}</td><td>${format(item.orders)}</td><td>${rupiah(item.gmv)}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty-state">Belum ada data Shopee Video.</td></tr>';
+}
+
+$('#affiliate-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const entry = {
+    shopId: state.activeShopId || 'all',
+    date: $('#aff-date').value,
+    name: $('#aff-name').value.trim(),
+    orders: Number($('#aff-orders').value || 0),
+    gmv: Number($('#aff-gmv').value || 0),
+    commission: Number($('#aff-commission').value || 0),
+  };
+  const response = await fetch('/api/affiliates', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(entry),
+  });
+  if (response.ok) {
+    state.affiliateEntries = (await response.json()).entries || [];
+    $('#affiliate-form').reset();
+    $('#affiliate-status').textContent = `Data affiliate ${entry.date} tersimpan.`;
+    renderAffiliate();
+  }
+});
+
+$('#affiliate-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const text = await file.text();
+  const entries = text.split(/\r?\n/).slice(1).map((line) => {
+    const [date, name, orders, gmv, commission] = line.split(',').map((part) => part?.trim());
+    return { shopId: state.activeShopId || 'all', date, name, orders: Number(orders || 0), gmv: Number(gmv || 0), commission: Number(commission || 0) };
+  }).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date || ''));
+  if (!entries.length) {
+    $('#affiliate-status').textContent = 'CSV affiliate tidak memiliki baris tanggal valid (YYYY-MM-DD).';
+    return;
+  }
+  const response = await fetch('/api/affiliates', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ entries }),
+  });
+  if (response.ok) {
+    state.affiliateEntries = (await response.json()).entries || [];
+    $('#affiliate-status').textContent = `${entries.length} baris affiliate diimpor.`;
+    renderAffiliate();
+  }
+});
+
+$('#sync-affiliate-button').addEventListener('click', async () => {
+  const button = $('#sync-affiliate-button');
+  button.disabled = true;
+  $('#affiliate-status').textContent = 'Mengambil data dari Shopee Affiliate API...';
+  try {
+    const res = await fetch('/api/affiliates/sync', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      $('#affiliate-status').textContent = data.error || 'Gagal menarik data Shopee Affiliate.';
+      return;
+    }
+    state.affiliateEntries = data.entries || [];
+    $('#affiliate-status').textContent = `${data.synced || 0} data affiliate disinkronkan.`;
+    renderAffiliate();
+  } catch {
+    $('#affiliate-status').textContent = 'Gagal menghubungi server saat sinkronisasi affiliate.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('#video-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const entry = {
+    shopId: state.activeShopId || 'all',
+    date: $('#vid-date').value,
+    title: $('#vid-title').value.trim(),
+    views: Number($('#vid-views').value || 0),
+    likes: 0,
+    orders: Number($('#vid-orders').value || 0),
+    gmv: Number($('#vid-gmv').value || 0),
+  };
+  const response = await fetch('/api/videos', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(entry),
+  });
+  if (response.ok) {
+    state.videoEntries = (await response.json()).entries || [];
+    $('#video-form').reset();
+    $('#video-status').textContent = `Data video ${entry.date} tersimpan.`;
+    renderVideo();
+  }
+});
+
+$('#video-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const text = await file.text();
+  const entries = text.split(/\r?\n/).slice(1).map((line) => {
+    const [date, title, views, likes, orders, gmv] = line.split(',').map((part) => part?.trim());
+    return { shopId: state.activeShopId || 'all', date, title, views: Number(views || 0), likes: Number(likes || 0), orders: Number(orders || 0), gmv: Number(gmv || 0) };
+  }).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date || ''));
+  if (!entries.length) {
+    $('#video-status').textContent = 'CSV video tidak memiliki baris tanggal valid (YYYY-MM-DD).';
+    return;
+  }
+  const response = await fetch('/api/videos', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ entries }),
+  });
+  if (response.ok) {
+    state.videoEntries = (await response.json()).entries || [];
+    $('#video-status').textContent = `${entries.length} baris video diimpor.`;
+    renderVideo();
+  }
+});
+
+$('#sync-video-button').addEventListener('click', async () => {
+  const button = $('#sync-video-button');
+  button.disabled = true;
+  $('#video-status').textContent = 'Mengambil data dari Shopee Video API...';
+  try {
+    const res = await fetch('/api/videos/sync', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      $('#video-status').textContent = data.error || 'Gagal menarik data Shopee Video.';
+      return;
+    }
+    state.videoEntries = data.entries || [];
+    $('#video-status').textContent = `${data.synced || 0} data video disinkronkan.`;
+    renderVideo();
+  } catch {
+    $('#video-status').textContent = 'Gagal menghubungi server saat sinkronisasi video.';
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function setActiveView(view) {
   const target = VIEW_META[view] ? view : 'overview';

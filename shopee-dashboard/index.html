@@ -32,6 +32,8 @@
           <a class="nav-item owner-only" href="#finance" data-view="finance">Keuangan &amp; Laba</a>
           <p class="nav-group-label">Operasional</p>
           <a class="nav-item owner-only" href="#ads" data-view="ads">Iklan &amp; ROAS</a>
+          <a class="nav-item owner-only" href="#affiliate" data-view="affiliate">Shopee Affiliate</a>
+          <a class="nav-item owner-only" href="#video" data-view="video">Shopee Video</a>
           <a class="nav-item" href="#orders" data-view="orders">Pesanan &amp; Retur</a>
           <p class="nav-group-label">Katalog</p>
           <a class="nav-item" href="#products" data-view="products">Produk &amp; HPP</a>
@@ -102,6 +104,48 @@
             </form>
             <p id="ads-status" class="import-status">Format CSV: tanggal,biaya,gmv (contoh: 2026-12-03,50000,350000)</p>
             <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Biaya Iklan</th><th>GMV Iklan</th><th>ROAS</th><th>ACOS</th></tr></thead><tbody id="ads-table-body"></tbody></table></div>
+          </div>
+        </section>
+        <section id="affiliate" class="section-block owner-only" data-views="affiliate">
+          <div class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">SHOPEE AFFILIATE</p><h2>Performa Affiliate &amp; Komisi</h2></div><div class="inline-actions"><button id="sync-affiliate-button" type="button" class="button button-secondary">Tarik dari Shopee</button><label class="button button-tertiary" for="affiliate-file">Import CSV Affiliate<input id="affiliate-file" type="file" accept=".csv,text/csv" hidden /></label></div></div>
+            <div class="finance-grid ads-summary-grid">
+              <article class="stat-card"><span>Order Affiliate</span><strong id="aff-orders-total">0</strong><small>Total order tercatatkan</small></article>
+              <article class="stat-card"><span>GMV Affiliate</span><strong id="aff-gmv-total">Rp0</strong><small>Omzet dari affiliate</small></article>
+              <article class="stat-card"><span>Total Komisi</span><strong id="aff-commission-total">Rp0</strong><small>Komisi yang dibayarkan</small></article>
+              <article class="stat-card"><span>Rata-rata Komisi</span><strong id="aff-rate">0%</strong><small>Komisi / GMV Affiliate</small></article>
+            </div>
+            <form id="affiliate-form" class="inline-form">
+              <input id="aff-date" type="date" required aria-label="Tanggal affiliate" />
+              <input id="aff-name" type="text" placeholder="Nama Affiliate / Produk" maxlength="120" required />
+              <input id="aff-orders" type="number" min="0" step="1" placeholder="Order" required />
+              <input id="aff-gmv" type="number" min="0" step="100" placeholder="GMV (Rp)" required />
+              <input id="aff-commission" type="number" min="0" step="100" placeholder="Komisi (Rp)" required />
+              <button type="submit" class="button button-primary">Simpan Affiliate</button>
+            </form>
+            <p id="affiliate-status" class="import-status">Format CSV: tanggal,nama_affiliate,order,gmv,komisi (contoh: 2026-12-16,Kreator A,12,1800000,144000)</p>
+            <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Affiliate / Produk</th><th>Order</th><th>GMV</th><th>Komisi</th><th>Rate</th></tr></thead><tbody id="affiliate-table-body"></tbody></table></div>
+          </div>
+        </section>
+        <section id="video" class="section-block owner-only" data-views="video">
+          <div class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">SHOPEE VIDEO</p><h2>Performa Video Toko</h2></div><div class="inline-actions"><button id="sync-video-button" type="button" class="button button-secondary">Tarik dari Shopee Video</button><label class="button button-tertiary" for="video-file">Import CSV Video<input id="video-file" type="file" accept=".csv,text/csv" hidden /></label></div></div>
+            <div class="finance-grid ads-summary-grid">
+              <article class="stat-card"><span>Total Video</span><strong id="vid-count-total">0</strong><small>Konten video terpantau</small></article>
+              <article class="stat-card"><span>Total Views</span><strong id="vid-views-total">0</strong><small>Penayangan kumulatif</small></article>
+              <article class="stat-card"><span>Order dari Video</span><strong id="vid-orders-total">0</strong><small>Konversi Shopee Video</small></article>
+              <article class="stat-card"><span>GMV Video</span><strong id="vid-gmv-total">Rp0</strong><small>Omzet dari Shopee Video</small></article>
+            </div>
+            <form id="video-form" class="inline-form">
+              <input id="vid-date" type="date" required aria-label="Tanggal video" />
+              <input id="vid-title" type="text" placeholder="Judul / Caption Video" maxlength="140" required />
+              <input id="vid-views" type="number" min="0" step="1" placeholder="Views" required />
+              <input id="vid-orders" type="number" min="0" step="1" placeholder="Order" required />
+              <input id="vid-gmv" type="number" min="0" step="100" placeholder="GMV (Rp)" required />
+              <button type="submit" class="button button-primary">Simpan Video</button>
+            </form>
+            <p id="video-status" class="import-status">Format CSV: tanggal,judul,views,likes,order,gmv (contoh: 2026-12-16,OOTD Kemeja Denim,4500,210,9,1350000)</p>
+            <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Judul Video</th><th>Views</th><th>Likes</th><th>Order</th><th>GMV</th></tr></thead><tbody id="video-table-body"></tbody></table></div>
           </div>
         </section>
         <section id="orders" class="section-block" data-views="orders">

@@ -55,10 +55,52 @@ export function buildRecommendations(products) {
     .sort((a, b) => b.value - a.value);
 }
 
+const GENDER_GROUPS = [
+  ['pria', 'cowok', 'laki'],
+  ['wanita', 'cewek', 'perempuan'],
+];
+
+const GARMENT_GROUPS = [
+  ['kaos', 't-shirt', 'tshirt', 'tee'],
+  ['kemeja', 'hem'],
+  ['celana', 'chino', 'chinos', 'cargo', 'kulot', 'legging'],
+  ['rok', 'skirt'],
+  ['jaket', 'jacket', 'hoodie', 'sweater', 'cardigan'],
+  ['vest', 'rompi'],
+  ['dress', 'gamis', 'tunik'],
+  ['blouse', 'blus'],
+];
+
+function tokenize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 2);
+}
+
+function hasConflict(keywordTokens, sourceTokens, groups) {
+  for (const group of groups) {
+    const kwGroup = groups.find((g) => keywordTokens.some((w) => g.includes(w)));
+    const srcGroup = groups.find((g) => sourceTokens.some((w) => g.includes(w)));
+    if (kwGroup && srcGroup && kwGroup !== srcGroup) {
+      // Only conflict if the keyword's group words are NOT present in the product source
+      const kwInSource = kwGroup.some((w) => sourceTokens.includes(w));
+      if (!kwInSource) return true;
+    }
+  }
+  return false;
+}
+
 function relevant(keyword, product) {
   const source = `${product.productName} ${product.category} ${(product.attributes || []).join(' ')}`.toLowerCase();
-  const words = keyword.toLowerCase().split(/\s+/).filter((word) => word.length > 2);
-  return words.some((word) => source.includes(word));
+  const sourceTokens = tokenize(source);
+  const words = tokenize(keyword);
+  if (!words.length) return false;
+  if (hasConflict(words, sourceTokens, GENDER_GROUPS)) return false;
+  if (hasConflict(words, sourceTokens, GARMENT_GROUPS)) return false;
+  const matchCount = words.filter((word) => source.includes(word)).length;
+  return matchCount >= (words.length >= 3 ? 2 : 1);
 }
 
 export function recommendTitles(product) {
@@ -68,12 +110,18 @@ export function recommendTitles(product) {
     .slice(0, 3);
   const attributes = (product.attributes || []).join(' ');
   const base = product.productName.trim();
-  return keywords.map((item, index) => ({
-    title: `${item.keyword} ${attributes} ${base}`.replace(/\s+/g, ' ').trim().slice(0, 120),
-    keyword: item.keyword,
-    volume: item.volume,
-    reason: index === 0 ? 'Volume tertinggi yang masih relevan dengan produk.' : 'Alternatif keyword relevan untuk pengujian judul.',
-  }));
+  const baseLower = base.toLowerCase();
+  return keywords.map((item, index) => {
+    const kwWords = item.keyword.trim().split(/\s+/);
+    const extraPrefix = kwWords.filter((w) => !baseLower.includes(w.toLowerCase())).join(' ');
+    const combined = extraPrefix ? `${item.keyword} ${attributes} ${base}` : `${base} ${attributes}`;
+    return {
+      title: combined.replace(/\s+/g, ' ').trim().slice(0, 120),
+      keyword: item.keyword,
+      volume: item.volume,
+      reason: index === 0 ? 'Volume tertinggi yang paling relevan dengan kategori produk.' : 'Alternatif keyword relevan untuk pengujian judul.',
+    };
+  });
 }
 
 export function parseKeywordCsv(csv) {

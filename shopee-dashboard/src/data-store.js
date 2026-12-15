@@ -27,6 +27,8 @@ async function writeJsonAtomic(filePath, data) {
 export function createDataStore(dataDir) {
   const hppPath = join(dataDir, 'hpp.json');
   const adsPath = join(dataDir, 'ads.json');
+  const affiliatesPath = join(dataDir, 'affiliates.json');
+  const videosPath = join(dataDir, 'videos.json');
   const posStockPath = join(dataDir, 'pos-stock.json');
   const opexPath = join(dataDir, 'opex.json');
   const notifyPath = join(dataDir, 'notifications.json');
@@ -87,6 +89,53 @@ export function createDataStore(dataDir) {
       }
       const sorted = [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
       await writeJsonAtomic(adsPath, { entries: sorted, updatedAt: Date.now() });
+      return sorted;
+    },
+
+    async loadAffiliates() {
+      const data = await readJsonFile(affiliatesPath, { entries: [] });
+      return Array.isArray(data?.entries) ? data.entries : [];
+    },
+
+    async saveAffiliates(entries) {
+      const byKey = new Map();
+      for (const entry of entries || []) {
+        const date = String(entry?.date || '').trim();
+        const shopId = String(entry?.shopId || 'all').trim();
+        const name = String(entry?.name || 'Affiliate').trim().slice(0, 120);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+        const orders = Math.max(0, Math.round(Number(entry.orders) || 0));
+        const gmv = Math.max(0, Math.round(Number(entry.gmv) || 0));
+        const commission = Math.max(0, Math.round(Number(entry.commission) || 0));
+        byKey.set(`${shopId}:${date}:${name.toLowerCase()}`, { shopId, date, name, orders, gmv, commission });
+      }
+      const sorted = [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
+      await writeJsonAtomic(affiliatesPath, { entries: sorted, updatedAt: Date.now() });
+      return sorted;
+    },
+
+    async loadVideos() {
+      const data = await readJsonFile(videosPath, { entries: [] });
+      return Array.isArray(data?.entries) ? data.entries : [];
+    },
+
+    async saveVideos(entries) {
+      const byKey = new Map();
+      for (const entry of entries || []) {
+        const date = String(entry?.date || '').trim();
+        const shopId = String(entry?.shopId || 'all').trim();
+        const title = String(entry?.title || 'Video Shopee').trim().slice(0, 140);
+        const videoId = String(entry?.videoId || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+        const views = Math.max(0, Math.round(Number(entry.views) || 0));
+        const likes = Math.max(0, Math.round(Number(entry.likes) || 0));
+        const orders = Math.max(0, Math.round(Number(entry.orders) || 0));
+        const gmv = Math.max(0, Math.round(Number(entry.gmv) || 0));
+        const key = videoId ? `${shopId}:${videoId}` : `${shopId}:${date}:${title.toLowerCase()}`;
+        byKey.set(key, { shopId, videoId, date, title, views, likes, orders, gmv });
+      }
+      const sorted = [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
+      await writeJsonAtomic(videosPath, { entries: sorted, updatedAt: Date.now() });
       return sorted;
     },
 

@@ -489,6 +489,137 @@ async function routeApi(req, res, url) {
     }
     const current = await dataStore.loadAds();
     const saved = await dataStore.saveAds([...current, ...synced]);
+    await checkAndSendBoncosAdsAlert(targetIds, saved).catch(() => {});
+    return json(res, 200, { synced: synced.length, entries: saved });
+  }
+  if (url.pathname === '/api/products/update-title') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengubah judul produk Shopee.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req, 4096);
+    const itemId = Number(body.itemId);
+    const title = String(body.title || '').trim();
+    if (!Number.isFinite(itemId) || itemId <= 0) return json(res, 400, { error: 'ID produk Shopee tidak valid.' });
+    if (!title || title.length > 120) return json(res, 400, { error: 'Judul produk harus 1–120 karakter.' });
+    const targetShopId = String(body.shopId || tokenState.activeShopId || Object.keys(tokenState.shops || {})[0] || '');
+    const shop = await ensureValidToken(targetShopId);
+    if (!shop) return json(res, 400, { error: 'Toko Shopee belum terhubung atau token kedaluwarsa.' });
+    try {
+      const updated = await clientFor(shop).updateItemTitle({ itemId, itemName: title });
+      if (updated?.error) return json(res, 502, { error: updated.message || updated.error });
+      return json(res, 200, { ok: true, itemId, title });
+    } catch (err) {
+      return json(res, 502, { error: `Gagal memperbarui judul di Shopee (${err.message}).` });
+    }
+  }
+  if (url.pathname === '/api/affiliates') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengakses data affiliate.' });
+    if (req.method === 'GET') {
+      return json(res, 200, { entries: await dataStore.loadAffiliates() });
+    }
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 65536);
+      const incoming = Array.isArray(body.entries) ? body.entries : [body];
+      const current = await dataStore.loadAffiliates();
+      const saved = await dataStore.saveAffiliates([...current, ...incoming]);
+      return json(res, 200, { entries: saved });
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
+  if (url.pathname === '/api/affiliates/sync') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat sinkronisasi affiliate.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 400, { error: 'Toko belum terhubung.' });
+    const targetIds = tokenState.activeShopId === 'all' ? allIds : [tokenState.activeShopId || allIds[0]];
+    const now = Date.now();
+    const fmt = (ms) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
+    const startDate = fmt(now - 7 * 86400_000);
+    const endDate = fmt(now);
+    const synced = [];
+    for (const id of targetIds) {
+      const shop = await ensureValidToken(id);
+      if (!shop) continue;
+      try {
+        const resAff = await clientFor(shop).getAffiliatePerformance({ startDate, endDate });
+        const list = resAff?.response?.list || resAff?.response?.records || resAff?.response || [];
+        if (Array.isArray(list)) {
+          for (const row of list) {
+            const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || '')) ? row.date : endDate;
+            synced.push({
+              shopId: shop.shopId,
+              date: isoDate,
+              name: String(row.affiliate_name || row.item_name || row.name || 'Shopee Affiliate').trim(),
+              orders: Math.round(Number(row.orders || row.order_count || 0)),
+              gmv: Math.round(Number(row.gmv || row.sales || 0)),
+              commission: Math.round(Number(row.commission || row.estimated_commission || 0)),
+            });
+          }
+        }
+      } catch (err) {
+        return json(res, 502, { error: `Shopee Affiliate API belum aktif untuk token toko ini (${err.message}). Gunakan form atau Import CSV Affiliate.` });
+      }
+    }
+    const current = await dataStore.loadAffiliates();
+    const saved = await dataStore.saveAffiliates([...current, ...synced]);
+    return json(res, 200, { synced: synced.length, entries: saved });
+  }
+  if (url.pathname === '/api/videos') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengakses data Shopee Video.' });
+    if (req.method === 'GET') {
+      return json(res, 200, { entries: await dataStore.loadVideos() });
+    }
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 65536);
+      const incoming = Array.isArray(body.entries) ? body.entries : [body];
+      const current = await dataStore.loadVideos();
+      const saved = await dataStore.saveVideos([...current, ...incoming]);
+      return json(res, 200, { entries: saved });
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
+  if (url.pathname === '/api/videos/sync') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat sinkronisasi Shopee Video.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 400, { error: 'Toko belum terhubung.' });
+    const targetIds = tokenState.activeShopId === 'all' ? allIds : [tokenState.activeShopId || allIds[0]];
+    const now = Date.now();
+    const fmt = (ms) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
+    const startDate = fmt(now - 7 * 86400_000);
+    const endDate = fmt(now);
+    const synced = [];
+    for (const id of targetIds) {
+      const shop = await ensureValidToken(id);
+      if (!shop) continue;
+      try {
+        const resVid = await clientFor(shop).getVideoPerformanceList({ startDate, endDate });
+        const list = resVid?.response?.video_list || resVid?.response?.list || resVid?.response || [];
+        if (Array.isArray(list)) {
+          for (const row of list) {
+            const rawDate = row.create_time ? fmt(Number(row.create_time) * 1000) : endDate;
+            synced.push({
+              shopId: shop.shopId,
+              videoId: String(row.video_id || ''),
+              date: rawDate,
+              title: String(row.caption || row.title || row.video_id || 'Video Shopee').trim(),
+              views: Math.round(Number(row.views || row.view_count || 0)),
+              likes: Math.round(Number(row.likes || row.like_count || 0)),
+              orders: Math.round(Number(row.orders || row.order_count || 0)),
+              gmv: Math.round(Number(row.gmv || row.sales || 0)),
+            });
+          }
+        }
+      } catch (err) {
+        return json(res, 502, { error: `Shopee Video API membutuhkan otorisasi User atau belum aktif (${err.message}). Gunakan form atau Import CSV Video.` });
+      }
+    }
+    const current = await dataStore.loadVideos();
+    const saved = await dataStore.saveVideos([...current, ...synced]);
     return json(res, 200, { synced: synced.length, entries: saved });
   }
   if (url.pathname === '/api/notifications') {
@@ -733,6 +864,53 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+async function sendTelegramMessage(cfg, text) {
+  const tgRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.telegramBotToken)}/sendMessage`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: cfg.telegramChatId, text }),
+  });
+  if (!tgRes.ok) {
+    return { ok: false, error: `Gagal mengirim ke Telegram (HTTP ${tgRes.status}).` };
+  }
+  return { ok: true };
+}
+
+async function checkAndSendBoncosAdsAlert(shopIds, adsEntries) {
+  const cfg = await dataStore.loadNotifications();
+  if (!cfg.enabled || !cfg.telegramBotToken || !cfg.telegramChatId) return;
+  const nowWib = new Date(Date.now() + 7 * 3600_000);
+  const todayWib = nowWib.toISOString().slice(0, 10);
+  const fromSec = Math.floor(new Date(Date.now() - 7 * 86400_000).getTime() / 1000);
+  const toSec = Math.floor(Date.now() / 1000);
+  const [hppMap, posStockData, opex] = await Promise.all([
+    dataStore.loadHpp(), dataStore.loadPosStock(), dataStore.loadOpex(),
+  ]);
+  const overviews = [];
+  for (const id of shopIds) {
+    const shop = await ensureValidToken(id);
+    if (!shop) continue;
+    overviews.push(await fetchStoreOverview(clientFor(shop), {
+      fromSec, toSec, hppMap, posStockMap: posStockData.items, adsEntries, opex,
+      shopId: shop.shopId, shopName: shop.shopName || `Toko ${shop.shopId}`,
+    }));
+  }
+  if (!overviews.length) return;
+  const summary = overviews.length === 1 ? overviews[0] : mergeOverviews(overviews, overviews[0].period);
+  const f = summary.finance || {};
+  if (!String(f.adsStatus || '').startsWith('Boncos')) return;
+  const fmt = (v) => `Rp${Number(v || 0).toLocaleString('id-ID')}`;
+  const text = [
+    `⚠️ ALERT IKLAN BONCOS (${todayWib})`,
+    `Status: ${f.adsStatus}`,
+    `ROAS Aktual: ${f.roas || 0}x | BEP ROAS: ${f.bepRoas || 0}x`,
+    `Biaya Iklan (7h): ${fmt(f.adSpend)} | GMV Iklan: ${fmt(f.adGmv)}`,
+    `Laba Bersih: ${fmt(f.netProfit)} (${f.netMarginPct || 0}%)`,
+    `Saran: Cek & turunkan bid/matikan kampanye dengan ROAS di bawah ${f.bepRoas || 0}x.`,
+  ].join('\n');
+  await sendTelegramMessage(cfg, text);
+}
+
 async function sendDailyTelegramReport({ force = false } = {}) {
   const cfg = await dataStore.loadNotifications();
   if (!cfg.telegramBotToken || !cfg.telegramChatId) {
@@ -768,24 +946,22 @@ async function sendDailyTelegramReport({ force = false } = {}) {
   const emptyStock = (summary.products || []).filter((p) => p.stock <= 0).length;
   const oversellRisk = (summary.products || []).filter((p) => p.posStock !== null && p.posStock !== undefined && p.stock > p.posStock).length;
   const fmt = (v) => `Rp${Number(v || 0).toLocaleString('id-ID')}`;
+  const adsLine = String(f.adsStatus || '').startsWith('Boncos')
+    ? `⚠️ Iklan: ${f.adsStatus} (ROAS ${f.roas || 0}x < BEP ${f.bepRoas || 0}x)`
+    : `Iklan: ${f.adsStatus || 'Belum ada iklan'} (ROAS ${f.roas || 0}x | BEP ${f.bepRoas || 0}x)`;
   const text = [
     `Laporan Harian Shopee (${todayWib})`,
     `Order: ${summary.orderSummary?.all || 0} (Selesai: ${summary.orderSummary?.completed || 0}, Mendesak <24j: ${summary.orderSummary?.urgentShip || 0}, Retur: ${summary.orderSummary?.toReturn || 0})`,
     `Omzet Kotor: ${fmt(f.grossRevenue)}`,
     `Escrow Bersih: ${fmt(f.escrowTotal)} (Potongan: ${fmt(f.totalFees)})`,
     `HPP: ${fmt(f.totalHpp)} | Opex: ${fmt(f.opexTotal)} | Iklan: ${fmt(f.adSpend)}`,
+    adsLine,
     `Laba Bersih: ${fmt(f.netProfit)} (${f.netMarginPct || 0}%)`,
     `Stok Kosong: ${emptyStock} | Rawan Oversell (Shopee > POS): ${oversellRisk}`,
   ].join('\n');
 
-  const tgRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.telegramBotToken)}/sendMessage`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: cfg.telegramChatId, text }),
-  });
-  if (!tgRes.ok) {
-    return { ok: false, error: `Gagal mengirim ke Telegram (HTTP ${tgRes.status}).` };
-  }
+  const sent = await sendTelegramMessage(cfg, text);
+  if (!sent.ok) return sent;
   if (!force) await dataStore.saveNotifications({ lastSentDate: todayWib });
   return { ok: true };
 }
