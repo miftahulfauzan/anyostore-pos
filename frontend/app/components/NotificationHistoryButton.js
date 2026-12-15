@@ -116,7 +116,11 @@ export default function NotificationHistoryButton() {
                     </span>
                     <div className="notification-history-item-body">
                       <span>{item.message}</span>
-                      {item.timeLabel && <small className="font-mono-num">{item.timeLabel} WIB</small>}
+                      {(item.source || item.timeLabel) && (
+                        <small className="font-mono-num">
+                          {item.source ? `${item.source} · ` : ''}{item.timeLabel} WIB
+                        </small>
+                      )}
                     </div>
                   </li>
                 );

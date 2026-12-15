@@ -1,6 +1,48 @@
 const STORAGE_KEY = 'pos_notification_history';
 const MAX_ITEMS = 30;
 
+const PAGE_LABELS = [
+  ['/pos', 'Kasir (POS)'],
+  ['/history', 'Riwayat Transaksi'],
+  ['/inventory/transfers', 'Transfer Stok'],
+  ['/inventory/mutations', 'Mutasi Stok'],
+  ['/inventory/incoming', 'Stok Masuk'],
+  ['/inventory/outgoing', 'Stok Keluar'],
+  ['/inventory/opname', 'Stok Opname'],
+  ['/inventory/barcodes', 'Cetak Barcode'],
+  ['/inventory', 'Stok Produk'],
+  ['/products', 'Produk'],
+  ['/customers', 'Pelanggan'],
+  ['/closing', 'Closing Kasir'],
+  ['/finance', 'Keuangan'],
+  ['/expenses', 'Pengeluaran'],
+  ['/reports', 'Laporan'],
+  ['/dashboard', 'Dashboard'],
+  ['/settings', 'Pengaturan'],
+  ['/store-settings', 'Pengaturan Toko'],
+  ['/users', 'Pengguna'],
+  ['/promotions', 'Promosi'],
+  ['/commissions', 'Komisi'],
+  ['/profile', 'Akun Saya'],
+];
+
+function pageLabel(pathname) {
+  const path = String(pathname || '');
+  const hit = PAGE_LABELS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));
+  return hit ? hit[1] : '';
+}
+
+const ACTION_LABELS = {
+  POST: 'Data dibuat atau dikirim',
+  PUT: 'Data diperbarui',
+  PATCH: 'Data diperbarui',
+  DELETE: 'Data dihapus',
+};
+
+function actionLabel(method) {
+  return ACTION_LABELS[String(method || '').toUpperCase()] || '';
+}
+
 function formatWibTime(timestamp) {
   try {
     return new Intl.DateTimeFormat('id-ID', {
@@ -53,6 +95,7 @@ function appendNotificationHistory(entry, storage) {
       id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
       type,
       message,
+      source: String(entry?.source || '').trim(),
       createdAt: now,
       timeLabel: formatWibTime(now),
       read: false,
@@ -90,6 +133,8 @@ module.exports = {
   STORAGE_KEY,
   MAX_ITEMS,
   formatWibTime,
+  pageLabel,
+  actionLabel,
   readNotificationHistory,
   appendNotificationHistory,
   markAllNotificationsRead,

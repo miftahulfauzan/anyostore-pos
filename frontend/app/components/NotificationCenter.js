@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Info, LoaderCircle, X, XCircle } from 'lucide-react';
 import { isExpectedRequestAbort } from './fetch-error-policy.cjs';
-import { appendNotificationHistory } from './notification-history.cjs';
+import { actionLabel, appendNotificationHistory, pageLabel } from './notification-history.cjs';
 
 const ERROR_WORDS = /gagal|error|kesalahan|tidak dapat|tidak valid|wajib|pilih minimal|maksimal|ditolak|habis|kurang|token/i;
 const SUCCESS_WORDS = /berhasil|tersimpan|disimpan|dibuat|diperbarui|ditambahkan|dibuka|ditutup|disetujui|dibayar|selesai/i;
@@ -49,6 +49,7 @@ export default function NotificationCenter() {
   const exitTimer = useRef(null);
   const successTimer = useRef(null);
   const lastNotice = useRef({ message: '', at: 0 });
+  const lastMutation = useRef('');
 
   const clearTimers = useCallback(() => {
     window.clearTimeout(dismissTimer.current);
@@ -74,7 +75,7 @@ export default function NotificationCenter() {
     if (type !== 'loading' && lastNotice.current.message === cleanMessage && now - lastNotice.current.at < 900) return;
     if (type !== 'loading') {
       lastNotice.current = { message: cleanMessage, at: now };
-      appendNotificationHistory({ type, message: cleanMessage, createdAt: now });
+      appendNotificationHistory({ type, message: cleanMessage, source: pageLabel(window.location.pathname), createdAt: now });
     }
 
     if (isCompactPosRoute() && (type === 'loading' || type === 'success')) {
@@ -134,6 +135,7 @@ export default function NotificationCenter() {
       if (isMutation) {
         window.clearTimeout(successTimer.current);
         pendingRequests.current.add(requestId);
+        lastMutation.current = actionLabel(method);
         show('loading', 'Sedang memproses data…');
       }
 
@@ -186,7 +188,7 @@ export default function NotificationCenter() {
           if (completedSuccessfully && pendingRequests.current.size === 0) {
             successTimer.current = window.setTimeout(() => {
               if (inlineMessageAt.current <= startedAt && lastNotice.current.at <= startedAt + 50) {
-                show('success', 'Proses berhasil diselesaikan.');
+                show('success', lastMutation.current ? `Proses berhasil. ${lastMutation.current}.` : 'Proses berhasil diselesaikan.');
               }
             }, 320);
           }
