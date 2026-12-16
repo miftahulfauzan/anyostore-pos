@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -118,21 +119,142 @@ Color taskBorder(BuildContext context) =>
         ? kTaskDarkBorder
         : kTaskBorder;
 
-/// Entrance: fade + slide-up halus (Corporate motion). Delay untuk stagger.
-class Entrance extends StatelessWidget {
+// Motion tokens: ease-out, durasi 200-300 ms, press 0.96 + spring.
+const kMotionFast = Duration(milliseconds: 140);
+const kMotionBase = Duration(milliseconds: 220);
+const kMotionSlow = Duration(milliseconds: 300);
+const Curve kMotionEaseOut = Curves.easeOutCubic;
+const Curve kMotionSpring = Curves.easeOutBack;
+
+/// Entrance: fade + slide-up halus (ease-out). Delay untuk stagger (mis. 50 ms/item).
+class Entrance extends StatefulWidget {
   const Entrance(
       {super.key,
       required this.child,
       this.delay = Duration.zero,
-      this.duration = const Duration(milliseconds: 1),
-      this.offset = 0});
+      this.duration = kMotionBase,
+      this.offset = 10});
   final Widget child;
   final Duration delay;
   final Duration duration;
   final double offset;
 
   @override
-  Widget build(BuildContext context) => child;
+  State<Entrance> createState() => _EntranceState();
+}
+
+class _EntranceState extends State<Entrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curved;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _curved = CurvedAnimation(parent: _controller, curve: kMotionEaseOut);
+    if (widget.delay <= Duration.zero) {
+      _controller.forward();
+    } else {
+      _timer = Timer(widget.delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return AnimatedBuilder(
+      animation: _curved,
+      builder: (context, child) {
+        final t = _curved.value;
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, widget.offset * (1 - t)),
+            child: child,
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// PressScale: efek tekan 0.96 + spring saat dilepas tanpa mengganggu gesture InkWell/scroll.
+class PressScale extends StatefulWidget {
+  const PressScale({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.pressedScale = 0.96,
+  });
+
+  final Widget child;
+  final bool enabled;
+  final double pressedScale;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 90),
+      reverseDuration: kMotionBase,
+    );
+    _scale = Tween<double>(begin: 1.0, end: widget.pressedScale).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: kMotionEaseOut,
+        reverseCurve: kMotionSpring,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled || MediaQuery.disableAnimationsOf(context)) {
+      return widget.child;
+    }
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _controller.forward(),
+      onPointerUp: (_) => _controller.reverse(),
+      onPointerCancel: (_) => _controller.reverse(),
+      child: AnimatedBuilder(
+        animation: _scale,
+        builder: (context, child) => Transform.scale(
+          scale: _scale.value,
+          child: child,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 class DashboardCountUp extends StatelessWidget {
@@ -215,7 +337,8 @@ class PillTabs extends StatelessWidget {
   Widget _pill(BuildContext context,
       ({String value, IconData icon, String label}) t, bool centered) {
     final active = t.value == selected;
-    return AnimatedContainer(
+    return PressScale(
+      child: AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeInOutCubic,
       decoration: BoxDecoration(
@@ -263,6 +386,7 @@ class PillTabs extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -405,16 +529,22 @@ class GlassCard extends StatelessWidget {
       child: height == null ? inner : SizedBox(height: height, child: inner),
     );
     if (!frosted) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: card,
+      return PressScale(
+        enabled: onTap != null,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: card,
+        ),
       );
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: card,
+    return PressScale(
+      enabled: onTap != null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: card,
+        ),
       ),
     );
   }
@@ -482,39 +612,41 @@ class GlassNavBar extends StatelessWidget {
     final active = current == i;
     final idleColor = dark ? const Color(0xffE2E8F0) : kTaskSecondary;
     final activeColor = Theme.of(context).colorScheme.onPrimary;
-    return Semantics(
-      label: item.label,
-      button: true,
-      selected: active,
-      child: InkWell(
-        onTap: () => onSelect(i),
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-          decoration: BoxDecoration(
-            color: active
-                ? Theme.of(context).colorScheme.primary
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(active ? item.activeIcon : item.icon,
-                  size: 20, color: active ? activeColor : idleColor),
-              const SizedBox(height: 1),
-              Text(item.label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: TaskTypography.micro,
-                      height: 1.15,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                      color: active ? activeColor : idleColor)),
-            ],
+    return PressScale(
+      child: Semantics(
+        label: item.label,
+        button: true,
+        selected: active,
+        child: InkWell(
+          onTap: () => onSelect(i),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            decoration: BoxDecoration(
+              color: active
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(active ? item.activeIcon : item.icon,
+                    size: 20, color: active ? activeColor : idleColor),
+                const SizedBox(height: 1),
+                Text(item.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: TaskTypography.micro,
+                        height: 1.15,
+                        fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                        color: active ? activeColor : idleColor)),
+              ],
+            ),
           ),
         ),
       ),

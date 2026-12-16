@@ -299,6 +299,7 @@ class _AppSelectFieldState<T> extends State<AppSelectField<T>> {
         top: top,
         width: width,
         height: menuHeight,
+        openAbove: openAbove,
         items: widget.items,
         selectedValue: selectedValue,
         darkMenu: widget.darkMenu,
@@ -384,18 +385,21 @@ class _AppSelectFieldState<T> extends State<AppSelectField<T>> {
       );
     }
 
-    return Semantics(
-      button: true,
+    return PressScale(
       enabled: !disabled,
-      label: widget.decoration?.labelText,
-      child: Opacity(
-        opacity: disabled ? .6 : 1,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: disabled ? null : _open,
-            borderRadius: BorderRadius.circular(12),
-            child: field,
+      child: Semantics(
+        button: true,
+        enabled: !disabled,
+        label: widget.decoration?.labelText,
+        child: Opacity(
+          opacity: disabled ? .6 : 1,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: disabled ? null : _open,
+              borderRadius: BorderRadius.circular(12),
+              child: field,
+            ),
           ),
         ),
       ),
@@ -409,6 +413,7 @@ class _AppSelectOverlay<T> extends StatelessWidget {
     required this.top,
     required this.width,
     required this.height,
+    required this.openAbove,
     required this.items,
     required this.selectedValue,
     required this.darkMenu,
@@ -421,6 +426,7 @@ class _AppSelectOverlay<T> extends StatelessWidget {
   final double top;
   final double width;
   final double height;
+  final bool openAbove;
   final List<DropdownMenuItem<T>> items;
   final T? selectedValue;
   final bool darkMenu;
@@ -475,12 +481,13 @@ class _AppSelectOverlay<T> extends StatelessWidget {
     if (animate) {
       content = TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
+        duration: kMotionBase,
+        curve: kMotionEaseOut,
         builder: (context, value, child) => Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, -4 * (1 - value)),
+          opacity: value.clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: 0.92 + (0.08 * value),
+            alignment: openAbove ? Alignment.bottomCenter : Alignment.topCenter,
             child: child,
           ),
         ),
@@ -659,20 +666,23 @@ class AppListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: margin,
-        child: Material(
-          color: tint ?? taskSurface(context),
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            onTap: onTap,
+        child: PressScale(
+          enabled: onTap != null,
+          child: Material(
+            color: tint ?? taskSurface(context),
             borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(9, 8, 6, 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: taskBorder(context)),
-                borderRadius: BorderRadius.circular(12),
-                color: tint,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(9, 8, 6, 8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: taskBorder(context)),
+                  borderRadius: BorderRadius.circular(12),
+                  color: tint,
+                ),
+                child: child,
               ),
-              child: child,
             ),
           ),
         ),
