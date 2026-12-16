@@ -21,3 +21,8 @@ test('dark login uses a readable surface and theme-aware mode buttons', () => {
   assert.match(login, /className={`login-mode-button\$\{mode === 'password' \? ' selected' : ''\}`}/);
   assert.doesNotMatch(login, /const modeButton = \(active\) =>/);
 });
+
+test('login submit and mode toggle buttons center icons inline with labels', () => {
+  assert.match(css, /\.login > button\[type="submit"\]\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
+  assert.match(css, /\.login \.login-mode-button\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
+});

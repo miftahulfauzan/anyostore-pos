@@ -1489,39 +1489,59 @@ a, .photo-upload { color:var(--expressive-secondary); }
 .login-logo {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 10px;
-  color: #111827;
-  font-size: 16px;
-  font-weight: 850;
-  letter-spacing: -.035em;
+  gap: 10px;
+  margin-bottom: 0;
+  color: #0f172a;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.015em;
 }
 .login-logo span {
   display: grid;
-  width: 31px;
-  height: 31px;
+  width: 32px;
+  height: 32px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 9px;
   background: #1e3a5f;
   color: #fff;
-  box-shadow: 3px 3px 0 #2563eb;
+  font-weight: 800;
 }
 .login {
   display: grid;
-  width: min(100%, 420px);
+  width: min(100%, 410px);
   justify-self: center;
-  gap: 18px;
+  gap: 16px;
   padding: 28px;
+  background: var(--card, #ffffff);
   border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  box-shadow: 8px 9px 0 #dbeafe, 0 14px 38px rgba(15,23,42,.09);
+  border-radius: 16px;
+  box-shadow: none;
 }
-.login h2 { margin: 5px 0 7px; font-size: 22px; letter-spacing: -.04em; }
-.login label { color: #334155; font-size: 11px; }
-.login input { border-radius: 4px; }
-.login .login-remember { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; cursor: pointer; }
+.login h2 { margin: 4px 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -.015em; line-height: 1.2; }
+.login p.muted { margin: 0; font-size: var(--fs-sm, 13px); line-height: 1.45; }
+.login label { color: #334155; font-size: 12px; font-weight: 600; }
+.login input:not([type="checkbox"]) { min-height: 44px; padding: 10px 12px; border-radius: 12px; }
+.login .login-remember { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0; cursor: pointer; font-weight: 600; }
 .login .login-remember input[type="checkbox"] { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--primary); }
-.login button { width: 100%; min-height: 42px; border-radius: 4px; }
+.login > button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 18px;
+  border: 1px solid var(--action-bg, #1e3a5f);
+  border-radius: 14px;
+  background: var(--action-bg, #1e3a5f);
+  color: #ffffff;
+  font-size: var(--fs-md, 14px);
+  font-weight: 700;
+}
+.login > button[type="submit"]:hover:not(:disabled) {
+  background: var(--action-bg-hover, #16304f);
+  border-color: var(--action-bg-hover, #16304f);
+}
 
 @media (max-width: 900px) {
   .app-shell { display: block; }
@@ -4854,9 +4874,36 @@ html[data-theme] .sidebar .side-nav a.active { background: var(--expressive-prim
 }
 
 /* Dark mode: POS and login use the same solid denim workbench. */
-.login-mode-switch { display: flex; gap: 6px; margin-bottom: 6px; }
-.login-mode-button { flex: 1; min-height: 44px; border: 1px solid var(--border); border-radius: .55rem; background: var(--card); color: var(--foreground); cursor: pointer; }
-.login-mode-button.selected { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+.login-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 0;
+}
+.login .login-mode-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  font-size: var(--fs-sm, 13px);
+  font-weight: 700;
+  cursor: pointer;
+}
+.login .login-mode-button:hover:not(.selected) {
+  background: var(--muted, #f1f5f9);
+}
+.login .login-mode-button.selected {
+  border-color: var(--action-bg, #1e3a5f);
+  background: var(--action-bg, #1e3a5f);
+  color: #ffffff;
+}
 
 .dark .pos-standalone {
   background: var(--background);
