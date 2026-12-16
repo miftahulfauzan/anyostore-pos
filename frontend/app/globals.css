@@ -228,15 +228,18 @@ th { color: #526057; font-size: .78rem; text-transform: uppercase; letter-spacin
 @media (max-width: 480px) { .metrics-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
-/* Motion identity — Premium (elegant, minimal). Easing: cubic-bezier(.4,0,.2,1) */
-@keyframes m-fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes m-modal-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+/* Motion identity — ease-out + spring press + button origin. */
+@keyframes m-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes m-modal-in {
+  from { opacity: 0; transform: translate3d(var(--m-origin-dx, 0px), var(--m-origin-dy, 12px), 0) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes m-check-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
-.m-fade-up { animation: m-fade-up .45s cubic-bezier(.4,0,.2,1) both; }
-.m-modal-in { animation: m-modal-in .3s cubic-bezier(.4,0,.2,1); }
-.m-check-pop { animation: m-check-pop .35s cubic-bezier(.4,0,.2,1); }
-.m-press { transition: transform .15s cubic-bezier(.4,0,.2,1); }
-.m-press:active { transform: scale(.97); }
+.m-fade-up { animation: m-fade-up var(--motion-base, 220ms) var(--ease-standard, ease-out) both; }
+.m-modal-in { animation: m-modal-in var(--motion-base, 220ms) var(--ease-emphasized, ease-out) both; }
+.m-check-pop { animation: m-check-pop var(--motion-slow, 300ms) var(--ease-spring, cubic-bezier(.34, 1.56, .64, 1)) both; }
+.m-press { transition: transform var(--motion-base, 220ms) var(--ease-spring, cubic-bezier(.34, 1.56, .64, 1)); }
+.m-press:active { transform: scale(.96); transition-duration: 90ms; transition-timing-function: ease-out; }
 
 /* Expressive design language: pink primary, blue secondary, navy navigation. */
 body, .workspace, .pos-workspace { background:#f8fafc; color:#111827; }
@@ -8967,10 +8970,11 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
 :root {
   --motion-fast: 140ms;
   --motion-base: 220ms;
-  --motion-slow: 320ms;
+  --motion-slow: 300ms;
   --motion-draw: 620ms;
   --ease-standard: cubic-bezier(.2, .8, .2, 1);
   --ease-emphasized: cubic-bezier(.2, .9, .15, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
 }
 
 @keyframes m-page-in {
@@ -8989,6 +8993,14 @@ html[data-theme] .app-main .tabs button:not(.active):hover {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+@keyframes m-origin-pop {
+  from { opacity: 0; transform: scale(.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes m-sheet-up {
+  from { opacity: 0; transform: translateY(20px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
 
 /* Transisi halaman (konten admin). PWA standalone memakai durasi lebih pendek. */
 html[data-motion="full"] .app-content.m-page {
@@ -9000,15 +9012,24 @@ html[data-motion="full"] .app-content.m-page {
   }
 }
 
-/* Panel masuk bergantian: maksimal enam panel pertama per induk. */
+/* Panel & kartu ringkasan masuk bergantian: stagger 50 ms per item (maks 6). */
 html[data-motion="full"] .app-content .panel {
   animation: m-fade-up var(--motion-base) var(--ease-standard) both;
 }
-html[data-motion="full"] .app-content .panel:nth-of-type(2) { animation-delay: 40ms; }
-html[data-motion="full"] .app-content .panel:nth-of-type(3) { animation-delay: 80ms; }
-html[data-motion="full"] .app-content .panel:nth-of-type(4) { animation-delay: 120ms; }
-html[data-motion="full"] .app-content .panel:nth-of-type(5) { animation-delay: 160ms; }
-html[data-motion="full"] .app-content .panel:nth-of-type(6) { animation-delay: 200ms; }
+html[data-motion="full"] .app-content .panel:nth-of-type(2) { animation-delay: 50ms; }
+html[data-motion="full"] .app-content .panel:nth-of-type(3) { animation-delay: 100ms; }
+html[data-motion="full"] .app-content .panel:nth-of-type(4) { animation-delay: 150ms; }
+html[data-motion="full"] .app-content .panel:nth-of-type(5) { animation-delay: 200ms; }
+html[data-motion="full"] .app-content .panel:nth-of-type(6) { animation-delay: 250ms; }
+
+html[data-motion="full"] .app-content .metrics-grid > .metric-card {
+  animation: m-fade-up var(--motion-base) var(--ease-standard) both;
+}
+html[data-motion="full"] .app-content .metrics-grid > .metric-card:nth-child(2) { animation-delay: 50ms; }
+html[data-motion="full"] .app-content .metrics-grid > .metric-card:nth-child(3) { animation-delay: 100ms; }
+html[data-motion="full"] .app-content .metrics-grid > .metric-card:nth-child(4) { animation-delay: 150ms; }
+html[data-motion="full"] .app-content .metrics-grid > .metric-card:nth-child(5) { animation-delay: 200ms; }
+html[data-motion="full"] .app-content .metrics-grid > .metric-card:nth-child(6) { animation-delay: 250ms; }
 
 /* Baris tabel: hanya dua belas baris pertama yang dianimasikan. */
 html[data-motion="full"] .app-content table tbody tr {
@@ -9032,10 +9053,86 @@ html[data-motion="full"] .sidebar .nav-subgroup-items {
   animation: m-fade-up 180ms var(--ease-standard) both;
 }
 
-/* Chip periode: tekanan kecil saat ditekan. */
+/* Popover, dropdown, sheet, dan modal muncul dari tombol pemicu (origin). */
+html[data-motion="full"] .branch-switcher-backdrop,
+html[data-motion="full"] .header-actions-sheet-backdrop,
+html[data-motion="full"] .modal-backdrop,
+html[data-motion="full"] .quantity-dialog-backdrop,
+html[data-motion="full"] .pos-variant-modal-backdrop,
+html[data-motion="full"] .pos-drafts-backdrop,
+html[data-motion="full"] .pos-price-dialog-backdrop,
+html[data-motion="full"] .pos-payment-sheet-backdrop,
+html[data-motion="full"] .link-settings-modal-backdrop {
+  animation: m-fade-in var(--motion-fast) ease-out both;
+}
+
+html[data-motion="full"] .branch-switcher-panel,
+html[data-motion="full"] .notification-history-popover {
+  transform-origin: top right;
+  animation: m-origin-pop var(--motion-base) var(--ease-emphasized) both;
+}
+@media (max-width: 520px) {
+  html[data-motion="full"] .notification-history-popover {
+    transform-origin: calc(100% - 28px) -8px;
+  }
+}
+
+html[data-motion="full"] .users-more-menu,
+html[data-motion="full"] .cart-line-menu-popover {
+  transform-origin: top right;
+  animation: m-origin-pop var(--motion-fast) var(--ease-emphasized) both;
+}
+html[data-motion="full"] .users-more-menu.is-up {
+  transform-origin: bottom right;
+}
+
+html[data-motion="full"] .header-actions-sheet-panel,
+html[data-motion="full"] .pos-payment-sheet {
+  transform-origin: bottom center;
+  animation: m-sheet-up var(--motion-base) var(--ease-emphasized) both;
+}
+
+html[data-motion="full"] .modal-card:not(.users-modal-card),
+html[data-motion="full"] .quantity-dialog,
+html[data-motion="full"] .pos-variant-modal,
+html[data-motion="full"] .pos-print-modal,
+html[data-motion="full"] .pos-drafts-dialog,
+html[data-motion="full"] .pos-price-dialog,
+html[data-motion="full"] .opname-review-dialog,
+html[data-motion="full"] .barcode-print-dialog,
+html[data-motion="full"] .link-settings-create-modal {
+  animation: m-modal-in var(--motion-base) var(--ease-emphasized) both;
+}
+
+/* Item di dalam sheet / popover / opsi cabang masuk bertahap (stagger <= 50 ms). */
+html[data-motion="full"] .header-actions-sheet-body > *,
+html[data-motion="full"] .branch-switcher-options > button,
+html[data-motion="full"] .notification-history-list > li {
+  animation: m-row-in 200ms var(--ease-standard) both;
+}
+html[data-motion="full"] .header-actions-sheet-body > *:nth-child(2) { animation-delay: 50ms; }
+html[data-motion="full"] .header-actions-sheet-body > *:nth-child(3) { animation-delay: 100ms; }
+html[data-motion="full"] .header-actions-sheet-body > *:nth-child(4) { animation-delay: 150ms; }
+html[data-motion="full"] .header-actions-sheet-body > *:nth-child(5) { animation-delay: 200ms; }
+html[data-motion="full"] .header-actions-sheet-body > *:nth-child(6) { animation-delay: 250ms; }
+
+html[data-motion="full"] .branch-switcher-options > button:nth-child(2),
+html[data-motion="full"] .notification-history-list > li:nth-child(2) { animation-delay: 35ms; }
+html[data-motion="full"] .branch-switcher-options > button:nth-child(3),
+html[data-motion="full"] .notification-history-list > li:nth-child(3) { animation-delay: 70ms; }
+html[data-motion="full"] .branch-switcher-options > button:nth-child(4),
+html[data-motion="full"] .notification-history-list > li:nth-child(4) { animation-delay: 105ms; }
+html[data-motion="full"] .branch-switcher-options > button:nth-child(5),
+html[data-motion="full"] .notification-history-list > li:nth-child(5) { animation-delay: 140ms; }
+html[data-motion="full"] .branch-switcher-options > button:nth-child(6),
+html[data-motion="full"] .notification-history-list > li:nth-child(6) { animation-delay: 175ms; }
+html[data-motion="full"] .branch-switcher-options > button:nth-child(n + 7),
+html[data-motion="full"] .notification-history-list > li:nth-child(n + 7) { animation: none; }
+
+/* Press feedback: 0.96 + spring saat dilepas. */
 .period-chip,
 .date-range-presets button {
-  transition: transform var(--motion-fast) var(--ease-standard),
+  transition: transform var(--motion-base) var(--ease-spring),
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
@@ -9043,6 +9140,42 @@ html[data-motion="full"] .sidebar .nav-subgroup-items {
 .period-chip:active,
 .date-range-presets button:active {
   transform: scale(.96);
+  transition-duration: 90ms, var(--motion-fast), var(--motion-fast), var(--motion-fast);
+  transition-timing-function: ease-out, var(--ease-standard), var(--ease-standard), var(--ease-standard);
+}
+
+html[data-motion="full"] .app-content :is(button, .button-link):not(:disabled):not(.period-chip):not(.branch-switcher-backdrop):not(.header-actions-sheet-backdrop):not(.sidebar-backdrop),
+html[data-motion="full"] .header-actions :is(.branch-switcher-trigger, .theme-toggle, .header-actions-menu, .notification-history-trigger, .header-action-links > button, .header-action-links > .button-link),
+html[data-motion="full"] .header-actions-sheet-body > :is(button, .button-link),
+html[data-motion="full"] .header-actions-sheet-theme,
+html[data-motion="full"] .header-actions-sheet-close,
+html[data-motion="full"] .branch-switcher-options > button:not(:disabled),
+html[data-motion="full"] .branch-switcher-close,
+html[data-motion="full"] .modal-card button:not(:disabled),
+html[data-motion="full"] .quantity-dialog button:not(:disabled),
+html[data-motion="full"] .pos-standalone-header :is(a, button):not(:disabled),
+html[data-motion="full"] .pos-workspace button:not(:disabled):not(.pos-variant-modal-backdrop),
+html[data-motion="full"] .sidebar :is(a, button):not(:disabled):not(.sidebar-backdrop) {
+  transition-property: transform, background-color, border-color, color, box-shadow;
+  transition-duration: var(--motion-base), var(--motion-fast), var(--motion-fast), var(--motion-fast), var(--motion-fast);
+  transition-timing-function: var(--ease-spring), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard);
+}
+
+html[data-motion="full"] .app-content :is(button, .button-link):not(:disabled):not(.period-chip):not(.branch-switcher-backdrop):not(.header-actions-sheet-backdrop):not(.sidebar-backdrop):active,
+html[data-motion="full"] .header-actions :is(.branch-switcher-trigger, .theme-toggle, .header-actions-menu, .notification-history-trigger, .header-action-links > button, .header-action-links > .button-link):active,
+html[data-motion="full"] .header-actions-sheet-body > :is(button, .button-link):active,
+html[data-motion="full"] .header-actions-sheet-theme:active,
+html[data-motion="full"] .header-actions-sheet-close:active,
+html[data-motion="full"] .branch-switcher-options > button:not(:disabled):active,
+html[data-motion="full"] .branch-switcher-close:active,
+html[data-motion="full"] .modal-card button:not(:disabled):active,
+html[data-motion="full"] .quantity-dialog button:not(:disabled):active,
+html[data-motion="full"] .pos-standalone-header :is(a, button):not(:disabled):active,
+html[data-motion="full"] .pos-workspace button:not(:disabled):not(.pos-variant-modal-backdrop):active,
+html[data-motion="full"] .sidebar :is(a, button):not(:disabled):not(.sidebar-backdrop):active {
+  transform: scale(.96);
+  transition-duration: 90ms, var(--motion-fast), var(--motion-fast), var(--motion-fast), var(--motion-fast);
+  transition-timing-function: ease-out, var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard);
 }
 
 /* Bar komposisi pcs (dipakai halaman komisi). */
@@ -9064,9 +9197,26 @@ html[data-motion="full"] .m-compose-fill {
 /* Mode Sederhana: hanya fade singkat, tanpa pergerakan. */
 html[data-motion="reduced"] .app-content.m-page,
 html[data-motion="reduced"] .app-content .panel,
+html[data-motion="reduced"] .app-content .metrics-grid > .metric-card,
 html[data-motion="reduced"] .app-content table tbody tr,
-html[data-motion="reduced"] .sidebar .nav-subgroup-items {
+html[data-motion="reduced"] .sidebar .nav-subgroup-items,
+html[data-motion="reduced"] .branch-switcher-panel,
+html[data-motion="reduced"] .notification-history-popover,
+html[data-motion="reduced"] .header-actions-sheet-panel,
+html[data-motion="reduced"] .pos-payment-sheet,
+html[data-motion="reduced"] .users-more-menu,
+html[data-motion="reduced"] .cart-line-menu-popover,
+html[data-motion="reduced"] .modal-card:not(.users-modal-card),
+html[data-motion="reduced"] .quantity-dialog,
+html[data-motion="reduced"] .pos-variant-modal,
+html[data-motion="reduced"] .pos-print-modal,
+html[data-motion="reduced"] .pos-drafts-dialog,
+html[data-motion="reduced"] .pos-price-dialog,
+html[data-motion="reduced"] .opname-review-dialog,
+html[data-motion="reduced"] .barcode-print-dialog,
+html[data-motion="reduced"] .link-settings-create-modal {
   animation: m-fade-in 120ms linear both;
+  transform-origin: center;
 }
 html[data-motion="reduced"] .m-compose-fill { animation: none; }
 
@@ -9076,7 +9226,27 @@ html[data-motion="off"] .app-content *::before,
 html[data-motion="off"] .app-content *::after,
 html[data-motion="off"] .sidebar *,
 html[data-motion="off"] .period-chip,
-html[data-motion="off"] .date-range-presets button {
+html[data-motion="off"] .date-range-presets button,
+html[data-motion="off"] .branch-switcher-panel,
+html[data-motion="off"] .branch-switcher-panel *,
+html[data-motion="off"] .branch-switcher-backdrop,
+html[data-motion="off"] .notification-history-popover,
+html[data-motion="off"] .notification-history-popover *,
+html[data-motion="off"] .header-actions-sheet *,
+html[data-motion="off"] .modal-backdrop,
+html[data-motion="off"] .modal-backdrop *,
+html[data-motion="off"] .quantity-dialog-backdrop,
+html[data-motion="off"] .quantity-dialog-backdrop *,
+html[data-motion="off"] .pos-standalone-header *,
+html[data-motion="off"] .pos-workspace *,
+html[data-motion="off"] .pos-variant-modal-backdrop,
+html[data-motion="off"] .pos-variant-modal-backdrop *,
+html[data-motion="off"] .pos-drafts-backdrop,
+html[data-motion="off"] .pos-drafts-backdrop *,
+html[data-motion="off"] .pos-price-dialog-backdrop,
+html[data-motion="off"] .pos-price-dialog-backdrop *,
+html[data-motion="off"] .pos-payment-sheet-backdrop,
+html[data-motion="off"] .pos-payment-sheet-backdrop * {
   animation: none !important;
   transition: none !important;
 }

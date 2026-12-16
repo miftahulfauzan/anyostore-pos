@@ -79,13 +79,16 @@ export default function BranchSwitcher() {
       const rect = trigger.current?.getBoundingClientRect();
       if (!rect || !window.matchMedia('(min-width: 821px)').matches) { setPanelStyle(null); return; }
       const width = Math.min(360, window.innerWidth - 32);
+      const left = Math.round(Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16)));
+      const originX = Math.round(Math.max(16, Math.min(width - 16, rect.left + rect.width / 2 - left)));
       setPanelStyle({
         position: 'fixed',
         top: Math.round(rect.bottom + 8),
-        left: Math.round(Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16))),
+        left,
         right: 'auto',
         width,
         maxHeight: `min(70vh, ${Math.max(240, window.innerHeight - rect.bottom - 24)}px)`,
+        transformOrigin: `${originX}px -8px`,
       });
     };
     update();

@@ -22,7 +22,7 @@ function keyframe(name) {
 }
 
 test('token gerak dan tiga mode tersedia di CSS', () => {
-  for (const token of ['--motion-fast', '--motion-base', '--motion-slow', '--motion-draw', '--ease-standard', '--ease-emphasized']) {
+  for (const token of ['--motion-fast', '--motion-base', '--motion-slow', '--motion-draw', '--ease-standard', '--ease-emphasized', '--ease-spring']) {
     assert.match(css, new RegExp(`${token}:`), `token ${token} harus didefinisikan`);
   }
   assert.match(css, /html\[data-motion="full"\] \.app-content\.m-page\s*\{[^}]*animation:\s*m-page-in/s);
@@ -31,7 +31,7 @@ test('token gerak dan tiga mode tersedia di CSS', () => {
 });
 
 test('animasi hanya memakai transform dan opacity (tanpa properti layout)', () => {
-  for (const name of ['m-page-in', 'm-row-in', 'm-fade-in', 'm-bar-grow']) {
+  for (const name of ['m-page-in', 'm-row-in', 'm-fade-in', 'm-bar-grow', 'm-origin-pop', 'm-sheet-up', 'm-modal-in']) {
     const block = keyframe(name);
     assert.doesNotMatch(block, /(^|\s)(width|height|top|left|right|bottom|margin|padding|filter|backdrop-filter)\s*:/m,
       `keyframe ${name} tidak boleh menganimasikan properti layout`);
@@ -111,4 +111,16 @@ test('angka ringkasan berubah memberi pop singkat, bukan animasi terus-menerus',
   assert.match(animatedValue, /m-animated-value/);
   assert.match(css, /@keyframes m-pop/);
   assert.match(css, /html\[data-motion="full"\] \.m-animated-value\.is-bumped/);
+});
+
+test('stagger 50 ms, tekan 0.96 + spring, dan origin dari tombol aktif di mode penuh', () => {
+  assert.match(css, /\.panel:nth-of-type\(2\)\s*\{\s*animation-delay:\s*50ms;/);
+  assert.match(css, /transform:\s*scale\(\.96\)/);
+  assert.match(css, /var\(--ease-spring\)/);
+  assert.match(css, /html\[data-motion="full"\] \.branch-switcher-panel,[\s\S]*?transform-origin:\s*top right;/);
+  assert.match(css, /--m-origin-dx/);
+  const provider = read('app/components/AppStateProvider.js');
+  const switcher = read('app/components/BranchSwitcher.js');
+  assert.match(provider, /--m-origin-dx/);
+  assert.match(switcher, /transformOrigin:/);
 });

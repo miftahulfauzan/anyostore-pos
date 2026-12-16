@@ -73,6 +73,35 @@ export default function AppStateProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const updateOrigin = (target) => {
+      const trigger = target?.closest?.('button, a, [role="button"]');
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      if (!rect.width && !rect.height) return;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const vx = window.innerWidth / 2;
+      const vy = window.innerHeight / 2;
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const dx = Math.round(clamp((cx - vx) * 0.28, -120, 120));
+      const dy = Math.round(clamp((cy - vy) * 0.28, -90, 90));
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--m-origin-dx', `${dx}px`);
+      rootStyle.setProperty('--m-origin-dy', `${dy}px`);
+    };
+    const onPointerDown = (event) => updateOrigin(event.target);
+    const onKeyDown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') updateOrigin(event.target);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
+
+  useEffect(() => {
     if (session.user?.role !== 'owner') return undefined;
     function syncActiveBranch(event) {
       if (event.key !== 'pos_active_branch_id' && event.key !== null) return;
