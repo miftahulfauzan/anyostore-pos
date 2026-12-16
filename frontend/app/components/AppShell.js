@@ -32,6 +32,7 @@ import {
   Tags,
   User,
   Users,
+  Video,
   WalletCards,
   X,
 } from 'lucide-react';
@@ -88,6 +89,7 @@ const navigation = [
       { href: '/reseller-orders', label: 'Pesanan Reseller', icon: PackageSearch, roles: ['owner', 'manager', 'admin'] },
       { href: '/customers', label: 'Pelanggan', icon: Users, roles: ['owner', 'manager', 'admin'] },
       { href: '/promotions', label: 'Promo & Diskon', icon: Tags, roles: ['owner', 'manager', 'admin'] },
+      { href: '/tiktok', label: 'TikTok Studio', icon: Video, roles: ['owner', 'manager', 'admin'], matchSubpaths: true },
       { href: '/reports/tax', label: 'Laporan Pajak', icon: Receipt, roles: ['owner'] },
     ],
   },
