@@ -12413,6 +12413,13 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 }
 
 /* Riwayat Transaksi: detail ringkas 1 layar di PWA + ikon pada tombol */
+/* Jangan perangkap modal detail riwayat (position:fixed) di dalam transform animasi .m-page */
+html[data-motion="full"] .app-content.m-page:has(.history-detail-panel),
+html[data-motion="reduced"] .app-content.m-page:has(.history-detail-panel) {
+  animation: none !important;
+  transform: none !important;
+}
+
 .history-detail-panel {
   gap: 10px !important;
   padding: 14px !important;
@@ -12483,10 +12490,6 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   padding: 10px 12px !important;
   gap: 6px !important;
   border-radius: 12px !important;
-}
-.history-items-list {
-  max-height: 150px;
-  overflow-y: auto;
 }
 .history-inline-edit {
   display: grid !important;

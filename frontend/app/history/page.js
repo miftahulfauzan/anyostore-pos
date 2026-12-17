@@ -382,7 +382,7 @@ export default function HistoryPage() {
 
         {/* RIGHT DETAIL — desktop sidebar / mobile full-screen modal */}
         {selected && (
-          <div onClick={isMobile ? () => setSelected(null) : undefined} style={isMobile ? { position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', zIndex: 100, overflow: 'auto', padding: 12, WebkitOverflowScrolling: 'touch' } : { position: 'sticky', top: '1rem', display: 'grid', gap: '1rem' }}>
+          <div onClick={isMobile ? () => setSelected(null) : undefined} style={isMobile ? { position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', zIndex: 100, overflow: 'auto', padding: 'max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom))', WebkitOverflowScrolling: 'touch' } : { position: 'sticky', top: '1rem', display: 'grid', gap: '1rem' }}>
             <div ref={detailRef} tabIndex={-1} role={isMobile ? 'dialog' : undefined} aria-modal={isMobile ? 'true' : undefined} aria-labelledby={isMobile ? 'transaction-detail-title' : undefined} onClick={(e) => e.stopPropagation()} style={isMobile ? { maxWidth: 720, margin: '0 auto', display: 'grid', gap: '1rem' } : { display: 'grid', gap: '1rem' }}>
               <section className="panel history-detail-panel">
                 <div className="section-heading history-detail-head">
