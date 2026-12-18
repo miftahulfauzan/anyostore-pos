@@ -8,7 +8,8 @@ const mutationPage = readFileSync(resolve(root, 'frontend/app/inventory/mutation
 const incomingPage = readFileSync(resolve(root, 'frontend/app/inventory/incoming/page.js'), 'utf8');
 const outgoingPage = readFileSync(resolve(root, 'frontend/app/inventory/outgoing/page.js'), 'utf8');
 const mutationReportPage = readFileSync(resolve(root, 'frontend/app/inventory/mutation-report/page.js'), 'utf8');
-const globalsCss = readFileSync(resolve(root, 'frontend/app/globals.css'), 'utf8');
+const { readAllCss } = require('../../../frontend/test/helpers/read-css.cjs');
+const globalsCss = readAllCss();
 const inventoryRoute = readFileSync(resolve(root, 'backend/src/routes/inventory.js'), 'utf8');
 
 test('stock mutation entry points use separate incoming and outgoing pages', () => {
