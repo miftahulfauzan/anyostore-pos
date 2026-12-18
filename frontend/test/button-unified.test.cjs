@@ -1,10 +1,7 @@
 const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 
-const frontendDir = path.join(__dirname, '..');
 
 test('web action buttons share unified 14px radius, 44px min-height, and --action-bg styling', () => {
   const css = readAllCss();
