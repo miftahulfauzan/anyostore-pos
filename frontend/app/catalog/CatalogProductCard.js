@@ -6,6 +6,7 @@ import SafeImage from '../components/SafeImage';
 import { catalogPhotoSrc, catalogThumbSrc, photoStyle } from './photo';
 import { dominantImageColor } from './dominant-color';
 import { fallbackVariantSwatch, normalizeVariantColor } from './variant-color';
+import catalogStyles from './catalog.module.css';
 
 const T = {
   black: 'var(--catalog-ink, #192127)',
