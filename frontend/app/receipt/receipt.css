@@ -1,0 +1,93 @@
+/* Professional thermal receipt */
+.receipt {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 16px;
+  min-height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 28px 16px;
+  background: #e2e8f0;
+  color: #111827;
+}
+.receipt-paper {
+  width: min(80mm, 100%);
+  box-sizing: border-box;
+  padding: 8mm 6mm;
+  background: #fff;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, .14);
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.45;
+  text-align: left;
+}
+.receipt-paper.receipt-58mm { width: min(58mm, 100%); padding: 5mm 4mm; }
+/* Struk hasil render server: baris sudah final selebar kertas, jadi tampilkan
+   apa adanya dengan monospace supaya kolom tidak bergeser (bukan disusun ulang
+   oleh CSS). Lebar huruf disesuaikan agar 64/42 karakter muat di kertas. */
+.receipt-thermal { width: min(100%, 380px); padding: 6mm 4mm; }
+.receipt-lines { margin: 0; font-size: 8.5px; line-height: 1.6; font-variant-ligatures: none; }
+.receipt-line { white-space: pre; }
+.receipt-line--bold { font-weight: 800; }
+.receipt-store { text-align: center; }
+.receipt-store h1 { margin: 7px 0 4px; font-size: 19px; line-height: 1.2; letter-spacing: -.02em; }
+.receipt-store-tagline { margin: 0 0 5px; font-weight: 700; }
+.receipt-store address { display: grid; gap: 2px; color: #334155; font-style: normal; overflow-wrap: anywhere; }
+.receipt-logo { max-width: 32mm; max-height: 18mm; margin: 0 auto 5px; border-radius: 16%; }
+.receipt-section { margin-top: 14px; padding-top: 11px; border-top: 1px dashed #64748b; }
+.receipt-section h2 {
+  margin: 0 0 8px;
+  color: #111827;
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.receipt-invoice dl { display: grid; gap: 4px; margin: 0; }
+.receipt-invoice dl > div { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; gap: 8px; }
+.receipt-invoice dt { color: #475569; }
+.receipt-invoice dd { min-width: 0; margin: 0; overflow-wrap: anywhere; font-weight: 700; text-align: right; }
+.receipt-product-list { display: grid; }
+.receipt-product { padding: 8px 0; border-bottom: 1px dotted #cbd5e1; }
+.receipt-product:first-child { padding-top: 0; }
+.receipt-product:last-child { padding-bottom: 0; border-bottom: 0; }
+.receipt-product-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.receipt-product-heading strong { overflow-wrap: anywhere; font-size: 10px; }
+.receipt-product-heading b { white-space: nowrap; font-size: 10px; }
+.receipt-product p { margin: 2px 0; color: #64748b; font-size: var(--fs-2xs); overflow-wrap: anywhere; }
+.receipt-product-calculation { display: flex; justify-content: space-between; gap: 8px; color: #334155; font-size: var(--fs-2xs); }
+.receipt-summary-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; gap: 10px; padding: 2px 0; }
+.receipt-summary-row span { min-width: 0; overflow-wrap: anywhere; }
+.receipt-summary-row b { min-width: max-content; justify-self: end; text-align: right; white-space: nowrap; }
+.receipt-summary-row.negative b { color: #991b1b; }
+.receipt-summary-row.strong { margin: 6px 0; padding: 7px 0; border-block: 2px solid #111827; font-size: 13px; }
+.receipt-payment-detail { margin-top: 7px; padding-top: 6px; border-top: 1px dotted #94a3b8; }
+.receipt-notes { padding-bottom: 0; }
+.receipt-notes p { margin: 4px 0; overflow-wrap: anywhere; }
+.receipt-footer { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #64748b; text-align: center; }
+.receipt-footer strong { font-size: 12px; }
+.receipt-footer p { margin: 5px 0; overflow-wrap: anywhere; }
+.receipt-footer small { color: #475569; font-size: var(--fs-2xs); }
+.receipt-actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.receipt-actions button, .receipt-actions a { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 12px; border-radius: 4px; font-size: 11px; }
+.receipt-actions a { border: 1px solid #bfdbfe; background: #fff; color: #1d4ed8; }
+@media (max-width: 420px) {
+  .receipt { padding: 14px 8px; }
+  .receipt-paper { padding: 6mm 5mm; }
+  .receipt-actions { width: 100%; flex-direction: column; }
+  .receipt-actions > * { width: min(80mm, 100%); }
+}
+@media print {
+  @page { margin: 0; }
+  body { background: #fff !important; }
+  .receipt { display: block; min-height: 0; padding: 0; background: #fff; }
+  .receipt-paper { width: 80mm; box-sizing: border-box; margin: 0 auto; padding: 5mm 4mm; box-shadow: none; }
+  .receipt-paper.receipt-58mm { width: 58mm; padding: 4mm 3mm; }
+  /* 64 karakter harus muat pada 72 mm; Font B thermal setara ~7 px di web. */
+  .receipt-lines { font-size: 7px; }
+  .receipt-actions, .notification-layer { display: none !important; }
+}
+@media print {
+  .notification-layer { display: none !important; }
+}

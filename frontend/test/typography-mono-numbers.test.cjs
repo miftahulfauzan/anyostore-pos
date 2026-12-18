@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ test('layout loads Plus Jakarta Sans and IBM Plex Mono', () => {
 });
 
 test('globals.css uses Plus Jakarta Sans at :root and IBM Plex Mono with tabular-nums for numeric metrics', () => {
-  const css = fs.readFileSync(path.join(frontendDir, 'app/globals.css'), 'utf8');
+  const css = readAllCss();
   assert.match(css, /:root\s*\{[^}]*font-family:\s*"Plus Jakarta Sans"/);
   assert.match(css, /--font-mono:\s*"IBM Plex Mono"/);
   assert.match(css, /\.font-mono-num[\s\S]*font-family:\s*var\(--font-mono[\s\S]*font-variant-numeric:\s*tabular-nums/);

@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +9,7 @@ const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'u
 
 test('report period dates use a bounded single-row control', () => {
   const page = read('app/reports/page.js');
-  const css = read('app/globals.css');
+  const css = readAllCss();
   assert.match(page, /className="report-period-date-fields"/);
   assert.match(css, /\.report-period-date-fields\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+38px\s+minmax\(0,\s*1fr\)/s);
   assert.match(css, /\.report-period-date-fields\s*>\s*span\s*\{[^}]*place-items:\s*center[^}]*min-height:\s*44px/s);
@@ -30,7 +31,7 @@ test('dashboard finance rows navigate to source details', () => {
 
 test('dashboard sales and recent transactions have compact full-width hooks', () => {
   const page = read('app/dashboard/page.js');
-  const css = read('app/globals.css');
+  const css = readAllCss();
   assert.match(page, /dashboard-recent-item/);
   assert.match(css, /\.reports-android-summary,\s*\.reports-android-summary \.dashboard-report-layout[\s\S]*?width:\s*100%/s);
   assert.match(css, /\.dashboard-recent-list \.dashboard-recent-item\s*\{[^}]*min-width:\s*0/s);

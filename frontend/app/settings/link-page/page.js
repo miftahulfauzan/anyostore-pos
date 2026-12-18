@@ -1,4 +1,5 @@
 'use client';
+import '../../styles/settings-workspaces.css';
 import { localDateString } from '../../lib/local-date';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -28,85 +29,7 @@ import LinkBioPage from '../../components/LinkBioPage';
 import { uploadMediaData, validateDataUpload } from '../../lib/media-upload';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-
-const linkOptionStyle = (selected) => ({
-  position: 'relative',
-  display: 'flex', gap: '.6rem', alignItems: 'center',
-  padding: '.7rem .75rem .7rem 1.6rem',
-  borderRadius: '.65rem',
-  border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
-  background: selected ? 'rgba(30,58,95,.06)' : 'var(--card)',
-  cursor: 'pointer',
-  transition: 'border-color .15s ease, background .15s ease',
-});
-
-const hiddenRadioStyle = { position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none', margin: 0 };
-
-const iconOptions = [
-  ['whatsapp', 'WhatsApp'],
-  ['channel', 'WA Channel'],
-  ['instagram', 'Instagram'],
-  ['tiktok', 'TikTok'],
-  ['shopee', 'Shopee'],
-  ['toco', 'TOCO'],
-  ['pdf', 'PDF'],
-  ['catalog', 'Katalog'],
-  ['phone', 'Telepon'],
-  ['map', 'Alamat'],
-  ['email', 'Email'],
-  ['link', 'Tautan biasa'],
-];
-
-const themeOptions = [
-  { id: 'denim', label: 'Denim', hint: 'Terang kebiruan, konsisten dengan landing', colors: ['#1e3a5f', '#e9eef5'] },
-  { id: 'dark', label: 'Hitam elegan', hint: 'Gelap, kontras tinggi', colors: ['#161b23', '#2b3340'] },
-  { id: 'light', label: 'Terang minimalis', hint: 'Putih bersih', colors: ['#ffffff', '#ececec'] },
-  { id: 'sage', label: 'Sage hijau', hint: 'Kalem & natural', colors: ['#3f6212', '#eaf2e3'] },
-];
-
-const layoutOptions = [
-  { id: 'list', label: 'List', hint: 'Tombol vertikal satu kolom', Icon: Rows3 },
-  { id: 'grid', label: 'Grid', hint: 'Kartu 2 kolom', Icon: LayoutGrid },
-  { id: 'carousel', label: 'Carousel', hint: 'Geser horizontal', Icon: GalleryHorizontalEnd },
-  { id: 'showcase', label: 'Showcase', hint: 'Kartu besar dengan gambar', Icon: Presentation },
-];
-
-const typeOptions = [
-  ['link', 'Tautan'],
-  ['text', 'Teks judul'],
-  ['divider', 'Pembatas'],
-];
-
-const cardLayoutOptions = [
-  ['', 'Ikuti halaman'],
-  ['list', 'List'],
-  ['grid', 'Grid'],
-  ['carousel', 'Carousel'],
-  ['showcase', 'Showcase'],
-];
-
-const backgroundOptions = [
-  ['theme', 'Tema'],
-  ['image', 'Foto'],
-  ['gradient', 'Gradient'],
-];
-
-const emptyForm = {
-  title: '', subtitle: '', address: '', hours: '', min_order: '',
-  avatar: '', theme: 'denim', layout: 'list', background_type: 'theme', background: '',
-  show_info: true, social: [], links: [],
-};
-
-function slugFromName(value) {
-  return String(value || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-    .replace(/-+$/g, '');
-}
+import { backgroundOptions, cardLayoutOptions, emptyForm, hiddenRadioStyle, iconOptions, layoutOptions, linkOptionStyle, slugFromName, themeOptions, typeOptions } from './constants';
 
 export default function LinkPageSettings() {
   const [form, setForm] = useState(emptyForm);
@@ -840,6 +763,7 @@ export default function LinkPageSettings() {
                             )}
 
                             <input
+                              aria-label={`Label item ${i + 1}`}
                               value={link.label}
                               onChange={(e) => updateLink(i, { label: e.target.value })}
                               placeholder={type === 'divider' ? 'Pembatas' : type === 'text' ? 'Judul bagian (mis. KATALOG)' : 'Label (mis. WhatsApp Admin 1)'}

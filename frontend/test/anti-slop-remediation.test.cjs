@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -41,7 +42,7 @@ test('owner aggregate is identified by a store icon, not a decorative sparkle', 
 });
 
 test('web data surfaces use borders rather than a shared floating shadow', () => {
-  const css = source('frontend/app/globals.css');
+  const css = readAllCss();
   assert.match(css, /\.panel,\s*\.metric-card,\s*\.store-summary-grid article,\s*\.inventory-product,\s*\.login\s*\{[^}]*box-shadow:\s*none/s);
   assert.match(css, /\.dark \.panel,\s*\.dark \.metric-card,\s*\.dark \.store-summary-grid article,\s*\.dark \.inventory-product,\s*\.dark \.login\s*\{[^}]*box-shadow:\s*none/s);
   const cardStart = mobileUi.indexOf('class GlassCard');
@@ -77,11 +78,11 @@ test('mobile stock status colors meet WCAG AA contrast', () => {
 
 test('design guide matches the approved denim and cream direction', () => {
   const design = source('DESIGN.md');
-  const css = source('frontend/app/globals.css');
+  const css = readAllCss();
   assert.match(design, /primary:\s*"#1E3A5F"/);
   assert.match(design, /background:\s*"#F5F1EA"/);
-  assert.match(design, /DM Sans/);
-  assert.doesNotMatch(design, /#db2777|IBM Plex Mono/);
+  assert.match(design, /Plus Jakarta Sans/);
+  assert.doesNotMatch(design, /#db2777/);
   assert.match(css, /--ui-primary:\s*#1e3a5f/);
   assert.match(css, /--ui-accent:\s*#2e5d8f/);
 });

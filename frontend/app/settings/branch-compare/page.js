@@ -199,6 +199,7 @@ export default function BranchComparePage() {
     if (CHOICES[row.key]) {
       return (
         <select
+          aria-label={`Nilai setelan ${row.label || row.key}`}
           value={value}
           disabled={disabled}
           onChange={(event) => setDrafts({ ...drafts, [row.key]: event.target.value })}
@@ -212,6 +213,7 @@ export default function BranchComparePage() {
     if (BOOLEAN_KEYS.has(row.key)) {
       return (
         <select
+          aria-label={`Status setelan ${row.label || row.key}`}
           value={isTruthy(value) ? 'true' : 'false'}
           disabled={disabled}
           onChange={(event) => setDrafts({ ...drafts, [row.key]: event.target.value })}
@@ -226,6 +228,7 @@ export default function BranchComparePage() {
     }
     return (
       <input
+        aria-label={`Nilai setelan ${row.label || row.key}`}
         value={value}
         disabled={disabled}
         onChange={(event) => setDrafts({ ...drafts, [row.key]: event.target.value })}

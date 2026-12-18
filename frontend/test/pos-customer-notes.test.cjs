@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, 'app', file), 'utf8');
 const pos = read('pos/page.js');
-const css = read('globals.css');
+const css = readAllCss();
 const invoice = read('lib/invoice-image.js');
 
 test('POS menyediakan pemilih pelanggan di sheet Opsi transaksi', () => {

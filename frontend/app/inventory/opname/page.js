@@ -1,4 +1,5 @@
 'use client';
+import './opname.css';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';

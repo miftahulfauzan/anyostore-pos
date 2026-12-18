@@ -1,9 +1,10 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const styles = fs.readFileSync(path.join(__dirname, '..', 'app', 'globals.css'), 'utf8');
+const styles = readAllCss();
 
 test('warehouse movement chart keeps the trend lines unfilled', () => {
   const lineRule = styles.match(/\.trend-line\s*\{([^}]+)\}/)?.[1] || '';

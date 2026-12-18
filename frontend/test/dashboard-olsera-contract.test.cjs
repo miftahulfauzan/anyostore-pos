@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 /* eslint-disable no-undef */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -67,7 +68,7 @@ test('web sales chart uses the same smooth area treatment as Android', () => {
 });
 
 test('dashboard cards stay tidy: no decorative icons, badges, or chevrons', () => {
-  const styles = fs.readFileSync(new URL('../app/globals.css', `file://${__dirname}/`), 'utf8');
+  const styles = readAllCss();
   // Kartu ringkas: KPI tanpa kotak ikon/badge panah, rincian tanpa ikon & chevron.
   assert.doesNotMatch(sections, /dashboard-kpi-icon/);
   // Badge perbandingan (↑ +12,4%) tetap ada, hanya tanpa kotak ikon.
@@ -150,7 +151,7 @@ test('closing report does not keep stale data after a failed reload', () => {
 });
 
 test('grafik dasbor tidak menembus keluar kartu (label sumbu Y)', () => {
-  const styles = fs.readFileSync(new URL('../app/globals.css', `file://${__dirname}/`), 'utf8');
+  const styles = readAllCss();
   // Dulu label sumbu Y diposisikan `right: calc(100% + 38px)` sehingga keluar
   // kartu (di tablet keluar layar dan halaman bisa digeser ke samping).
   assert.match(styles, /\.dashboard-merged \.dashboard-report-chart \{ position: relative;[^}]*overflow: hidden;/);
@@ -159,7 +160,7 @@ test('grafik dasbor tidak menembus keluar kartu (label sumbu Y)', () => {
 });
 
 test('web/PWA mengikuti susunan kartu dashboard APK', () => {
-  const styles = fs.readFileSync(new URL('../app/globals.css', `file://${__dirname}/`), 'utf8');
+  const styles = fs.readFileSync(new URL('../app/dashboard/dashboard-olsera.css', `file://${__dirname}/`), 'utf8');
   // Ringkasan toko: hero Penjualan + tiga tile (Pesanan, Produk, Laba/Pengeluaran).
   assert.match(sections, /dashboard-apk-dashboard/);
   assert.match(sections, /dashboard-apk-hero/);

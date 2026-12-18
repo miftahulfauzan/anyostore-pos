@@ -48,7 +48,7 @@ export const inputStyle = {
   font: 'inherit',
   fontSize: 16,
   color: T.black,
-  background: '#fff',
+  background: T.card,
 };
 
 export const primaryButton = {
@@ -66,7 +66,7 @@ export const primaryButton = {
 
 export const secondaryButton = {
   ...primaryButton,
-  background: '#fff',
+  background: T.card,
   color: T.blue,
   border: `1px solid ${T.blue}`,
 };

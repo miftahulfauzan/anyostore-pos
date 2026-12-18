@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const path = require('node:path');
 const dashboardPage = fs.readFileSync(path.join(__dirname, '..', 'app', 'dashboard', 'page.js'), 'utf8');
 const stockDashboardPage = fs.readFileSync(path.join(__dirname, '..', 'app', 'inventory', 'dashboard', 'page.js'), 'utf8');
 const mutationReportPage = fs.readFileSync(path.join(__dirname, '..', 'app', 'inventory', 'mutation-report', 'page.js'), 'utf8');
-const globalStyles = fs.readFileSync(path.join(__dirname, '..', 'app', 'globals.css'), 'utf8');
+const globalStyles = readAllCss();
 
 let periodsModule;
 async function loadPeriods() {

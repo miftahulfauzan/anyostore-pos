@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -31,7 +32,7 @@ test('report print actions use a popup-safe PWA print view', () => {
 });
 
 test('mobile report chart labels stay inside the chart card', () => {
-  const css = read('globals.css');
+  const css = readAllCss();
 
   assert.match(css, /\.dashboard-report-chart-ylabels\s*\{[^}]*left:\s*-60px/s);
   assert.match(css, /\.dashboard-report-chart-ylabels\s*\{[^}]*right:\s*auto/s);
@@ -39,7 +40,7 @@ test('mobile report chart labels stay inside the chart card', () => {
 });
 
 test('expanded report accordion keeps readable foreground contrast', () => {
-  const css = read('globals.css');
+  const css = readAllCss();
 
   assert.match(css, /\.report-detail-accordion\.is-expanded\s+\.report-detail-accordion-trigger\s*\{[^}]*background:/s);
   assert.match(css, /\.report-detail-accordion\.is-expanded\s+\.report-detail-accordion-copy\s+strong\s*\{[^}]*color:/s);

@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -122,7 +123,7 @@ test('produk satu baris dengan qty, harga, dan jumlah', () => {
 });
 
 test('pratinjau muat tanpa scrollbar dan bisa diperbesar', () => {
-  const css = read('app/globals.css');
+  const css = readAllCss();
   const paper = /\.receipt-preview-paper \{([^}]*)\}/.exec(css);
   assert.ok(paper, 'aturan .receipt-preview-paper harus ada');
   // 64 kolom wajib muat: lebar mengikuti isi, tidak ada scrollbar horizontal.

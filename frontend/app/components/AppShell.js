@@ -1,4 +1,5 @@
 'use client';
+import '../styles/admin-app.css';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';

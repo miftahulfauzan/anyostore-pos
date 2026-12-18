@@ -1,4 +1,6 @@
 'use client';
+import '../../styles/admin-app.css';
+import '../receipt.css';
 
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';

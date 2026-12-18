@@ -1,0 +1,173 @@
+/* Tombol & popover Riwayat Notifikasi di header */
+.notification-history-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.header-actions > .notification-history-wrap .notification-history-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #0f172a);
+  cursor: pointer;
+}
+.header-actions > .notification-history-wrap .notification-history-trigger:hover {
+  background: var(--muted, #f1f5f9);
+}
+.notification-history-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.notification-history-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 420px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+  overflow: hidden;
+}
+.notification-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border, #dbe3ee);
+}
+.notification-history-head strong {
+  font-size: var(--fs-md, 13px);
+  font-weight: 800;
+}
+.notification-history-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.notification-history-clear,
+.notification-history-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground, #64748b);
+  font-size: var(--fs-xs, 11.5px);
+  font-weight: 700;
+  cursor: pointer;
+}
+.notification-history-close {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.notification-history-clear:hover,
+.notification-history-close:hover {
+  background: var(--muted, #f1f5f9) !important;
+  color: var(--foreground, #0f172a) !important;
+}
+.notification-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+}
+.notification-history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.notification-history-item:hover {
+  background: var(--muted, #f1f5f9);
+}
+.notification-history-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.notification-history-item.is-success .notification-history-item-icon { background: #dcfce7; color: #15803d; }
+.notification-history-item.is-error .notification-history-item-icon { background: #fee2e2; color: #b91c1c; }
+.notification-history-item.is-info .notification-history-item-icon { background: #dbeafe; color: #1d4ed8; }
+.notification-history-item-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.notification-history-item-body span {
+  font-size: var(--fs-sm, 12px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground, #0f172a);
+}
+.notification-history-item-body small {
+  font-size: var(--fs-2xs, 10.5px);
+  color: var(--muted-foreground, #64748b);
+}
+.notification-history-empty {
+  margin: 0;
+  padding: 24px 16px;
+  text-align: center;
+  font-size: var(--fs-sm, 12px);
+  color: var(--muted-foreground, #64748b);
+}
+.dark .header-actions > .notification-history-wrap .notification-history-trigger {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.dark .notification-history-popover {
+  background: rgba(24, 33, 53, 0.94);
+  border-color: var(--border);
+}
+@media (max-width: 520px) {
+  .notification-history-popover {
+    position: fixed;
+    top: max(68px, calc(env(safe-area-inset-top) + 56px));
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}

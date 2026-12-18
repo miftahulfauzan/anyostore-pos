@@ -1,10 +1,11 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..', 'app');
-const css = fs.readFileSync(path.join(root, 'globals.css'), 'utf8');
+const css = readAllCss();
 const page = fs.readFileSync(path.join(root, 'products/page.js'), 'utf8');
 const rules = (selector) => [...css.matchAll(new RegExp(`${selector}\\s*\\{([^}]+)\\}`, 'g'))].map((match) => match[1]);
 
@@ -53,7 +54,7 @@ test('product card omits SKU and renders variant color dots', () => {
 });
 
 test('products without variants still render a dominant color dot from primary photo', () => {
-  const landing = fs.readFileSync(path.join(root, 'LandingClient.js'), 'utf8');
+  const landing = fs.readFileSync(path.join(root, 'LandingClient.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'catalog', 'CatalogProductCard.js'), 'utf8');
   assert.match(page, /dominantImageColor/);
   assert.match(page, /Tanpa varian/);
   assert.match(landing, /primarySwatchKey/);

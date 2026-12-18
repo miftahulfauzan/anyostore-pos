@@ -1,0 +1,144 @@
+/* Keranjang Stok Masuk / Keluar / Transfer di PWA: penuh 1 layar seperti POS agar tidak berpindah-pindah */
+@media (max-width: 900px) {
+  .mutasi-cart.open {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+  .mutasi-cart-header::before {
+    display: none !important;
+  }
+}
+
+/* Jangan perangkap position:fixed / position:sticky keranjang mutasi & transfer di dalam transform animasi .m-page */
+html[data-motion="full"] .app-content.m-page:has(.mutasi-cart),
+html[data-motion="full"] .app-content.m-page:has(.cart-fab),
+html[data-motion="full"] .app-content .panel.mutasi-cart {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* Samakan UI keranjang Stok Masuk / Keluar / Transfer dengan keranjang POS */
+.mutasi-cart-qty {
+  width: 60px;
+  height: 40px;
+  min-height: 40px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  font-family: var(--font-mono, "IBM Plex Mono", monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+.mutasi-cart-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fff1f2 !important;
+  color: #b91c1c !important;
+  cursor: pointer;
+}
+.dark .mutasi-cart-remove {
+  border-color: #7f1d1d;
+  background: #2a1418 !important;
+  color: #fca5a5 !important;
+}
+.mutasi-cart-summary strong {
+  font-family: var(--font-mono, "IBM Plex Mono", monospace);
+  font-variant-numeric: tabular-nums;
+}
+.mutasi-cart-submit {
+  min-height: 50px !important;
+  border-radius: 14px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+@media (max-width: 900px) {
+  .cart-fab {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    min-height: 52px !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    background: var(--action-bg, #1e3a5f) !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24) !important;
+  }
+  .cart-fab > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mutasi-cart-header {
+    display: grid !important;
+    grid-template-columns: 40px 1fr 40px;
+    align-items: center;
+    padding: 10px 14px !important;
+  }
+  .mutasi-cart-header .cart-close {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    color: var(--foreground, #0f172a) !important;
+  }
+  .mutasi-cart-header h2 {
+    text-align: center;
+    font-size: 16px !important;
+    font-weight: 800;
+  }
+  .mutasi-cart-list {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 0 14px !important;
+  }
+  .mutasi-cart-item {
+    min-height: 64px;
+    padding: 10px 0 !important;
+  }
+  .mutasi-cart-footer {
+    padding: 12px 14px max(14px, env(safe-area-inset-bottom)) !important;
+    border-top: 1px solid var(--border, #dbe3ee);
+    background: var(--card, #ffffff);
+  }
+  .dark .mutasi-cart-footer {
+    background: #182135;
+  }
+}
+.product-actions > * {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.product-more-wrap {
+  display: flex;
+  width: 100%;
+}

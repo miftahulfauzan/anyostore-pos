@@ -1,4 +1,5 @@
 'use client';
+import '../reports-analytics.css';
 
 import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, RotateCcw, Store, ShoppingBag } from 'lucide-react';

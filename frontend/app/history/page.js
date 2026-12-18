@@ -1,4 +1,6 @@
 'use client';
+import '../receipt/receipt.css';
+import './history-page.css';
 import { localDateString } from '../lib/local-date';
 import { useEffect, useRef, useState } from 'react';
 import AppShell from '../components/AppShell';

@@ -1,4 +1,6 @@
 'use client';
+import './transfer-print.css';
+import '../inventory-cart.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRightLeft, History, Printer, RefreshCcw, ShoppingCart, Trash2 } from 'lucide-react';
 import AppShell from '../../components/AppShell';
@@ -710,6 +712,7 @@ export default function TransferPage() {
                 type="number"
                 min="1"
                 max={Number(c.stock || 0)}
+                aria-label={`Jumlah transfer ${c.name}`}
                 value={c.quantity}
                 onFocus={(e) => {
                   const input = e.currentTarget;

@@ -119,10 +119,11 @@ test('marketplaceLinks menggabungkan keduanya dan hormati toggle kartu', () => {
 });
 
 test('kartu produk dan detail memakai builder yang sama', () => {
+  const card = fs.readFileSync(path.join(__dirname, '..', 'app', 'catalog', 'CatalogProductCard.js'), 'utf8');
   assert.match(landing, /from '\.\/lib\/marketplace'/);
   assert.match(landing, /marketplaceLinks\(settings, p\.name, p\.tiktok_url\)/);
   assert.match(landing, /showMarketplaceOnCards\(settings\)/);
-  assert.match(landing, /rel="noopener noreferrer nofollow"/);
+  assert.match(card, /rel="noopener noreferrer nofollow"/);
   assert.match(detail, /from '\.\.\/\.\.\/lib\/marketplace'/);
   assert.match(detail, /marketplaceLinks\(settings \|\| \{\}, product\.name, product\.tiktok_url\)/);
   assert.match(detail, /Beli di Shopee/);

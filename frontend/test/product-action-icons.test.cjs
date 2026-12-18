@@ -1,9 +1,10 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const css = fs.readFileSync(path.join(__dirname, '..', 'app/globals.css'), 'utf8');
+const css = readAllCss();
 const rule = (selector) => [...css.matchAll(new RegExp(`${selector}\\s*\\{([^}]+)\\}`, 'g'))].at(-1)?.[1] || '';
 
 test('product action links and buttons share a centered, thumb-sized icon box', () => {

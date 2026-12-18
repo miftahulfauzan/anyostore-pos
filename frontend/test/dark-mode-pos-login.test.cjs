@@ -1,10 +1,11 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const css = fs.readFileSync(path.join(root, 'app', 'globals.css'), 'utf8');
+const css = readAllCss();
 const login = fs.readFileSync(path.join(root, 'app', 'login', 'page.js'), 'utf8');
 
 test('dark POS keeps the workspace canvas and product tiles on dark surfaces', () => {

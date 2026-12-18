@@ -1,4 +1,5 @@
 'use client';
+import './expenses.css';
 
 import { useEffect, useRef, useState } from 'react';
 import { Filter, RotateCcw } from 'lucide-react';

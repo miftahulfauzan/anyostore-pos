@@ -199,6 +199,7 @@ export default function ResellerPaymentSettingsPage() {
 
         <h3 style={{ fontSize: 'var(--fs-md)' }}>Catatan pembayaran</h3>
         <textarea
+          aria-label="Catatan pembayaran"
           rows={3}
           value={note}
           onChange={(event) => setNote(event.target.value)}

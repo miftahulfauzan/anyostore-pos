@@ -1,4 +1,5 @@
 'use client';
+import '../styles/admin-app.css';
 
 import { useEffect, useState } from 'react';
 import { KeyRound, LockKeyhole, LogIn } from 'lucide-react';

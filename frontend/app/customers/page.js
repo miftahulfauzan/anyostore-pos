@@ -108,7 +108,7 @@ export default function CustomersPage() {
         </form>
         <section className="panel">
           <h2>Daftar Pelanggan</h2>
-          <input type="text" className="customer-search" placeholder="Cari nama / telepon…" value={search} onChange={(e) => { setSearch(e.target.value); load(e.target.value); }} />
+          <input type="text" className="customer-search" aria-label="Cari pelanggan berdasarkan nama atau telepon" placeholder="Cari nama / telepon…" value={search} onChange={(e) => { setSearch(e.target.value); load(e.target.value); }} />
           <div className="product-list customer-list" aria-live="polite" aria-busy={listLoading}>
             {listLoading ? <p role="status">Memuat daftar pelanggan…</p> : listError ? (
               <div className="empty-state" role="alert">

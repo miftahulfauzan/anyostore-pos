@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const stockView = read('app/inventory/stock-view.js');
 const customers = read('app/customers/page.js');
 const reports = read('app/reports/page.js');
-const styles = read('app/globals.css');
+const styles = readAllCss() + '\n' + read('app/reports/reports-analytics.css') + '\n' + read('app/inventory/stock-view.css');
 const backendCustomers = fs.readFileSync(path.join(root, '..', 'backend', 'src', 'routes', 'customers.js'), 'utf8');
 const backendInventory = fs.readFileSync(path.join(root, '..', 'backend', 'src', 'routes', 'inventory.js'), 'utf8');
 

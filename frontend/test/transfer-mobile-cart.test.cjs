@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,7 +6,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'app/inventory/transfers/page.js'), 'utf8');
-const css = fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8');
+const css = readAllCss();
 const lastRule = (selector) => [...css.matchAll(new RegExp(`${selector}\\s*\\{([^}]+)\\}`, 'g'))].at(-1)?.[1] || '';
 
 test('transfer cart shares the mutation cart structure and has a scrollable item region', () => {

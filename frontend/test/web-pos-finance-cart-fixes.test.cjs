@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,7 +43,7 @@ test('web sales report reuses the Android-style visual report sections', () => {
 });
 
 test('mobile POS branch selector gets a full-width row and trigger', () => {
-  const styles = read('globals.css');
+  const styles = readAllCss();
   assert.match(styles, /\.pos-standalone-header nav > \.branch-switcher\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/s);
   assert.match(styles, /\.pos-standalone-header nav > \.branch-switcher \.branch-switcher-trigger\s*\{[^}]*width:\s*100%[^}]*max-width:\s*none/s);
 });
@@ -63,7 +64,7 @@ test('finance history is a dedicated filterable page', () => {
 });
 
 test('PWA cart mirrors Android payment separation and visible transaction date', () => {
-  const page = read('pos/page.js');
+  const page = read('pos/page.js') + '\n' + read('pos/PosDialogs.js');
   assert.match(page, /paymentSheetOpen/);
   assert.match(page, /className="pos-payment-sheet"/);
   assert.match(page, /Selesaikan pembayaran/);

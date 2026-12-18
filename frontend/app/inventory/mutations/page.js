@@ -1,4 +1,5 @@
 'use client';
+import '../inventory-cart.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -347,8 +348,8 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
       {mode === 'out' && showChannels && (
         <div style={{ display: 'grid', gap: 8, marginTop: 10, padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
           <div style={{ display: 'flex', gap: 8 }}>
-            <input placeholder="Nilai (misal: offline)" value={newChannel.value} onChange={(e) => setNewChannel({ ...newChannel, value: e.target.value })} style={{ flex: 1 }} />
-            <input placeholder="Nama (misal: Penjualan Offline)" value={newChannel.name} onChange={(e) => setNewChannel({ ...newChannel, name: e.target.value })} style={{ flex: 1.4 }} />
+            <input aria-label="Nilai channel baru" placeholder="Nilai (misal: offline)" value={newChannel.value} onChange={(e) => setNewChannel({ ...newChannel, value: e.target.value })} style={{ flex: 1 }} />
+            <input aria-label="Nama channel baru" placeholder="Nama (misal: Penjualan Offline)" value={newChannel.name} onChange={(e) => setNewChannel({ ...newChannel, name: e.target.value })} style={{ flex: 1.4 }} />
             <button type="button" disabled={channelBusy} onClick={async () => {
               if (channelBusy) return;
               setChannelBusy(true);
@@ -453,6 +454,7 @@ export function MutationPage({ initialMode = null, separatePage = false } = {}) 
                 className="mutasi-cart-qty"
                 type="number"
                 min="1"
+                aria-label={`Jumlah ${c.name}`}
                 value={c.quantity}
                 onFocus={(e) => {
                   const input = e.currentTarget;

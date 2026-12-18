@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const page = read('app/store-settings/page.js');
+const page = read('app/store-settings/page.js') + '\n' + read('app/store-settings/constants.js');
 
 test('setelan toko jadi satu halaman dengan pemilih toko', () => {
   assert.match(page, /Semua aturan toko di satu tempat/);

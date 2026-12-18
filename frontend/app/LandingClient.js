@@ -11,6 +11,8 @@ import { trackCatalogVisit } from './catalog/visit-tracker';
 import { dominantImageColor } from './catalog/dominant-color';
 import { fallbackVariantSwatch, normalizeVariantColor } from './catalog/variant-color';
 import catalogStyles from './catalog/catalog.module.css';
+import ProductCard from './catalog/CatalogProductCard';
+import './catalog/landing-client.css';
 
 const T = {
   black: 'var(--catalog-ink, #192127)',
@@ -67,211 +69,6 @@ function matchCategoryKey(groups, rawValue) {
   if (!norm) return '';
   const found = groups.find((g) => g.key === norm || categoryParamSlug(g.key) === norm);
   return found ? found.key : '';
-}
-function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false }) {
-  const photos = useMemo(() => {
-    const seen = new Set();
-    const list = parsePhotos(product.photo_paths).filter((p) => {
-      if (seen.has(p.path)) return false;
-      seen.add(p.path);
-      return true;
-    });
-    return list.length ? list : (product.photo_path ? [{ path: product.photo_path }] : []);
-  }, [product.photo_paths, product.photo_path]);
-  // Hover: langsung ganti ke foto berikutnya, lalu lanjut tiap 1 detik selama mouse di kartu.
-  const [photoIdx, setPhotoIdx] = useState(0);
-  const photoTimer = useRef(null);
-  const swipeStart = useRef(null);
-  const ignoreSwipeClick = useRef(false);
-  const ignoreSwipeClickTimer = useRef(null);
-  function stopCycle() {
-    if (photoTimer.current) { clearInterval(photoTimer.current); photoTimer.current = null; }
-  }
-  function onEnter() {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches || photos.length <= 1) return;
-    stopCycle();
-    setPhotoIdx((i) => (i + 1) % photos.length);
-    photoTimer.current = setInterval(() => setPhotoIdx((i) => (i + 1) % photos.length), 1000);
-  }
-  function onLeave() {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    stopCycle();
-    setPhotoIdx(0);
-  }
-  function onImagePointerDown(event) {
-    if (event.pointerType !== 'touch' || photos.length <= 1) return;
-    swipeStart.current = { x: event.clientX, y: event.clientY };
-  }
-  function onImagePointerUp(event) {
-    const start = swipeStart.current;
-    swipeStart.current = null;
-    if (!start || photos.length <= 1) return;
-    const deltaX = event.clientX - start.x;
-    const deltaY = event.clientY - start.y;
-    if (Math.abs(deltaX) < 32 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
-    setPhotoIdx((index) => (index + (deltaX < 0 ? 1 : -1) + photos.length) % photos.length);
-    ignoreSwipeClick.current = true;
-    clearTimeout(ignoreSwipeClickTimer.current);
-    ignoreSwipeClickTimer.current = window.setTimeout(() => { ignoreSwipeClick.current = false; }, 400);
-  }
-  function onImageClick(event) {
-    if (!ignoreSwipeClick.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    ignoreSwipeClick.current = false;
-    clearTimeout(ignoreSwipeClickTimer.current);
-  }
-  useEffect(() => () => {
-    stopCycle();
-    clearTimeout(ignoreSwipeClickTimer.current);
-  }, []);
-  const photo = photos[photoIdx] || photos[0];
-  const colors = useMemo(() => [...new Map(String(product.variant_colors || '').split('|').map((color) => color.trim()).filter(Boolean).map((color) => [normalizeVariantColor(color), color])).values()], [product.variant_colors]);
-  const colorImages = useMemo(() => {
-    const images = new Map();
-    for (const entry of parseVariantColorImages(product.variant_color_images)) {
-      const key = normalizeVariantColor(entry?.color);
-      if (key && entry?.photo_path && !images.has(key)) images.set(key, entry.photo_path);
-    }
-    return images;
-  }, [product.variant_color_images]);
-  const mainPhotoPath = photos[0]?.path || product.photo_path || '';
-  const primarySwatchKey = '__primary__';
-  const swatchEntries = useMemo(() => (
-    colors.length
-      ? colors.slice(0, 5).map((color) => ({ key: normalizeVariantColor(color), path: colorImages.get(normalizeVariantColor(color)) || '' }))
-      : (mainPhotoPath ? [{ key: primarySwatchKey, path: mainPhotoPath }] : [])
-  ), [colors, colorImages, mainPhotoPath]);
-  const [cardInView, setCardInView] = useState(false);
-  const [dominantSwatches, setDominantSwatches] = useState({});
-  const cardRef = useRef(null);
-  useEffect(() => {
-    const element = cardRef.current;
-    if (!element) return undefined;
-    if (typeof IntersectionObserver === 'undefined') {
-      setCardInView(true);
-      return undefined;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setCardInView(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: '320px' });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!cardInView) return undefined;
-    let active = true;
-    Promise.all(swatchEntries.map(async ({ key, path }) => [
-      key,
-      path ? await dominantImageColor(catalogThumbSrc(path, 240)) : null,
-    ])).then((results) => {
-      if (!active) return;
-      const resolved = Object.fromEntries(results.filter(([, color]) => color));
-      if (Object.keys(resolved).length) setDominantSwatches((current) => ({ ...current, ...resolved }));
-    });
-    return () => { active = false; };
-  }, [cardInView, swatchEntries]);
-  const shownColors = colors.slice(0, 5);
-  const hasVariants = Number(product.variant_count || 0) > 0 || colors.length > 0;
-  return (
-    <article ref={cardRef} className="pcard" onMouseEnter={onEnter} onMouseLeave={onLeave}>
-      <a
-        href={`/produk/${product.id}`}
-        className={`${catalogStyles.photo} pcard-img`}
-        onFocus={onEnter}
-        onBlur={onLeave}
-        onPointerDown={onImagePointerDown}
-        onPointerUp={onImagePointerUp}
-        onPointerCancel={() => { swipeStart.current = null; }}
-        onClick={onImageClick}
-        aria-label={`Lihat detail ${product.name}`}
-      >
-        {photo ? (
-          <SafeImage key={photo.path} src={catalogThumbSrc(photo.path, 800)} alt={product.name} eager={eager} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
-        ) : (
-          <span className="pcard-photo-placeholder">
-            <span className="pcard-photo-placeholder-icon"><I.box style={{ width: 22, height: 22 }} /></span>
-            <span>Foto belum tersedia</span>
-          </span>
-        )}
-        {photos.length > 1 && (
-          <span className="pcard-dots">
-            {photos.map((p, i) => (
-              <i key={p.path} className={`pcard-dot${i === photoIdx ? ' active' : ''}`} />
-            ))}
-          </span>
-        )}
-      </a>
-      <div className="pcard-body">
-        <span className={`${catalogStyles.productCategory} pcard-category`}>{product.category_name || '\u00a0'}</span>
-        <a href={`/produk/${product.id}`} className="pcard-title"><strong>{product.name}</strong></a>
-        <span className="pcard-price">{fmtRp(product.price)} / pcs</span>
-        <div className="pcard-colors" role={colors.length || hasVariants || mainPhotoPath ? 'img' : undefined} aria-label={colors.length ? `Warna tersedia: ${colors.join(', ')}` : hasVariants ? 'Varian produk tersedia' : mainPhotoPath ? 'Warna utama produk' : undefined}>
-          {shownColors.map((color) => {
-            const sampled = dominantSwatches[normalizeVariantColor(color)];
-            return <span key={color} className="pcard-swatch" style={{ background: sampled || fallbackVariantSwatch(color) }} title={color} aria-label={`Warna ${color}`} />;
-          })}
-          {colors.length === 0 && mainPhotoPath && (
-            <span className="pcard-swatch" style={{ background: dominantSwatches[primarySwatchKey] || '#8292a1' }} title="Warna utama produk" aria-label="Warna utama produk" />
-          )}
-          {colors.length === 1 && <span className="pcard-color-label">{colors[0]}</span>}
-          {colors.length > 1 && colors.length <= 5 && <span className="pcard-color-label">{colors.length} warna</span>}
-          {colors.length > 5 && <span className="pcard-color-label">+{colors.length - 5}</span>}
-          {colors.length === 0 && hasVariants && <span className="pcard-color-label">Ada varian</span>}
-        </div>
-        {onAdd || onWa ? (
-          <div className="pcard-actions">
-            {onAdd ? (
-              <button type="button" className={'pcard-add' + (inCart ? ' has' : '')} onClick={() => onAdd(product)} aria-label={hasVariants ? `Pilih varian ${product.name}` : `Tambah ${product.name} ke keranjang`} title={hasVariants ? 'Pilih varian' : 'Tambah ke keranjang'}>
-                <I.cart style={{ width: 15, height: 15 }} />
-                <span>{hasVariants ? 'Pilih varian' : 'Tambah'}</span>
-                {inCart > 0 && <span className="pcard-add-badge">{inCart}</span>}
-              </button>
-            ) : (
-              <span className={catalogStyles.note} style={{ flex: 1 }}>{Number(product.available_stock) > 0 ? `Sisa ${product.available_stock} pcs` : 'Stok habis'}</span>
-            )}
-            {onWa && (
-              <button type="button" className="pcard-chat-icon" onClick={() => onWa(`Saya tertarik dengan ${product.name}`)} aria-label={`Chat admin tentang ${product.name}`} title="Chat WhatsApp">
-                <I.chat style={{ width: 17, height: 17 }} />
-              </button>
-            )}
-          </div>
-        ) : null}
-        {(marketplace?.shopee || marketplace?.tiktok) && (
-          <div className="pcard-market">
-            <span className="pcard-market-label">Tersedia di:</span>
-            <div className="pcard-market-links">
-              {marketplace?.shopee && (
-                <a
-                  className="pcard-market-tag pcard-market-shopee"
-                  href={marketplace.shopee}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  title="Cari produk ini di toko Shopee kami"
-                >
-                  <ShopeeMark size={16} /> <span className="pcard-market-text">Shopee</span>
-                </a>
-              )}
-              {marketplace?.tiktok && (
-                <a
-                  className="pcard-market-tag pcard-market-tiktok"
-                  href={marketplace.tiktok}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  title={product.tiktok_url ? 'Buka produk ini di TikTok' : 'Buka toko TikTok kami'}
-                >
-                  <TikTokMark size={16} /> <span className="pcard-market-text">TikTok</span>
-                </a>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </article>
-  );
 }
 
 export default function LandingPage({ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp', brandName = 'Anyostore' } = {}) {
@@ -1135,10 +932,10 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       {/* WA picker modal */}
       {waPicker && (
-        <div onClick={() => setWaPicker(false)} role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 100, padding: 16, backdropFilter: 'blur(4px)' }}>
+        <div onClick={() => setWaPicker(false)} role="dialog" aria-modal="true" aria-labelledby="wa-picker-title" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 100, padding: 16, backdropFilter: 'blur(4px)' }}>
           <div onClick={(e) => e.stopPropagation()} className="wa-modal-in" style={{ background: T.card, borderRadius: 14, padding: 28, maxWidth: 400, width: '100%', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>Pilih Admin WhatsApp</h3>
+              <h3 id="wa-picker-title" style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>Pilih Admin WhatsApp</h3>
               <button type="button" onClick={() => setWaPicker(false)} style={{ width: 34, height: 34, minHeight: 34, flex: '0 0 auto', padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }} aria-label="Tutup"><I.close aria-hidden="true" style={{ width: 16, height: 16, display: 'block' }} /></button>
             </div>
             <div style={{ display: 'grid', gap: 10 }}>
@@ -1363,9 +1160,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       {/* Hasil pesanan langsung ke sistem (landing reseller) */}
       {orderResult && (
-        <div onClick={() => setOrderResult(null)} role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 140, padding: 16, backdropFilter: 'blur(4px)' }}>
+        <div onClick={() => setOrderResult(null)} role="dialog" aria-modal="true" aria-labelledby="order-result-title" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 140, padding: 16, backdropFilter: 'blur(4px)' }}>
           <div onClick={(e) => e.stopPropagation()} className="wa-modal-in" style={{ background: T.card, borderRadius: 14, padding: 24, maxWidth: 420, width: '100%', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700, color: T.black }}>Pesanan terkirim</h3>
+            <h3 id="order-result-title" style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700, color: T.black }}>Pesanan terkirim</h3>
             <p style={{ margin: '0 0 6px', fontSize: 13, color: T.muted }}>Nomor pesanan</p>
             <p style={{ margin: '0 0 12px', fontSize: 20, fontWeight: 800, color: T.black, letterSpacing: '.02em' }}>{orderResult.order_no}</p>
             <p style={{ margin: '0 0 12px', fontSize: 13, color: T.black }}>Total {fmtRp(orderResult.total)} · menunggu konfirmasi admin.</p>
@@ -1380,11 +1177,11 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
       {/* Pilih varian + jumlah */}
       {picker && (
-        <div onClick={closePicker} role="dialog" aria-modal="true" className="variant-picker-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 130, padding: 16, backdropFilter: 'blur(4px)' }}>
+        <div onClick={closePicker} role="dialog" aria-modal="true" aria-labelledby="variant-picker-title" className="variant-picker-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 130, padding: 16, backdropFilter: 'blur(4px)' }}>
           <div onClick={(e) => e.stopPropagation()} className="wa-modal-in variant-picker-dialog" style={{ background: T.card, borderRadius: 14, maxWidth: 480, width: '100%', maxHeight: 'min(760px, calc(100dvh - 32px))', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,.18)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 12px', borderBottom: `1px solid ${T.border}` }}>
               <div style={{ minWidth: 0 }}>
-                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>{picker.product.name}</h3>
+                <h3 id="variant-picker-title" style={{ margin: 0, fontSize: 18, fontWeight: 700, color: T.black }}>{picker.product.name}</h3>
                 <span style={{ display: 'block', marginTop: 3, color: T.blue, fontSize: 'var(--fs-md)', fontWeight: 700 }}>{fmtRp(picker.product.price)} / pcs</span>
               </div>
               <button type="button" onClick={closePicker} aria-label="Tutup" style={{ width: 34, height: 34, flex: '0 0 auto', padding: 0, borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', color: T.muted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}><I.close style={{ width: 16, height: 16, display: 'block' }} /></button>
@@ -1444,161 +1241,6 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
         </div>
       )}
 
-      <style>{`
-        .pcard { display: flex; height: 100%; min-width: 0; flex-direction: column; border: 1px solid var(--catalog-line); border-radius: 16px; background: var(--catalog-paper); overflow: hidden; transition: transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s ease, border-color .2s ease; }
-        .pcard:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgba(15, 23, 42, .16); }
-        .pcard-actions { display: flex; align-items: stretch; gap: 6px; margin-top: auto; padding-top: 6px; }
-        .pcard-add { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; gap: 6px; height: 38px; min-height: 38px; padding: 0 10px; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-denim); font-weight: 700; font-size: var(--fs-sm); line-height: 1; cursor: pointer; transition: background-color .16s ease, border-color .16s ease; }
-        .pcard-add:hover, .pcard-add.has { border-color: var(--catalog-denim); background: rgba(30,58,95,.05); }
-        .pcard-add-badge { color: var(--catalog-denim); font-size: var(--fs-xs); }
-        .pcard-chat-icon { display: inline-flex; width: 38px; height: 38px; min-height: 38px; flex: 0 0 38px; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--catalog-line); border-radius: 10px; background: transparent; color: var(--catalog-muted); cursor: pointer; transition: border-color .16s ease, color .16s ease, background-color .16s ease; }
-        .pcard-chat-icon svg { width: 17px; height: 17px; flex: 0 0 auto; display: block; }
-        .pcard-chat-icon:hover { border-color: var(--catalog-denim); color: var(--catalog-denim); background: rgba(30,58,95,.05); }
-        .qty-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid rgba(30,58,95,.3); background: #fff; color: ${T.blue}; display: grid; place-items: center; cursor: pointer; transition: all .2s; }
-        .qty-btn:hover:not(:disabled) { background: rgba(30,58,95,.07); border-color: ${T.blue}; }
-        .qty-btn:disabled { opacity: .45; cursor: not-allowed; }
-        .qty-btn svg { display: block; }
-        .qty-input { width: 52px; height: 28px; text-align: center; border: 1px solid #94a3b8; border-radius: 8px; font-weight: 700; font-size: 13px; color: #1a1a1a; background: #fff; -moz-appearance: textfield; }
-        .qty-input::-webkit-outer-spin-button, .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .pcard-img { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-        .pcard-img img { animation: photoIn .35s ease; }
-        .pcard-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 4px; z-index: 2; pointer-events: none; }
-        .pcard-dot { width: 5px; height: 5px; border-radius: 999px; background: rgba(255,255,255,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.18); transition: all .25s cubic-bezier(.4,0,.2,1); }
-        .pcard-dot.active { width: 14px; background: #fff; }
-        @keyframes photoIn { from { opacity: .25; } to { opacity: 1; } }
-        .pcard-body { flex: 1 1 auto; min-width: 0; padding: 12px 14px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
-        .pcard-category { min-height: 1.35em; }
-        .pcard-body strong { font-size: var(--fs-md); line-height: 1.35; overflow-wrap: anywhere; }
-        .pcard-title { display: block; overflow: hidden; }
-        .pcard-title strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-        .pcard-price { min-height: 1.4em; color: var(--catalog-denim); font-size: var(--fs-md); }
-        .pcard-market { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--catalog-line); white-space: nowrap; overflow: hidden; }
-        .pcard-market-label { flex: 0 0 auto; color: var(--catalog-muted); font-size: var(--fs-xs); }
-        .pcard-market-links { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; flex: 0 0 auto; }
-        .pcard-market-tag { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; min-height: 28px; color: ${T.muted}; font-size: var(--fs-xs); font-weight: 650; line-height: 1; text-decoration: none; white-space: nowrap; }
-        .pcard-market-tag:hover { color: ${T.blue}; text-decoration: underline; }
-        /* Mark brand memakai file gambar; radius mengikuti bentuk logonya. */
-        .pcard-market-shopee img { border-radius: 999px; }
-        .pcard-market-tiktok img { border-radius: 5px; }
-        .pcard-colors { display: flex; min-height: 25px; align-items: center; gap: 5px; }
-        .pcard-swatch { display: inline-block; width: 17px; height: 17px; flex: 0 0 17px; border: 1px solid rgba(25,33,39,.2); border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.24); }
-        .pcard-color-label { overflow: hidden; color: var(--catalog-muted); font-size: var(--fs-xs); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-        .pcard-btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 40px; min-height: 40px; padding: 0 8px; border-radius: 10px; font-size: 12.5px; font-weight: 700; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: all .3s cubic-bezier(.4,0,.2,1); }
-        .pcard-btn.primary { background: ${T.blue}; color: #fff; border: 1.5px solid ${T.blue}; }
-        .pcard-btn.primary:hover { background: #152d4a; transform: translateY(-1px); }
-        .pcard-btn.secondary { background: #fff; color: ${T.blue}; border: 1.5px solid rgba(30,58,95,.3); }
-        .pcard-btn.secondary:hover { background: rgba(30,58,95,.07); color: ${T.blue}; border-color: ${T.blue}; }
-        .pcard-skeleton { aspect-ratio: 1; background: #edf1f4; }
-        .page-btn { min-width: 42px; min-height: 42px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; font-weight: 600; font-size: 14px; color: ${T.black}; cursor: pointer; transition: all .3s cubic-bezier(.4,0,.2,1); display: inline-flex; align-items: center; justify-content: center; }
-        .page-btn:hover { border-color: ${T.blue}; color: ${T.blue}; background: rgba(255,255,255,.8); }
-        .page-btn.active { background: ${T.blue}; color: ${T.white}; border-color: ${T.blue}; box-shadow: 0 2px 8px rgba(30,58,95,.25); }
-        .wa-modal-in { animation: modalIn .35s cubic-bezier(.4,0,.2,1); }
-        @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-        .catalog-announcement { background: #11161b; color: #fff; font-size: var(--fs-xs); font-weight: 500; text-align: center; padding: 7px 14px; letter-spacing: -.01em; }
-        .catalog-header-bar { width: min(calc(100% - 24px), 1200px); margin-inline: auto; min-height: 54px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-        .catalog-icon-btn { position: relative; width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--catalog-ink); cursor: pointer; justify-self: start; }
-        .catalog-icon-btn svg { width: 21px; height: 21px; display: block; flex-shrink: 0; }
-        .catalog-icon-btn:hover { background: rgba(25,33,39,.06); }
-        .catalog-brand-center { font-size: var(--fs-lg); font-weight: 800; letter-spacing: .12em; color: var(--catalog-ink); text-decoration: none; white-space: nowrap; justify-self: center; }
-        .catalog-header-actions { display: flex; align-items: center; justify-self: end; gap: 4px; }
-        .catalog-header-link { font-size: var(--fs-sm); font-weight: 700; color: var(--catalog-denim); text-decoration: none; padding: 0 8px; white-space: nowrap; }
-        .catalog-header-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-        .catalog-cart-badge { position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #c92a2a; color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
-        .catalog-heading-grid { display: grid; gap: 4px; margin-bottom: 14px; }
-        .catalog-heading-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-        .catalog-heading-row h1 { margin: 0; color: var(--catalog-ink); font-size: clamp(var(--fs-xl), 3vw, 34px); font-weight: 700; line-height: 1.15; letter-spacing: -.045em; }
-        .catalog-heading-row p { margin: 0; }
-        .catalog-search-drawer { border-top: 1px solid var(--catalog-line); background: #f8f7f5; padding: 10px 0; }
-        .catalog-search-drawer-inner { width: min(calc(100% - 24px), 1200px); margin-inline: auto; display: flex; align-items: center; gap: 8px; }
-        .catalog-search-clear { min-height: 40px; padding: 0 12px; border: 1px solid var(--catalog-line); border-radius: 10px; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
-        .catalog-drawer-backdrop { position: fixed; inset: 0; z-index: 130; background: rgba(15,23,42,.38); display: flex; justify-content: flex-start; }
-        .catalog-drawer-panel { width: min(100vw, 390px); height: 100%; background: #fff; color: #11161b; display: flex; flex-direction: column; box-shadow: 12px 0 36px rgba(0,0,0,.16); }
-        .catalog-drawer-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 54px; padding: max(8px, env(safe-area-inset-top, 0px)) 12px 8px; border-bottom: 1px solid #e5e7eb; }
-        .catalog-drawer-brand { justify-self: center; font-size: 16px; font-weight: 800; letter-spacing: .12em; color: #11161b; }
-        .catalog-drawer-panel button.catalog-drawer-close { justify-self: end; border: 0; background: transparent; color: #11161b; }
-        .catalog-drawer-body { flex: 1; overflow-y: auto; padding: 12px 0 24px; }
-        .catalog-drawer-primary { display: grid; padding: 0 20px 10px; }
-        .catalog-drawer-panel button.catalog-drawer-item { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: #11161b; font: inherit; font-size: 15px; font-weight: 500; letter-spacing: .06em; text-align: left; cursor: pointer; box-shadow: none; }
-        .catalog-drawer-panel button.catalog-drawer-item.active { font-weight: 800; color: var(--catalog-denim); }
-        .catalog-drawer-chev { width: 16px; height: 16px; color: #11161b; flex-shrink: 0; stroke-width: 1.7; }
-        .catalog-drawer-divider { height: 1px; background: #e5e7eb; margin: 6px 0 10px; }
-        .catalog-drawer-secondary { display: grid; padding: 0 20px; }
-        .catalog-drawer-panel a.catalog-drawer-subitem, .catalog-drawer-panel button.catalog-drawer-subitem { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: #11161b; font: inherit; font-size: 15px; font-weight: 400; text-align: left; text-decoration: none; cursor: pointer; box-shadow: none; }
-        .catalog-drawer-panel a.catalog-drawer-subitem:hover, .catalog-drawer-panel button.catalog-drawer-subitem:hover { color: var(--catalog-denim); }
-        .catalog-drawer-foot { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #e5e7eb; padding-bottom: env(safe-area-inset-bottom, 0px); background: #fff; }
-        .catalog-drawer-foot-cell { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; font-size: 13px; font-weight: 500; color: #11161b; text-decoration: none; }
-        .catalog-drawer-foot-cell + .catalog-drawer-foot-cell { border-left: 1px solid #e5e7eb; }
-        .catalog-drawer-foot-link:hover { color: var(--catalog-denim); text-decoration: underline; }
-        .catalog-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
-        .catalog-toolbar-left, .catalog-toolbar-right { display: flex; align-items: center; gap: 8px; }
-        .catalog-toolbar-right { margin-left: auto; }
-        .catalog-stock-pills { display: inline-flex; gap: 6px; }
-        .catalog-stock-pill { min-height: 32px; padding: 0 11px; border: 1px solid var(--catalog-line); border-radius: 999px; background: var(--catalog-paper); color: var(--catalog-muted); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
-        .catalog-stock-pill.active { border-color: var(--catalog-denim); background: var(--catalog-denim); color: #fff; }
-        .catalog-view-toggle { display: none; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: #f1f2f4; border: 1px solid var(--catalog-line); }
-        .catalog-view-btn { width: 32px; height: 28px; min-width: 32px; min-height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #535c64; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-        .catalog-view-btn svg { width: 14px; height: 14px; display: block; flex-shrink: 0; }
-        .catalog-view-btn.active { background: #192127; color: #fff; }
-        .product-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 18px; border-bottom: 1px solid var(--catalog-line); margin-bottom: 10px; }
-        .category-strip { display: flex; flex: 1 1 260px; min-width: 0; gap: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-        .category-chip { flex: 0 0 auto; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--catalog-muted); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
-        .category-chip.active { border-color: var(--catalog-denim); color: var(--catalog-denim); font-weight: 700; }
-        .product-controls .category-chip:focus-visible { outline-offset: -3px; }
-        .catalog-fields { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; padding-bottom: 7px; }
-        .catalog-search-wrap { position: relative; min-width: 0; }
-        .catalog-search-icon { position: absolute; top: 50%; left: 10px; z-index: 1; width: 15px; height: 15px; color: var(--catalog-muted); transform: translateY(-50%); pointer-events: none; }
-        .public-catalog-search, .catalog-sort { height: 40px; min-width: 0; border: 1px solid var(--catalog-line); border-radius: 10px; background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: var(--fs-md); }
-        .public-catalog-search { width: 100%; padding: 0 10px 0 32px; }
-        .catalog-sort { width: 136px; padding: 0 8px; }
-        .catalog-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 32px; }
-        @media (max-width: 680px) {
-          .catalog-header-link { display: none; }
-          .catalog-view-toggle { display: inline-flex; }
-          .catalog-fields { order: -1; width: 100%; padding-bottom: 0; }
-          .catalog-search-wrap { flex: 1; }
-          .public-catalog-search { width: 100%; font-size: max(16px, var(--fs-md)); }
-          .catalog-sort { width: 122px; }
-          .pcard-body { padding: 10px 11px; }
-          .public-catalog-search, .catalog-sort, .pcard-add, .pcard-chat-icon { height: 40px; min-height: 40px; }
-          .pcard-chat-icon { width: 40px; height: 40px; flex-basis: 40px; }
-          .pcard-market { gap: 4px; }
-          .pcard-market-links { gap: 8px; }
-          .pcard-market-text { display: none; }
-          .pcard-market-tag { min-height: 30px; font-size: var(--fs-2xs); }
-          .pcard-market-tag img { width: 18px !important; height: 18px !important; }
-          .pcard-btn { height: 36px; min-height: 36px; padding: 0 4px; border-radius: 9px; font-size: var(--fs-xs); }
-        }
-        @media (max-width: 360px) {
-          .pcard-market { gap: 2px 8px; }
-        }
-        .pcard-title { color: inherit; text-decoration: none; }
-        .pcard-title:hover { color: #1e3a5f; }
-        .pcard-photo-placeholder { display: grid; width: 100%; height: 100%; align-content: center; justify-items: center; gap: 9px; background: #eef1f5; color: #667085; font-size: var(--fs-sm); font-weight: 600; }
-        .pcard-photo-placeholder-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #fff; color: #64748b; }
-        .variant-picker-dialog { border: 1px solid ${T.border}; }
-        .variant-picker-content { overscroll-behavior: contain; }
-        .variant-picker-search { width: 100%; min-height: 40px; margin-bottom: 10px; padding: 8px 11px; border: 1px solid ${T.border}; border-radius: 8px; background: #fff; color: ${T.black}; font: inherit; font-size: var(--fs-md); }
-        .variant-picker-grid { display: grid; max-height: min(360px, 46dvh); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow-y: auto; overscroll-behavior: contain; }
-        .variant-picker-option { display: flex; min-width: 0; min-height: 68px; align-items: center; gap: 9px; padding: 6px; border: 1px solid ${T.border}; border-radius: 9px; background: #fff; color: ${T.black}; text-align: left; cursor: pointer; }
-        .variant-picker-option:hover { border-color: rgba(30,58,95,.55); }
-        .variant-picker-option.active { border-color: ${T.blue}; background: rgba(30,58,95,.055); box-shadow: inset 0 0 0 1px ${T.blue}; }
-        .variant-picker-photo { display: block; width: 54px; height: 54px; flex: 0 0 54px; border-radius: 6px; background: #edf1f4; object-fit: cover; }
-        .variant-picker-swatch { width: 38px; height: 38px; flex-basis: 38px; margin: 0 8px; border: 1px solid rgba(25,33,39,.2); border-radius: 50%; }
-        .variant-picker-label { display: -webkit-box; min-width: 0; overflow: hidden; font-size: var(--fs-sm); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-        .variant-picker-no-variant { display: grid; min-height: 180px; place-items: center; border-radius: 8px; background: #f3f4f6; color: ${T.muted}; font-size: var(--fs-sm); }
-        .variant-picker-no-variant img { display: block; width: min(180px, 100%); aspect-ratio: 1; border-radius: 8px; object-fit: cover; }
-        .reseller-review-help { display:none; min-height:40px; align-items:center; gap:8px; padding:6px 2px; border:0; border-top:1px solid ${T.border}; background:transparent; color:${T.muted}; font:inherit; font-size:var(--fs-xs); text-align:left; cursor:pointer; }
-        .reseller-review-help span:nth-child(2) { flex:1; }
-        .reseller-review-help svg, .reseller-review-help span:last-child { color:#16a34a; }
-        .reseller-review-help:disabled { cursor:wait; opacity:.6; }
-        @media (display-mode: browser) {
-          .reseller-review-help-web { display: flex; }
-          .reseller-review-whatsapp { display: none !important; }
-        }
-        .pcard-market-chat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0; border: 0; background: transparent; color: #71717a; font: inherit; font-size: var(--fs-2xs); font-weight: 650; white-space: nowrap; cursor: pointer; }
-        .pcard-market-chat:hover { color: #1e3a5f; text-decoration: underline; }
-        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
-      `}</style>
     </div>
   );
 }

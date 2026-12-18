@@ -1,4 +1,5 @@
 'use client';
+import './stock-view.css';
 import { localDateString } from '../lib/local-date';
 import SafeImage from '../components/SafeImage';
 import { useEffect, useMemo, useRef, useState } from 'react';

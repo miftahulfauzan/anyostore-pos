@@ -1,10 +1,11 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 /* eslint-disable no-undef */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const root = new URL('../', `file://${__dirname}/`);
-const css = fs.readFileSync(new URL('app/globals.css', root), 'utf8');
+const css = readAllCss();
 const layout = fs.readFileSync(new URL('app/layout.js', root), 'utf8');
 const appShell = fs.readFileSync(new URL('app/components/AppShell.js', root), 'utf8');
 const readIfPresent = (relativePath) => {

@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,7 +11,7 @@ const readFrontend = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), '
 const readBackend = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', 'backend', rel), 'utf8');
 
 test('tema punya tab sendiri di Setelan Toko, opsi sidebar gradasi/solid, dan tema kustom', () => {
-  const page = readFrontend('app/store-settings/page.js');
+  const page = readFrontend('app/store-settings/page.js') + '\n' + readFrontend('app/store-settings/constants.js') + '\n' + readFrontend('app/store-settings/ThemePickerTab.js');
   assert.match(page, /\{\s*key:\s*'tema',\s*label:\s*'Tema & tampilan'\s*\}/);
   assert.match(page, /tab === 'tema'/);
   assert.match(page, /theme-picker-grid/);
@@ -26,7 +27,7 @@ test('tema punya tab sendiri di Setelan Toko, opsi sidebar gradasi/solid, dan te
 });
 
 test('setiap pilihan tema (14 preset + custom) mengubah tombol dan sidebar gradasi/solid', () => {
-  const css = readFrontend('app/globals.css');
+  const css = readAllCss();
   assert.ok(THEME_OPTIONS.length >= 14, 'harus tersedia minimal 14 pilihan tema preset');
 
   for (const id of ALL_THEME_IDS) {

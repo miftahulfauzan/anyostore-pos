@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +22,7 @@ test('mobile settings store table exposes responsive card hooks', () => {
 });
 
 test('PWA mobile controls use equal-width action tracks without table overflow', () => {
-  const css = read('globals.css');
+  const css = readAllCss();
   assert.match(css, /\.header-action-links\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(0,\s*1fr\)\)/s);
   assert.match(css, /\.report-detail-table-wrap\s*\{[^}]*overflow:\s*visible/s);
   assert.match(css, /\.report-detail-table\s+td::before,\s*\.settings-branch-table\s+td::before\s*\{[^}]*content:\s*attr\(data-label\)/s);

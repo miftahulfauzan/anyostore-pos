@@ -37,9 +37,9 @@ function historyFilter(row, filter) {
 }
 
 function rowTone(row) {
-  if (row.reference_type === 'stock_opname') return { background: '#eff6ff', color: '#1d4ed8' };
-  if (Number(row.qty) > 0) return { background: '#ecfdf5', color: '#047857' };
-  return { background: '#fff1f2', color: '#be123c' };
+  if (row.reference_type === 'stock_opname') return { background: 'var(--badge-info-bg, #eff6ff)', color: 'var(--badge-info-fg, #1d4ed8)' };
+  if (Number(row.qty) > 0) return { background: 'var(--badge-success-bg, #ecfdf5)', color: 'var(--badge-success-fg, #047857)' };
+  return { background: 'var(--badge-danger-bg, #fff1f2)', color: 'var(--badge-danger-fg, #be123c)' };
 }
 
 export default function ProductHistoryPage() {

@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, 'app', file), 'utf8');
 
 test('PWA global ergonomics prevent double-tap zoom, overscroll bounce, and iOS input auto-zoom', () => {
-  const css = read('globals.css');
+  const css = readAllCss();
   assert.match(css, /html\s*\{\s*overscroll-behavior-y:\s*none;\s*\}/);
   assert.match(css, /body\s*\{\s*overflow-x:\s*clip;\s*\}/);
   assert.match(css, /touch-action:\s*manipulation/);
@@ -15,7 +16,7 @@ test('PWA global ergonomics prevent double-tap zoom, overscroll bounce, and iOS 
 });
 
 test('standalone pages respect iOS safe-area insets and responsive tables', () => {
-  const css = read('globals.css');
+  const css = readAllCss();
   const closing = read('operations/closing/[id]/page.js');
   const resellerUi = read('reseller/ui.js');
   const linkBio = read('components/LinkBioPage.js');
@@ -31,7 +32,7 @@ test('standalone pages respect iOS safe-area insets and responsive tables', () =
 });
 
 test('branch-compare, commissions, profile, and mutation-report stack cleanly on mobile PWA', () => {
-  const css = read('globals.css');
+  const css = readAllCss();
   const branchCompare = read('settings/branch-compare/page.js');
   const commissions = read('commissions/page.js');
   const profile = read('profile/page.js');

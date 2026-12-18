@@ -1,4 +1,6 @@
 'use client';
+import '../../../styles/admin-app.css';
+import '../../../receipt/receipt.css';
 import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { cashMovementLabels, labelFor, paymentLabels } from '../../../lib/ui-labels';

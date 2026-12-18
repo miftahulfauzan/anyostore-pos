@@ -1,4 +1,5 @@
 'use client';
+import '../styles/admin-app.css';
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';

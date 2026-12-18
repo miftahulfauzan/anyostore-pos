@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ const invoice = new Function(`${invoiceSource}
   return { storeLogoUrl, loadInvoiceLogo, renderInvoiceCanvas, shareInvoiceImage };`)();
 const { storeLogoUrl } = invoice;
 
-const css = read('app/globals.css');
+const css = readAllCss();
 const invoiceJs = read('app/lib/invoice-image.js');
 const posPage = read('app/pos/page.js');
 const receiptPage = read('app/receipt/[id]/page.js');

@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,7 +8,7 @@ const root = path.join(__dirname, '..');
 const pagePath = path.join(root, 'app', 'pos', 'page.js');
 const page = fs.readFileSync(pagePath, 'utf8');
 const notification = fs.readFileSync(path.join(root, 'app', 'components', 'NotificationCenter.js'), 'utf8');
-const styles = fs.readFileSync(path.join(root, 'app', 'globals.css'), 'utf8');
+const styles = readAllCss();
 const finalMobile = styles.slice(styles.lastIndexOf('/* Final mobile POS cart overrides'));
 const defaultsPath = path.join(root, 'app', 'pos', 'cart-defaults.cjs');
 

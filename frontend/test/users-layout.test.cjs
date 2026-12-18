@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,7 +6,7 @@ const path = require('node:path');
 
 const appDir = path.join(__dirname, '..', 'app');
 const page = fs.readFileSync(path.join(appDir, 'users', 'page.js'), 'utf8');
-const css = fs.readFileSync(path.join(appDir, 'globals.css'), 'utf8');
+const css = fs.readFileSync(path.join(appDir, 'users', 'users.css'), 'utf8');
 
 test('users page avoids stretching product-grid/product-list and uses single-panel layout', () => {
   assert.doesNotMatch(page, /className="[^"]*\bproduct-grid\b/);

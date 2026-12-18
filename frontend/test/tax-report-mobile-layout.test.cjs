@@ -1,10 +1,11 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const app = path.join(__dirname, '..', 'app');
-const css = fs.readFileSync(path.join(app, 'globals.css'), 'utf8');
+const css = readAllCss();
 const page = fs.readFileSync(path.join(app, 'reports/tax/page.js'), 'utf8');
 
 test('tax report keeps its date controls inside the mobile viewport', () => {

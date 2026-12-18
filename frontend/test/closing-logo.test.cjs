@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,7 +8,7 @@ const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const page = read('app/closing/page.js');
-const css = read('app/globals.css');
+const css = readAllCss();
 
 test('penutupan web menampilkan logo toko seperti aplikasi', () => {
   // Logo diambil dari setelan cabang, bukan ditebak dari nama file.

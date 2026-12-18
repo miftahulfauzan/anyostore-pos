@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,7 +6,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'app', 'pos', 'page.js'), 'utf8');
-const styles = fs.readFileSync(path.join(root, 'app', 'globals.css'), 'utf8');
+const styles = readAllCss();
 
 test('mobile PWA cart exposes Android-style full-screen and draft controls', () => {
   assert.match(page, /const \[mobileCartOpen, setMobileCartOpen\] = useState\(false\)/);

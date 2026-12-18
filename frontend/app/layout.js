@@ -1,5 +1,4 @@
 import './globals.css';
-import './audit-fixes.css';
 import NotificationCenter from './components/NotificationCenter';
 import AppStateProvider from './components/AppStateProvider';
 import PwaRegister from './components/PwaRegister';

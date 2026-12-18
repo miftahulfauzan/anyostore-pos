@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const pos = read('app/pos/page.js');
 const defaults = read('app/lib/payment-defaults.js');
-const styles = read('app/globals.css');
+const styles = readAllCss();
 
 test('POS memakai metode pembayaran default per toko', () => {
   assert.match(defaults, /if \(name\.includes\('BASIK'\)\) return 'transfer';/);

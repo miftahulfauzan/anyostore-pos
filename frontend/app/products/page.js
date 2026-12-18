@@ -1,4 +1,5 @@
 'use client';
+import './products-page.css';
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -402,10 +403,10 @@ export default function ProductsPage() {
     </section>
 
     {barcodeProduct && barcodePortalTarget && createPortal((
-      <div onClick={() => setBarcodeProduct(null)} className="barcode-print-dialog-overlay" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflowY: 'auto', overscrollBehavior: 'contain', zIndex: 100, padding: 20 }}>
+      <div onClick={() => setBarcodeProduct(null)} className="barcode-print-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="barcode-print-dialog-title" style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflowY: 'auto', overscrollBehavior: 'contain', zIndex: 100, padding: 20 }}>
         <div onClick={(e) => e.stopPropagation()} className="barcode-print-dialog" style={{ background: 'var(--card, #fff)', color: 'var(--foreground, #0f172a)', border: '1px solid var(--border, #e2e8f0)', borderRadius: 14, padding: 20, maxWidth: 420, width: '100%', boxShadow: '0 24px 60px rgba(15,23,42,.3)' }}>
           <div className="barcode-print-dialog-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-            <strong style={{ fontSize: 15 }}>Cetak Barcode: {barcodeProduct.name}</strong>
+            <strong id="barcode-print-dialog-title" style={{ fontSize: 15 }}>Cetak Barcode: {barcodeProduct.name}</strong>
             <button type="button" onClick={() => setBarcodeProduct(null)} aria-label="Tutup" style={{ flex: '0 0 auto', width: 32, height: 32, minHeight: 32, padding: 0, display: 'grid', placeItems: 'center', lineHeight: 1, borderRadius: 8, border: 'none', background: 'var(--muted, #f1f5f9)', fontSize: 18, cursor: 'pointer', color: 'var(--muted-foreground, #475569)' }}>×</button>
           </div>
           <p style={{ margin: '0 0 12px', color: 'var(--muted-foreground, #475569)', fontSize: 'var(--fs-sm)' }}>Pratinjau satu label. Cetak akan mengulang salinan pada lembar A6, 24 label per halaman.</p>

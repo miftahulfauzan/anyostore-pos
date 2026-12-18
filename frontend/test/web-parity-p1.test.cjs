@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const shell = read('app/components/AppShell.js');
 const closing = read('app/closing/page.js');
-const styles = read('app/globals.css');
+const styles = readAllCss();
 const layout = read('app/layout.js');
 const landing = read('app/LandingClient.js');
 const cashDrawerRoute = fs.readFileSync(path.join(root, '..', 'backend', 'src', 'routes', 'cash-drawer.js'), 'utf8');

@@ -1,12 +1,10 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const css = fs.readFileSync(
-  path.join(__dirname, '..', 'app', 'globals.css'),
-  'utf8',
-);
+const css = readAllCss();
 
 test('penutupan memakai kolom label dan nilai yang konsisten saat dicetak', () => {
   const summaryRule = css.match(/\.receipt-summary-row\s*\{[^}]*\}/)?.[0] || '';

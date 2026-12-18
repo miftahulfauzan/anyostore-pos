@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,7 +6,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const css = read('app/globals.css');
+const css = readAllCss();
 const appShell = read('app/components/AppShell.js');
 const appState = read('app/components/app-state.cjs');
 const animatedValue = read('app/components/AnimatedValue.js');

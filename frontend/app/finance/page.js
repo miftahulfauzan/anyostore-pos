@@ -1,4 +1,5 @@
 'use client';
+import '../expenses/expenses.css';
 import { localDateString } from '../lib/local-date';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, Plus, Save } from 'lucide-react';

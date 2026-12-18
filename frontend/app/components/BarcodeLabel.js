@@ -1,4 +1,5 @@
 'use client';
+import './barcode-print.css';
 
 import { useEffect, useRef } from 'react';
 import JsBarcode from 'jsbarcode';

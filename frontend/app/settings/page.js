@@ -1,4 +1,5 @@
 'use client';
+import '../styles/settings-workspaces.css';
 
 import { useEffect, useState } from 'react';
 import { Button as GlisseButton } from 'glisse';
@@ -350,7 +351,7 @@ export default function SettingsPage() {
                     <td data-label="No">{idx + 1}</td>
                     <td data-label="Nama"><strong>{s.name}</strong>{String(s.id) === String(branch) ? <span className="tag" style={{ marginLeft: '.5rem' }}>dipilih</span> : null}<br /><small className="muted">{s.address || '-'}</small></td>
                     <td data-label="Tipe">
-                      <select value={s.type || 'toko'} disabled={String(s.id) === String(branch) || !s.is_active} style={{ padding: '.3rem .4rem', fontSize: 'var(--fs-sm)' }} onChange={async (e) => {
+                      <select aria-label={`Tipe cabang ${s.name}`} value={s.type || 'toko'} disabled={String(s.id) === String(branch) || !s.is_active} style={{ padding: '.3rem .4rem', fontSize: 'var(--fs-sm)' }} onChange={async (e) => {
                         const next = e.target.value;
                         try {
                           const r = await fetch(`${api}/settings/branches/${s.id}/type`, { method: 'PUT', headers: jsonHeaders(), body: JSON.stringify({ type: next }) });

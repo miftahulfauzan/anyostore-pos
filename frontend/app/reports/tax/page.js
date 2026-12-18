@@ -1,4 +1,5 @@
 'use client';
+import '../reports-analytics.css';
 import { localDateString } from '../../lib/local-date';
 
 import { useEffect, useRef, useState } from 'react';

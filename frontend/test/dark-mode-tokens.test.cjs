@@ -1,12 +1,10 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const globalsCss = fs.readFileSync(
-  path.join(__dirname, '..', 'app', 'globals.css'),
-  'utf8',
-);
+const globalsCss = readAllCss();
 
 test('dark mode token block uses :root.dark so later :root blocks cannot override dark surfaces', () => {
   assert.match(globalsCss, /:root\.dark\s*\{[^}]*--ui-surface:\s*var\(--card\)/s);

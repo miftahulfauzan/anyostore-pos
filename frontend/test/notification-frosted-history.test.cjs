@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -50,7 +51,7 @@ test('notification history stores non-loading items, deduplicates, caps at MAX_I
 });
 
 test('NotificationCenter uses frosted glass pil and AppShell mounts NotificationHistoryButton', () => {
-  const css = fs.readFileSync(path.join(frontendDir, 'app/globals.css'), 'utf8');
+  const css = readAllCss();
   const shell = fs.readFileSync(path.join(frontendDir, 'app/components/AppShell.js'), 'utf8');
   const center = fs.readFileSync(path.join(frontendDir, 'app/components/NotificationCenter.js'), 'utf8');
 

@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, 'app', file), 'utf8');
 const page = read('inventory/opname/page.js');
-const css = read('globals.css');
+const css = read('inventory/opname/opname.css');
 
 test('halaman opname punya tombol Ekspor Excel dengan gudang terpilih', () => {
   assert.match(page, /Ekspor Excel/);

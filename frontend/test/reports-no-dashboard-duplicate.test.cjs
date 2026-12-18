@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const reportsPage = read('app/reports/page.js');
-const css = read('app/globals.css');
+const css = readAllCss();
 const sections = read('app/dashboard/OlseraDashboardSections.js');
 const dashboardPage = read('app/dashboard/page.js');
 

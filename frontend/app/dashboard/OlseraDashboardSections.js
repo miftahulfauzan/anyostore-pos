@@ -1,4 +1,6 @@
 'use client';
+import '../reports/reports-analytics.css';
+import './dashboard-olsera.css';
 
 import Link from 'next/link';
 import { useId } from 'react';

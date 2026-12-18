@@ -1,4 +1,5 @@
 'use client';
+import '../receipt/receipt.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, LockKeyhole, Printer, Unlock } from 'lucide-react';
 import AppShell from '../components/AppShell';

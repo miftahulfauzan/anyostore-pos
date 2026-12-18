@@ -1,4 +1,5 @@
 'use client';
+import './notification-history.css';
 
 import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCircle2, Info, Trash2, X, XCircle } from 'lucide-react';

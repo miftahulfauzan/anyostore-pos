@@ -1,3 +1,4 @@
+const { readAllCss } = require('./helpers/read-css.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const page = read('app/reseller-orders/page.js');
-const css = read('app/globals.css');
+const css = readAllCss();
 
 test('Pesanan Reseller memakai panel standar, bukan class card yang tidak ada', () => {
   assert.doesNotMatch(page, /className="card"/);

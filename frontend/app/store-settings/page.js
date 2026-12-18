@@ -1,4 +1,6 @@
 'use client';
+import '../styles/settings-workspaces.css';
+import './theme-picker.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Plus, RefreshCcw } from 'lucide-react';
@@ -6,6 +8,7 @@ import AppShell from '../components/AppShell';
 import { applyBrandAppearance } from '../components/app-state.cjs';
 import { useAppSession } from '../components/AppStateProvider';
 import SafeImage from '../components/SafeImage';
+import ThemePickerTab from './ThemePickerTab';
 import { localDateString } from '../lib/local-date';
 import { RECEIPT_SAMPLE, isOn, receiptPreviewRows } from '../lib/receipt-template';
 import { DEFAULT_CUSTOM_THEME, THEME_OPTIONS, normalizeSidebarStyle, sanitizeHexColor } from '../lib/themes.cjs';
@@ -24,70 +27,7 @@ const mediaUrl = (path) => {
   return path.startsWith('/') ? path : `/${path}`;
 };
 
-const TABS = [
-  { key: 'identitas', label: 'Identitas & kontak' },
-  { key: 'tema', label: 'Tema & tampilan' },
-  { key: 'landing', label: 'Landing & aturan' },
-  { key: 'penjualan', label: 'Penjualan & stok' },
-  { key: 'struk', label: 'Struk & printer' },
-  { key: 'template', label: 'Template struk' },
-  { key: 'ongkir', label: 'Ongkir' },
-  { key: 'pajak', label: 'Pajak & harga' },
-  { key: 'notifikasi', label: 'Notifikasi' },
-  { key: 'sinkronisasi', label: 'Sinkronisasi produk' },
-  { key: 'administrasi', label: 'Administrasi' },
-];
-
-const SETTINGS_GROUPS = [
-  { label: 'Toko', keys: ['identitas', 'tema', 'landing'] },
-  { label: 'Operasional', keys: ['penjualan', 'struk', 'template'] },
-  { label: 'Layanan & administrasi', keys: ['ongkir', 'pajak', 'notifikasi', 'sinkronisasi', 'administrasi'] },
-];
-
-const TEMPLATE_TOGGLES = [
-  ['receipt_show_logo', 'Logo'],
-  ['receipt_show_address', 'Alamat'],
-  ['receipt_show_wa', 'Nomor WA'],
-  ['receipt_show_npwp', 'NPWP'],
-  ['receipt_show_cashier', 'Kasir'],
-  ['receipt_show_customer', 'Pelanggan'],
-  ['receipt_show_payment', 'Metode bayar'],
-  ['receipt_show_paid', 'Dibayar'],
-  ['receipt_show_change', 'Kembalian'],
-];
-
-const TEMPLATE_TEXTS = [
-  ['receipt_title_info', 'Judul informasi', 'INFORMASI TRANSAKSI'],
-  ['receipt_title_products', 'Judul produk', 'PRODUK'],
-  ['receipt_label_invoice', 'Label invoice', 'Invoice'],
-  ['receipt_label_date', 'Label tanggal', 'Tanggal'],
-  ['receipt_label_cashier', 'Label kasir', 'Kasir'],
-  ['receipt_label_customer', 'Label pelanggan', 'Pelanggan'],
-  ['receipt_label_subtotal', 'Label subtotal', 'Subtotal'],
-  ['receipt_label_discount', 'Label diskon', 'Diskon'],
-  ['receipt_label_total', 'Label total', 'Total'],
-  ['receipt_label_paid', 'Label dibayar', 'Dibayar'],
-  ['receipt_label_change', 'Label kembalian', 'Kembalian'],
-];
-
-const BOOL = [['true', 'Ya'], ['false', 'Tidak']];
-const CATALOG_SORTS = [['newest', 'Terbaru'], ['price_asc', 'Harga Termurah'], ['price_desc', 'Harga Termahal'], ['name', 'Nama A-Z']];
-const emptyBankAccount = () => ({ bank: '', number: '', holder: '' });
-
-// Daftar kurir disimpan sebagai JSON string; terima juga input "jne,jnt".
-function parseCouriers(value) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed.map(String).map((item) => item.trim()).filter(Boolean);
-  } catch { /* bukan JSON, lanjut pecah per koma */ }
-  return raw.replaceAll('[', '').replaceAll(']', '').replaceAll('"', '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
+import { BOOL, CATALOG_SORTS, SETTINGS_GROUPS, TABS, TEMPLATE_TEXTS, TEMPLATE_TOGGLES, emptyBankAccount, parseCouriers } from './constants';
 export default function StoreSettingsPage() {
   const { user } = useAppSession();
   const isOwner = user?.role === 'owner';
@@ -846,200 +786,20 @@ export default function StoreSettingsPage() {
         </form>
       )}
 
-      {!loading && tab === 'tema' && (() => {
-        const activeTheme = form.theme || 'blue';
-        const sidebarStyle = normalizeSidebarStyle(form.theme_sidebar_style);
-        const fontScale = normalizeFontScale(form.theme_font_scale);
-        const custom = currentCustomTheme();
-        return (
-          <form className="panel" onSubmit={(event) => { event.preventDefault(); saveTheme(); }}>
-            <h2>Tema &amp; tampilan</h2>
-            <p className="muted" style={{ marginTop: 0 }}>
-              Atur gaya sidebar (gradasi atau solid), pilih dari 14 tema siap pakai, atau buat warna kustom sendiri. Klik opsi apa saja untuk melihat pratinjau langsung, lalu simpan.
-            </p>
-            <div className="theme-sidebar-style-row">
-              <div className="theme-sidebar-style-copy">
-                <strong>Gaya latar sidebar</strong>
-                <small>Berlaku untuk semua pilihan tema preset maupun kustom.</small>
-              </div>
-              <div className="theme-sidebar-style-switch" role="group" aria-label="Gaya latar sidebar">
-                {[['gradient', 'Gradasi'], ['solid', 'Solid']].map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={sidebarStyle === value}
-                    className={`theme-sidebar-style-btn${sidebarStyle === value ? ' is-active' : ''}`}
-                    onClick={() => selectSidebarStylePreview(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="theme-sidebar-style-row">
-              <div className="theme-sidebar-style-copy">
-                <strong>Ukuran font</strong>
-                <small>Perbesar atau perkecil teks antarmuka web (85% sampai 125%).</small>
-              </div>
-              <div className="theme-font-scale-controls" role="group" aria-label="Pengaturan ukuran font">
-                <button
-                  type="button"
-                  className="theme-sidebar-style-btn"
-                  aria-label="Perkecil ukuran font"
-                  disabled={fontScale <= 85}
-                  onClick={() => selectFontScalePreview(fontScale - 5)}
-                >
-                  A-
-                </button>
-                <button
-                  type="button"
-                  className={`theme-sidebar-style-btn${fontScale === 100 ? ' is-active' : ''}`}
-                  aria-label={`Ukuran font ${fontScale}%, klik untuk reset ke 100%`}
-                  onClick={() => selectFontScalePreview(100)}
-                >
-                  {fontScale}%
-                </button>
-                <button
-                  type="button"
-                  className="theme-sidebar-style-btn"
-                  aria-label="Perbesar ukuran font"
-                  disabled={fontScale >= 125}
-                  onClick={() => selectFontScalePreview(fontScale + 5)}
-                >
-                  A+
-                </button>
-              </div>
-            </div>
-            <div className="theme-picker-grid" role="radiogroup" aria-label="Pilihan tema tampilan">
-              {THEME_OPTIONS.map((option) => {
-                const selected = activeTheme === option.id;
-                const sidebarBackground = sidebarStyle === 'solid'
-                  ? option.sidebarTop
-                  : `linear-gradient(180deg, ${option.sidebarTop} 0%, ${option.sidebarBottom} 100%)`;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className={`theme-picker-card${selected ? ' is-selected' : ''}`}
-                    onClick={() => selectThemePreview(option.id)}
-                  >
-                    <span className="theme-picker-preview" aria-hidden="true">
-                      <span className="theme-picker-sidebar-swatch" style={{ background: sidebarBackground }} />
-                      <span className="theme-picker-surface-swatch">
-                        <span className="theme-picker-button-swatch" style={{ background: option.button }}>Tombol</span>
-                      </span>
-                    </span>
-                    <span className="theme-picker-meta">
-                      <strong>{option.label}</strong>
-                      <small>{option.description}</small>
-                    </span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={activeTheme === 'custom'}
-                className={`theme-picker-card${activeTheme === 'custom' ? ' is-selected' : ''}`}
-                onClick={() => selectThemePreview('custom')}
-              >
-                <span className="theme-picker-preview" aria-hidden="true">
-                  <span
-                    className="theme-picker-sidebar-swatch"
-                    style={{
-                      background: sidebarStyle === 'solid'
-                        ? custom.sidebarTop
-                        : `linear-gradient(180deg, ${custom.sidebarTop} 0%, ${custom.sidebarBottom} 100%)`,
-                    }}
-                  />
-                  <span className="theme-picker-surface-swatch">
-                    <span className="theme-picker-button-swatch" style={{ background: custom.button }}>Kustom</span>
-                  </span>
-                </span>
-                <span className="theme-picker-meta">
-                  <strong>Kustom (Pilih Sendiri)</strong>
-                  <small>Atur warna tombol dan sidebar sesuka Anda.</small>
-                </span>
-              </button>
-            </div>
-
-            {activeTheme === 'custom' && (
-              <div className="theme-custom-panel">
-                <div className="theme-custom-head">
-                  <h3>Kustomisasi warna</h3>
-                  <button type="button" className="secondary" onClick={() => copyPresetToCustom('blue')}>
-                    Reset ke Denim
-                  </button>
-                </div>
-                <div className="theme-custom-grid">
-                  <label className="theme-color-field">
-                    <span>Warna tombol utama</span>
-                    <span className="theme-color-inputs">
-                      <input
-                        type="color"
-                        value={custom.button}
-                        aria-label="Pilih warna tombol utama"
-                        onChange={(event) => updateCustomColor('theme_custom_button', event.target.value)}
-                      />
-                      <input
-                        type="text"
-                        value={form.theme_custom_button ?? custom.button}
-                        maxLength={7}
-                        placeholder="#1e3a5f"
-                        onChange={(event) => updateCustomColor('theme_custom_button', event.target.value)}
-                      />
-                    </span>
-                  </label>
-                  <label className="theme-color-field">
-                    <span>{sidebarStyle === 'solid' ? 'Warna sidebar (solid)' : 'Warna sidebar atas'}</span>
-                    <span className="theme-color-inputs">
-                      <input
-                        type="color"
-                        value={custom.sidebarTop}
-                        aria-label="Pilih warna sidebar atas"
-                        onChange={(event) => updateCustomColor('theme_custom_sidebar_top', event.target.value)}
-                      />
-                      <input
-                        type="text"
-                        value={form.theme_custom_sidebar_top ?? custom.sidebarTop}
-                        maxLength={7}
-                        placeholder="#22456e"
-                        onChange={(event) => updateCustomColor('theme_custom_sidebar_top', event.target.value)}
-                      />
-                    </span>
-                  </label>
-                  {sidebarStyle === 'gradient' && (
-                    <label className="theme-color-field">
-                      <span>Warna sidebar bawah (gradasi)</span>
-                      <span className="theme-color-inputs">
-                        <input
-                          type="color"
-                          value={custom.sidebarBottom}
-                          aria-label="Pilih warna sidebar bawah"
-                          onChange={(event) => updateCustomColor('theme_custom_sidebar_bottom', event.target.value)}
-                        />
-                        <input
-                          type="text"
-                          value={form.theme_custom_sidebar_bottom ?? custom.sidebarBottom}
-                          maxLength={7}
-                          placeholder="#182c49"
-                          onChange={(event) => updateCustomColor('theme_custom_sidebar_bottom', event.target.value)}
-                        />
-                      </span>
-                    </label>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="form-actions">
-              <button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : `Simpan tema untuk ${store.name || 'toko ini'}`}</button>
-            </div>
-          </form>
-        );
-      })()}
+      {!loading && tab === 'tema' && (
+        <ThemePickerTab
+          form={form}
+          store={store}
+          saving={saving}
+          currentCustomTheme={currentCustomTheme}
+          selectSidebarStylePreview={selectSidebarStylePreview}
+          selectFontScalePreview={selectFontScalePreview}
+          selectThemePreview={selectThemePreview}
+          copyPresetToCustom={copyPresetToCustom}
+          updateCustomColor={updateCustomColor}
+          saveTheme={saveTheme}
+        />
+      )}
 
       {!loading && tab === 'identitas' && (
         <>
