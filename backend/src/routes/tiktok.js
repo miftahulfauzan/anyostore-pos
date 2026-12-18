@@ -240,32 +240,46 @@ router.post('/publish', videoUpload.single('video'), async (req, res, next) => {
     if (!req.file?.buffer?.length) return res.status(400).json({ success: false, message: 'File video wajib dipilih' });
 
     const title = String(req.body.title || '').trim().slice(0, 2200);
+    const publishMode = req.body.publishMode === 'DIRECT_POST' ? 'DIRECT_POST' : 'INBOX_DRAFT';
     const privacyLevel = ['SELF_ONLY', 'PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR'].includes(req.body.privacyLevel)
       ? req.body.privacyLevel
       : 'SELF_ONLY';
 
     const videoSize = req.file.buffer.length;
-    const initRes = await fetch('https://open.tiktokapis.com/v2/post/publish/video/init/', {
+    const initEndpoint = publishMode === 'DIRECT_POST'
+      ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
+      : 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/';
+    const initBody = publishMode === 'DIRECT_POST'
+      ? {
+          post_info: {
+            title,
+            privacy_level: privacyLevel,
+            disable_duet: false,
+            disable_comment: false,
+            disable_stitch: false,
+          },
+          source_info: {
+            source: 'FILE_UPLOAD',
+            video_size: videoSize,
+            chunk_size: videoSize,
+            total_chunk_count: 1,
+          },
+        }
+      : {
+          source_info: {
+            source: 'FILE_UPLOAD',
+            video_size: videoSize,
+            chunk_size: videoSize,
+            total_chunk_count: 1,
+          },
+        };
+    const initRes = await fetch(initEndpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${cfg.accessToken}`,
         'Content-Type': 'application/json; charset=UTF-8',
       },
-      body: JSON.stringify({
-        post_info: {
-          title,
-          privacy_level: privacyLevel,
-          disable_duet: false,
-          disable_comment: false,
-          disable_stitch: false,
-        },
-        source_info: {
-          source: 'FILE_UPLOAD',
-          video_size: videoSize,
-          chunk_size: videoSize,
-          total_chunk_count: 1,
-        },
-      }),
+      body: JSON.stringify(initBody),
     });
     const initJson = await initRes.json().catch(() => ({}));
     const uploadUrl = initJson?.data?.upload_url;

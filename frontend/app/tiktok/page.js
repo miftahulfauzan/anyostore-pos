@@ -18,6 +18,7 @@ export default function TikTokStudioPage() {
   const [savingConfig, setSavingConfig] = useState(false);
 
   const [title, setTitle] = useState('');
+  const [publishMode, setPublishMode] = useState('INBOX_DRAFT');
   const [privacyLevel, setPrivacyLevel] = useState('SELF_ONLY');
   const [videoFile, setVideoFile] = useState(null);
   const [publishing, setPublishing] = useState(false);
@@ -103,6 +104,7 @@ export default function TikTokStudioPage() {
       const formData = new FormData();
       formData.append('video', videoFile);
       formData.append('title', title);
+      formData.append('publishMode', publishMode);
       formData.append('privacyLevel', privacyLevel);
       const res = await fetch(`${api}/tiktok/publish`, {
         method: 'POST',
@@ -111,7 +113,11 @@ export default function TikTokStudioPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.message || 'Gagal mengunggah video ke TikTok');
-      setMessage(`Video berhasil dikirim ke TikTok (Status: ${json.data?.status || 'PROCESSING_UPLOAD'}).`);
+      setMessage(
+        publishMode === 'INBOX_DRAFT'
+          ? `Video berhasil dikirim ke Draf / Inbox TikTok (Status: ${json.data?.status || 'PROCESSING_UPLOAD'}). Cek notifikasi Inbox di aplikasi TikTok.`
+          : `Video berhasil dikirim ke TikTok (Status: ${json.data?.status || 'PROCESSING_UPLOAD'}).`
+      );
       setTitle('');
       setVideoFile(null);
       await loadStatus();
@@ -203,16 +209,25 @@ export default function TikTokStudioPage() {
             />
           </label>
           <label style={{ display: 'grid', gap: 6 }}>
-            <span>Privasi Posting</span>
-            <select value={privacyLevel} onChange={(e) => setPrivacyLevel(e.target.value)}>
-              <option value="SELF_ONLY">Hanya Saya (Private / Sandbox)</option>
-              <option value="PUBLIC_TO_EVERYONE">Publik (Semua Orang)</option>
-              <option value="MUTUAL_FOLLOW_FRIENDS">Teman Saling Ikuti</option>
+            <span>Mode Pengiriman</span>
+            <select value={publishMode} onChange={(e) => setPublishMode(e.target.value)}>
+              <option value="INBOX_DRAFT">Kirim ke Draf / Inbox TikTok (Disarankan / Sandbox)</option>
+              <option value="DIRECT_POST">Publish Langsung (Direct Post)</option>
             </select>
           </label>
+          {publishMode === 'DIRECT_POST' && (
+            <label style={{ display: 'grid', gap: 6 }}>
+              <span>Privasi Posting</span>
+              <select value={privacyLevel} onChange={(e) => setPrivacyLevel(e.target.value)}>
+                <option value="SELF_ONLY">Hanya Saya (Private / Sandbox)</option>
+                <option value="PUBLIC_TO_EVERYONE">Publik (Semua Orang)</option>
+                <option value="MUTUAL_FOLLOW_FRIENDS">Teman Saling Ikuti</option>
+              </select>
+            </label>
+          )}
           <div>
             <button type="submit" disabled={publishing || !status?.connected}>
-              {publishing ? 'Mengunggah ke TikTok...' : 'Publish ke TikTok'}
+              {publishing ? 'Mengunggah ke TikTok...' : (publishMode === 'INBOX_DRAFT' ? 'Kirim ke Draf TikTok' : 'Publish ke TikTok')}
             </button>
           </div>
         </form>
