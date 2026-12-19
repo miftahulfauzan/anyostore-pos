@@ -183,11 +183,11 @@ ThemeData buildAnyostoreTheme({Brightness brightness = Brightness.light}) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
-      titleTextStyle: TextStyle(
+      titleTextStyle: const TextStyle(
           fontSize: TaskTypography.appBarTitle,
           fontWeight: FontWeight.w700,
           color: Colors.white),
-      iconTheme: IconThemeData(color: Colors.white),
+      iconTheme: const IconThemeData(color: Colors.white),
     ),
     cardTheme: CardThemeData(
       elevation: 0,

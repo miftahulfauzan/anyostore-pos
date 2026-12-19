@@ -21,6 +21,8 @@ export default defineConfig([
       'no-unused-vars': 'off',
       'no-undef': 'off',
       '@next/next/no-html-link-for-pages': 'off',
+      // App intentionally serves dynamic /uploads and SafeImage via raw <img>.
+      '@next/next/no-img-element': 'off',
     },
   },
   {

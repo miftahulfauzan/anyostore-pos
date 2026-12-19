@@ -178,7 +178,6 @@ export default function ResellerPaymentSettingsPage() {
         <h3 style={{ fontSize: 'var(--fs-md)' }}>QRIS (gambar statis)</h3>
         {qris ? (
           <div className="row" style={{ gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${api.replace('/api', '')}${qris}`} alt="QRIS" style={{ width: 160, border: '1px solid #e5e7eb', borderRadius: 8 }} />
             <button type="button" className="secondary" onClick={removeQris}>
               <Trash2 aria-hidden="true" size={15} />Hapus QRIS

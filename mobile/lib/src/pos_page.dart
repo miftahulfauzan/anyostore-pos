@@ -544,9 +544,12 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     if (!isCurrent()) return;
     if (canReuseProducts &&
         productVersion.isNotEmpty &&
-        productVersion == _lastProductsSync) return;
+        productVersion == _lastProductsSync) {
+      return;
+    }
 
     try {
+      if (!mounted) return;
       final isOwner = context.read<AuthStore>().role == 'owner';
       final results = await Future.wait([
         _client.products(branchId: branch),

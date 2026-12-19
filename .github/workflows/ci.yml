@@ -79,6 +79,9 @@ jobs:
       - name: Check Shopee dashboard syntax
         run: npm run check --prefix shopee-dashboard
         working-directory: .
+      - name: Test Shopee dashboard
+        run: npm test --prefix shopee-dashboard
+        working-directory: .
       - run: npm run lint
       - name: Test release gating, health checks and workflow YAML
         run: node --test ../scripts/deploy/test/*.test.cjs

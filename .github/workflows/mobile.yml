@@ -25,7 +25,6 @@ jobs:
       - run: flutter pub get
       - run: dart format --set-exit-if-changed lib
       - run: flutter analyze lib
-        continue-on-error: true
       - run: flutter test
 
   android-apk:

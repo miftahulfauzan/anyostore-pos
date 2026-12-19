@@ -1637,8 +1637,6 @@ class _ReportsPageState extends State<ReportsPage> {
 
   List<Widget> _returnsReport() {
     final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
-    final returnSummary = _reportList('return_summary');
-    final returns = _reportList('returns');
     final count = asNum(summary['returns'] ?? summary['return_count']);
     final quantity = asNum(summary['returned_quantity']);
     final refund = asNum(summary['return_amount'] ?? summary['refund_amount']);
@@ -2107,64 +2105,6 @@ class _ReportsPageState extends State<ReportsPage> {
                 fmtRp(asNum(row['cancelled_amount'])),
                 '${row['cashier'] ?? '-'} · ${row['cancelled_qty'] ?? 0} qty · ${row['cancel_reason'] ?? '-'}',
               ),
-          ],
-        ),
-      ]),
-    );
-  }
-
-  Widget _productsDetail() {
-    final products = _reportList('products');
-    final categories = _reportList('categories');
-    final lowStock = _reportList('low_stock');
-    final tiers = _reportList('price_tiers');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: _detailSpaced([
-        _ReportDetailTable(
-          title: 'Produk terjual',
-          subtitle: 'Produk dan varian berdasarkan pendapatan.',
-          rows: [
-            for (final row in products)
-              _ReportDetailRow(
-                '${row['name'] ?? '-'} · ${row['sku'] ?? 'Tanpa SKU'}',
-                '${row['quantity_sold'] ?? 0} pcs',
-                '${row['category_name'] ?? 'Tanpa kategori'} · Omzet ${fmtRp(asNum(row['revenue']))} · Laba ${fmtRp(asNum(row['profit']))}',
-              ),
-          ],
-        ),
-        _ReportDetailTable(
-          title: 'Penjualan berdasarkan kategori',
-          subtitle: 'Kategori mengikuti katalog produk saat ini.',
-          rows: [
-            for (final row in categories)
-              _ReportDetailRow(
-                '${row['category_name'] ?? 'Tanpa kategori'}',
-                '${row['quantity_sold'] ?? 0} pcs',
-                'Omzet ${fmtRp(asNum(row['revenue']))} · Modal ${fmtRp(asNum(row['cost_of_goods']))} · Laba ${fmtRp(asNum(row['profit']))}',
-              ),
-          ],
-        ),
-        _ReportDetailTable(
-          title: 'Stok perlu perhatian',
-          subtitle: 'Produk yang stoknya sama atau di bawah stok minimum.',
-          rows: [
-            for (final row in lowStock)
-              _ReportDetailRow(
-                  '${row['name'] ?? '-'} · ${row['sku'] ?? '-'}',
-                  '${row['stock'] ?? 0} pcs',
-                  'Minimum ${row['min_stock'] ?? 0} pcs'),
-          ],
-        ),
-        _ReportDetailTable(
-          title: 'Ringkasan tier harga',
-          subtitle: 'Penjualan berdasarkan tier harga transaksi.',
-          rows: [
-            for (final row in tiers)
-              _ReportDetailRow(
-                  '${row['price_tier'] ?? '-'}',
-                  '${row['products_sold'] ?? 0} pcs',
-                  '${row['transactions'] ?? 0} transaksi · ${fmtRp(asNum(row['revenue']))}'),
           ],
         ),
       ]),

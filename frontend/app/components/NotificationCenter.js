@@ -149,6 +149,7 @@ export default function NotificationCenter() {
           } else {
             localStorage.removeItem('pos_access_token');
             localStorage.removeItem('pos_refresh_token');
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Hard reload clears in-memory auth state after 401.
             if (window.location.pathname !== '/login') window.location.assign('/');
           }
         }

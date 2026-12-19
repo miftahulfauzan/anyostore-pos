@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && for file in src/*.js; do node --check \"$file\" || exit 1; done"
+    "check": "node --check server.js && for file in src/*.js; do node --check \"$file\" || exit 1; done",
+    "test": "node --test test/*.test.js"
   }
 }
