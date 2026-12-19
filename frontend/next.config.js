@@ -13,7 +13,7 @@ module.exports = {
         source: '/:path*',
         has: [{ type: 'header', key: 'accept', value: '.*text/html.*' }],
         headers: [
-          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Cache-Control', value: 'no-cache, must-revalidate' },
         ],
       },
     ];

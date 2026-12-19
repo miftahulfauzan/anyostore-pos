@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 
-export default function SafeImage({ src, alt, style, className, eager }) {
+export default function SafeImage({ src, srcSet, sizes, alt, style, className, eager, width, height }) {
   const [err, setErr] = useState(false);
   if (!src || err) {
     return (
@@ -10,5 +10,5 @@ export default function SafeImage({ src, alt, style, className, eager }) {
       </div>
     );
   }
-  return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} style={style} className={className} onError={() => setErr(true)} />;
+  return <img src={src} srcSet={srcSet} sizes={sizes} alt={alt} width={width} height={height} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} style={style} className={className} onError={() => setErr(true)} />;
 }

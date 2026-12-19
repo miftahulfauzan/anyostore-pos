@@ -303,7 +303,7 @@ async function serveBlob(req, res, next) {
     const media = decodeMediaFromStorage(entry);
     res.set({
       'Content-Type': media.contentType || 'application/octet-stream',
-      'Cache-Control': 'public, max-age=86400',
+      'Cache-Control': 'public, max-age=31536000, immutable',
     });
     return res.send(media.data);
   } catch (error) {

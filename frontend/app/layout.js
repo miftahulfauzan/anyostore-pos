@@ -59,15 +59,23 @@ export const viewport = {
 };
 
 export default function RootLayout({ children }) {
+  const fontsUrl = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+  const activateFontsScript = `(function(){var l=document.getElementById('app-google-fonts');if(!l)return;function on(){l.media='all';}if(l.sheet){on();}else{l.addEventListener('load',on,{once:true});setTimeout(on,1500);}})();`;
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* App Router root layout: kept as <link> so Docker builds stay independent of font fetch. */}
+        {/* App Router root layout: non-blocking Google Fonts load so Docker builds stay offline-safe and FCP is unblocked. */}
+        <link rel="preload" as="style" href={fontsUrl} />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+        <link id="app-google-fonts" href={fontsUrl} rel="stylesheet" media="print" />
+        <script dangerouslySetInnerHTML={{ __html: activateFontsScript }} />
+        <noscript>
+          {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+          <link href={fontsUrl} rel="stylesheet" />
+        </noscript>
       </head>
       <body style={{ fontFamily: "'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif" }}>
         <a className="skip-link" href="#main-content">Lewati ke konten utama</a>

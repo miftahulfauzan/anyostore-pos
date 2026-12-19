@@ -71,10 +71,11 @@ function matchCategoryKey(groups, rawValue) {
   return found ? found.key : '';
 }
 
-export default function LandingPage({ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp', brandName = 'Anyostore' } = {}) {
+export default function LandingPage({ branchMatch = '', branchSlug = '', wholesaleCopy = true, orderMode = 'whatsapp', brandName = 'Anyostore', initialData = null } = {}) {
   // Landing utama tetap memakai alur WhatsApp saja. Landing reseller
   // (orderMode="reseller") menambahkan akun pembeli, info pembayaran QRIS/
   // rekening, dan tombol "Kirim Pesanan ke Sistem".
+  const hasInitialData = Boolean(initialData && Array.isArray(initialData.products));
   const isResellerOrder = orderMode === 'reseller';
   const visitSite = isResellerOrder ? 'reseller' : 'grosir';
   const visitTrackedRef = useRef(false);
@@ -84,13 +85,20 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
     trackCatalogVisit({ api, site: visitSite });
   }, [visitSite]);
   // Landing cabang: cari id cabang berdasarkan potongan nama (mis. "Blok B").
-  const [selectedBranchId, setBranchId] = useState(null);
-  const [settings, setSettings] = useState(undefined);
-  const [branchReady, setBranchReady] = useState(!branchMatch && !branchSlug);
+  const [selectedBranchId, setBranchId] = useState(hasInitialData ? (initialData.branchId ?? null) : null);
+  const [settings, setSettings] = useState(hasInitialData ? (initialData.settings ?? null) : undefined);
+  const [branchReady, setBranchReady] = useState(hasInitialData || (!branchMatch && !branchSlug));
+  const skipInitialBranchRef = useRef(hasInitialData);
+  const skipInitialSettingsRef = useRef(hasInitialData);
+  const skipInitialProductsRef = useRef(hasInitialData);
   const branchId = selectedBranchId ?? settings?.branch_id ?? null;
   const branchQuery = branchId ? `branch_id=${branchId}` : '';
   const settingsBranchQuery = selectedBranchId ? `?branch_id=${selectedBranchId}` : '';
   useEffect(() => {
+    if (skipInitialBranchRef.current) {
+      skipInitialBranchRef.current = false;
+      return;
+    }
     if (!branchMatch && !branchSlug) return;
     const url = branchSlug
       ? `${api}/public/branches?slug=${encodeURIComponent(branchSlug)}`
@@ -113,8 +121,8 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
       .finally(() => setBranchReady(true));
   }, [branchMatch, branchSlug]);
 
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState(hasInitialData ? initialData.products : []);
+  const [categories, setCategories] = useState(hasInitialData ? (initialData.categories || []) : []);
   const [cat, setCat] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -168,9 +176,9 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
   const [sort, setSort] = useState('');
   const selectedSort = sort || settings?.catalog_default_sort || 'newest';
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [totalPages, setTotalPages] = useState(hasInitialData ? (initialData.totalPages || 1) : 1);
+  const [total, setTotal] = useState(hasInitialData ? (initialData.total || 0) : 0);
+  const [loading, setLoading] = useState(!hasInitialData);
   const [showLowStock, setShowLowStock] = useState(false);
   const hasLowStockGroup = settings?.catalog_low_stock_mode === 'separate';
 
@@ -614,6 +622,10 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
   useEffect(() => {
     if (!branchReady) return;
+    if (skipInitialSettingsRef.current) {
+      skipInitialSettingsRef.current = false;
+      return;
+    }
     let active = true;
     const settingsUrl = `${api}/public/settings${settingsBranchQuery}`;
     Promise.all([
@@ -662,6 +674,10 @@ export default function LandingPage({ branchMatch = '', branchSlug = '', wholesa
 
   useEffect(() => {
     if (!branchReady || settings === undefined || pendingUrlCat) return;
+    if (skipInitialProductsRef.current) {
+      skipInitialProductsRef.current = false;
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     const pageSize = [12, 24, 48].includes(Number(settings?.landing_page_size)) ? Number(settings.landing_page_size) : 24;

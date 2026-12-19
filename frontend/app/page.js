@@ -17,6 +17,8 @@ export const metadata = {
   },
 };
 
+export const revalidate = 60;
+
 export default function GatewayPage() {
   return <HomeCatalog />;
 }

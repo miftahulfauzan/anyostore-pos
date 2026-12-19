@@ -126,7 +126,7 @@ async function serveThumbnail(req, res, next) {
 
     res.set({
       'Content-Type': 'image/webp',
-      'Cache-Control': 'public, max-age=604800',
+      'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     });
     if (req.method === 'HEAD') return res.status(200).end();

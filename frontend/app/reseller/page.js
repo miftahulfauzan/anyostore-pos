@@ -1,4 +1,5 @@
 import LandingClient from '../LandingClient';
+import { fetchCatalogInitialData } from '../catalog/server-data';
 
 // Sumber bawaan katalog reseller mengikuti slug reseller.
 export const metadata = {
@@ -19,6 +20,9 @@ export const metadata = {
 
 // Domain khusus reseller dilayani lewat rewrite di middleware.js
 // (reseller.anyostore.id -> /reseller).
-export default function ResellerLandingPage() {
-  return <LandingClient branchSlug="reseller" wholesaleCopy={false} orderMode="reseller" />;
+export const revalidate = 60;
+
+export default async function ResellerLandingPage() {
+  const initialData = await fetchCatalogInitialData({ branchSlug: 'reseller', isResellerOrder: true });
+  return <LandingClient branchSlug="reseller" wholesaleCopy={false} orderMode="reseller" initialData={initialData} />;
 }

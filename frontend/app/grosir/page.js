@@ -1,5 +1,6 @@
 import LandingClient from '../LandingClient';
 import { GROSIR_ORIGIN } from '../catalog/CatalogChrome';
+import { fetchCatalogInitialData } from '../catalog/server-data';
 
 const brandName = 'BASIK';
 const title = `${brandName} Grosir - Pakaian Denim Wanita`;
@@ -29,6 +30,9 @@ export const metadata = {
   twitter: { card: 'summary_large_image', title, description, images: [shareImage] },
 };
 
-export default function GrosirLandingPage() {
-  return <LandingClient wholesaleCopy brandName={brandName} />;
+export const revalidate = 60;
+
+export default async function GrosirLandingPage() {
+  const initialData = await fetchCatalogInitialData({ isResellerOrder: false });
+  return <LandingClient wholesaleCopy brandName={brandName} initialData={initialData} />;
 }

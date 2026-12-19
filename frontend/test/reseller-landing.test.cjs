@@ -12,7 +12,7 @@ const sitemap = read('app/sitemap.js');
 
 test('halaman /reseller memakai sumber katalog reseller', () => {
   assert.match(reseller, /import LandingClient from '\.\.\/LandingClient';/);
-  assert.match(reseller, /<LandingClient branchSlug="reseller" wholesaleCopy=\{false\} orderMode="reseller" \/>/);
+  assert.match(reseller, /<LandingClient branchSlug="reseller" wholesaleCopy=\{false\} orderMode="reseller"(?:\s+initialData=\{initialData\})?\s*\/>/);
   assert.match(landing, /wholesaleCopy \? 'Katalog Grosir' : 'Katalog Reseller'/);
   // Canonical absolut ke subdomain reseller (katalog punya URL sendiri).
   assert.match(reseller, /canonical: 'https:\/\/reseller\.anyostore\.id'/);

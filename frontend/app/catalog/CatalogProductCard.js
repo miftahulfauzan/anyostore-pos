@@ -130,22 +130,37 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false 
         setCardInView(true);
         observer.disconnect();
       }
-    }, { rootMargin: '320px' });
+    }, { rootMargin: '40px' });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
     if (!cardInView) return undefined;
     let active = true;
-    Promise.all(swatchEntries.map(async ({ key, path }) => [
-      key,
-      path ? await dominantImageColor(catalogThumbSrc(path, 240)) : null,
-    ])).then((results) => {
-      if (!active) return;
-      const resolved = Object.fromEntries(results.filter(([, color]) => color));
-      if (Object.keys(resolved).length) setDominantSwatches((current) => ({ ...current, ...resolved }));
-    });
-    return () => { active = false; };
+    let idleId = null;
+    let timerId = null;
+    const sample = () => {
+      Promise.all(swatchEntries.map(async ({ key, path }) => [
+        key,
+        path ? await dominantImageColor(catalogThumbSrc(path, 240)) : null,
+      ])).then((results) => {
+        if (!active) return;
+        const resolved = Object.fromEntries(results.filter(([, color]) => color));
+        if (Object.keys(resolved).length) setDominantSwatches((current) => ({ ...current, ...resolved }));
+      });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(sample, { timeout: 1500 });
+    } else {
+      timerId = window.setTimeout(sample, 120);
+    }
+    return () => {
+      active = false;
+      if (idleId !== null && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
   }, [cardInView, swatchEntries]);
   const shownColors = colors.slice(0, 5);
   const hasVariants = Number(product.variant_count || 0) > 0 || colors.length > 0;
@@ -163,7 +178,21 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false 
         aria-label={`Lihat detail ${product.name}`}
       >
         {photo ? (
-          <SafeImage key={photo.path} src={catalogThumbSrc(photo.path, 800)} alt={product.name} eager={eager} style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })} />
+          <SafeImage
+            key={photo.path}
+            src={catalogThumbSrc(photo.path, 480)}
+            srcSet={(() => {
+              const w480 = catalogThumbSrc(photo.path, 480);
+              const w800 = catalogThumbSrc(photo.path, 800);
+              return w480 && w480 !== w800 ? `${w480} 480w, ${w800} 800w` : undefined;
+            })()}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            width={480}
+            height={480}
+            alt={product.name}
+            eager={eager}
+            style={photoStyle(product.photo_transform, { width: '100%', height: '100%' })}
+          />
         ) : (
           <span className="pcard-photo-placeholder">
             <span className="pcard-photo-placeholder-icon"><I.box style={{ width: 22, height: 22 }} /></span>
@@ -185,10 +214,10 @@ function ProductCard({ product, onWa, onAdd, inCart, marketplace, eager = false 
         <div className="pcard-colors" role={colors.length || hasVariants || mainPhotoPath ? 'img' : undefined} aria-label={colors.length ? `Warna tersedia: ${colors.join(', ')}` : hasVariants ? 'Varian produk tersedia' : mainPhotoPath ? 'Warna utama produk' : undefined}>
           {shownColors.map((color) => {
             const sampled = dominantSwatches[normalizeVariantColor(color)];
-            return <span key={color} className="pcard-swatch" style={{ background: sampled || fallbackVariantSwatch(color) }} title={color} aria-label={`Warna ${color}`} />;
+            return <span key={color} role="img" className="pcard-swatch" style={{ background: sampled || fallbackVariantSwatch(color) }} title={color} aria-label={`Warna ${color}`} />;
           })}
           {colors.length === 0 && mainPhotoPath && (
-            <span className="pcard-swatch" style={{ background: dominantSwatches[primarySwatchKey] || '#8292a1' }} title="Warna utama produk" aria-label="Warna utama produk" />
+            <span role="img" className="pcard-swatch" style={{ background: dominantSwatches[primarySwatchKey] || '#8292a1' }} title="Warna utama produk" aria-label="Warna utama produk" />
           )}
           {colors.length === 1 && <span className="pcard-color-label">{colors[0]}</span>}
           {colors.length > 1 && colors.length <= 5 && <span className="pcard-color-label">{colors.length} warna</span>}

@@ -1,9 +1,7 @@
-'use client';
-
-import { useEffect, useState } from 'react';
 import SafeImage from '../components/SafeImage';
 import { CatalogFooter, GROSIR_ORIGIN } from './CatalogChrome';
-import { catalogApi, catalogPhotoSrc, photoStyle } from './photo';
+import { catalogApi, catalogThumbSrc, photoStyle } from './photo';
+import HomeCatalogFallback from './HomeCatalogFallback';
 import styles from './home.module.css';
 
 const RESELLER_ORIGIN = 'https://reseller.anyostore.id';
@@ -33,45 +31,61 @@ const ORDER_STEPS = [
   },
 ];
 
-export default function HomeCatalog() {
-  const [products, setProducts] = useState(null);
-  const [phones, setPhones] = useState([]);
+function thumbSrcSet(path) {
+  const w480 = catalogThumbSrc(path, 480);
+  const w800 = catalogThumbSrc(path, 800);
+  if (!w480 || w480 === w800) return undefined;
+  return `${w480} 480w, ${w800} 800w`;
+}
 
-  useEffect(() => {
+async function fetchHomeData() {
+  const serverApi = process.env.INTERNAL_API_URL
+    || (/^https?:\/\//i.test(catalogApi) ? catalogApi : 'http://127.0.0.1:3001/api');
+  const request = async (path) => {
     const controller = new AbortController();
-    const request = async (path) => {
-      const response = await fetch(`${catalogApi}/public/${path}`, { signal: controller.signal });
-      if (!response.ok) throw new Error(`Gagal memuat ${path}`);
-      return (await response.json()).data;
-    };
-
-    request('settings').catch(() => null).then(async (settings) => {
-      if (controller.signal.aborted) return;
-      if (Array.isArray(settings?.whatsapp_numbers)) {
-        setPhones([...new Set(settings.whatsapp_numbers.map((phone) => String(phone || '').replace(/\D/g, '').replace(/^0/, '62')).filter(Boolean))].slice(0, 3));
-      }
-      const limit = settings?.home_catalog_product_limit ?? 4;
-      const prioritizePhotos = settings?.home_catalog_prioritize_photos !== false;
-      const params = new URLSearchParams({
-        limit: String(prioritizePhotos ? Math.min(100, Math.max(12, limit * 3)) : limit),
-        sort: settings?.catalog_default_sort || 'newest',
-        ...(settings?.branch_id ? { branch_id: String(settings.branch_id) } : {}),
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      const response = await fetch(`${serverApi}/public/${path}`, {
+        next: { revalidate: 60 },
+        signal: controller.signal,
       });
-      const rows = await request(`products?${params}`);
-      if (controller.signal.aborted) return;
-      const items = Array.isArray(rows) ? rows.map((product) => ({
-        ...product,
-        photo: product.photo_paths?.split('||').find(Boolean) || product.photo_path,
-      })) : [];
-      const ordered = prioritizePhotos
-        ? [...items.filter((product) => product.photo), ...items.filter((product) => !product.photo)]
-        : items;
-      setProducts(ordered.slice(0, limit));
-    }).catch(() => { if (!controller.signal.aborted) setProducts([]); });
+      if (!response.ok) return null;
+      return (await response.json()).data;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
-    return () => controller.abort();
-  }, []);
+  const settings = await request('settings');
+  const phones = Array.isArray(settings?.whatsapp_numbers)
+    ? [...new Set(settings.whatsapp_numbers.map((phone) => String(phone || '').replace(/\D/g, '').replace(/^0/, '62')).filter(Boolean))].slice(0, 3)
+    : [];
 
+  const limit = settings?.home_catalog_product_limit ?? 4;
+  const prioritizePhotos = settings?.home_catalog_prioritize_photos !== false;
+  const params = new URLSearchParams({
+    limit: String(prioritizePhotos ? Math.min(100, Math.max(12, limit * 3)) : limit),
+    sort: settings?.catalog_default_sort || 'newest',
+    ...(settings?.branch_id ? { branch_id: String(settings.branch_id) } : {}),
+  });
+  const rows = await request(`products?${params}`);
+  if (!Array.isArray(rows)) {
+    return { products: null, phones };
+  }
+  const items = rows.map((product) => ({
+    ...product,
+    photo: product.photo_paths?.split('||').find(Boolean) || product.photo_path,
+  }));
+  const ordered = prioritizePhotos
+    ? [...items.filter((product) => product.photo), ...items.filter((product) => !product.photo)]
+    : items;
+  return { products: ordered.slice(0, limit), phones };
+}
+
+export default async function HomeCatalog() {
+  const { products, phones } = await fetchHomeData();
   const featured = products?.[0] || null;
 
   return (
@@ -117,7 +131,12 @@ export default function HomeCatalog() {
             <div className={styles.heroPhoto}>
               {featured?.photo ? (
                 <SafeImage
-                  src={catalogPhotoSrc(featured.photo)}
+                  src={catalogThumbSrc(featured.photo, 800)}
+                  srcSet={thumbSrcSet(featured.photo)}
+                  sizes="(max-width: 720px) 320px, 440px"
+                  width={800}
+                  height={800}
+                  eager
                   alt={featured.name}
                   style={photoStyle(featured.photo_transform, { width: '100%', height: '100%' })}
                 />
@@ -161,7 +180,7 @@ export default function HomeCatalog() {
             <a className={styles.textLink} href={GROSIR_ORIGIN}>Lihat semua di Grosir ↗</a>
           </div>
 
-          {products === null && <p role="status" className={styles.note}>Memuat koleksi…</p>}
+          {products === null && <HomeCatalogFallback />}
           {products?.length === 0 && (
             <p className={styles.note}>
               Koleksi belum tersedia. <a className={styles.textLink} href={GROSIR_ORIGIN}>Buka katalog Grosir</a>
@@ -173,7 +192,15 @@ export default function HomeCatalog() {
               {products.map(({ id, name, category_name: category, photo, photo_transform: transform, price }) => (
                 <a key={id} className={styles.productCard} href={`${GROSIR_ORIGIN}/produk/${id}`} aria-label={`Lihat detail ${name}`}>
                   <div className={styles.productPhoto}>
-                    <SafeImage src={catalogPhotoSrc(photo)} alt={name} style={photoStyle(transform, { width: '100%', height: '100%' })} />
+                    <SafeImage
+                      src={catalogThumbSrc(photo, 480)}
+                      srcSet={thumbSrcSet(photo)}
+                      sizes="(max-width: 720px) 50vw, 280px"
+                      width={480}
+                      height={480}
+                      alt={name}
+                      style={photoStyle(transform, { width: '100%', height: '100%' })}
+                    />
                   </div>
                   <div className={styles.productBody}>
                     {category && <span className={styles.productCat}>{category}</span>}
