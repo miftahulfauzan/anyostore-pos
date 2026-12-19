@@ -37,6 +37,7 @@ test('web POS sends hold notes and resumes pending drafts', () => {
   assert.match(page, /fetch\(`\$\{apiUrl\}\/transactions\/hold`/);
   assert.match(page, /JSON\.stringify\([\s\S]*notes/);
   assert.match(page, /fetch\(`\$\{apiUrl\}\/transactions\/pending\/\$\{draftId\}\/resume\?branch_id=/);
+  assert.match(page, /product\.name \|\| raw\.name \|\| raw\.product_name/);
   assert.match(page, /setNotes\(resumed\.notes/);
 });
 

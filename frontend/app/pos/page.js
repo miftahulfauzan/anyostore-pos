@@ -522,9 +522,11 @@ export default function PosPage() {
         const product = products.find((item) => Number(item.id) === Number(raw.product_id)) || {};
         const variantId = raw.variant_id == null ? null : Number(raw.variant_id);
         const price = Number(raw.price ?? raw.price_override ?? product.price ?? 0);
+        const name = String(product.name || raw.name || raw.product_name || '').trim() || `Produk #${raw.product_id}`;
         return {
           ...product,
           id: Number(raw.product_id),
+          name,
           cart_id: String(raw.product_id),
           variant_id: variantId,
           variant_color: raw.variant_label || raw.variant_color || '',
