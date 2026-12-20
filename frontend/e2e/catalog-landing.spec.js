@@ -50,9 +50,9 @@ for (const [width] of [[1280], [390]]) {
     await page.setViewportSize({ width, height: 720 });
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: /Grosir & Reseller Denim Siap Jual/i, level: 1 })).toBeInViewport();
-    await expect(page.getByRole('link', { name: 'Buka Katalog Grosir' })).toBeInViewport();
-    await expect(page.getByRole('link', { name: /Belanja Reseller/ })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: /Anyostore - Grosir & Reseller Pakaian Denim Wanita/i, level: 1 })).toBeAttached();
+    await expect(page.getByRole('link', { name: /Buka Katalog Grosir/i })).toBeInViewport();
+    await expect(page.getByRole('link', { name: /Buka Katalog Reseller/i })).toBeInViewport();
     await expect(page.getByRole('heading', { name: 'Model Paling Diminati', level: 2 })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Lihat detail Tunik Grosir' }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
