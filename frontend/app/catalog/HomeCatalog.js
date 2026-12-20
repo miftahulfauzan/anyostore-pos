@@ -6,28 +6,28 @@ import styles from './home.module.css';
 
 const RESELLER_ORIGIN = 'https://reseller.anyostore.id';
 
-const SERVICES = [
-  { num: '01', title: 'Grosir BASIK', desc: 'Minimal 4 pcs per model dengan harga seri grosir.' },
-  { num: '02', title: 'Bisa Satuan', desc: 'Khusus katalog reseller, bebas beli mulai 1 pcs.' },
-  { num: '03', title: 'Stok Real-Time', desc: 'Foto asli 1:1 dan ketersediaan stok diperbarui harian.' },
-  { num: '04', title: 'Kirim Nasional', desc: 'Pengiriman ke seluruh Indonesia melalui ekspedisi pilihan.' },
+const HIGHLIGHTS = [
+  { title: 'Grosir BASIK', desc: 'Min. 4 pcs per model' },
+  { title: 'Reseller Satuan', desc: 'Bebas beli mulai 1 pcs' },
+  { title: 'Stok Real-Time', desc: 'Foto 1:1 update harian' },
+  { title: 'Kirim Nasional', desc: 'Ekspedisi seluruh Indonesia' },
 ];
 
 const ORDER_STEPS = [
   {
-    step: 'Langkah 1',
-    title: 'Pilih Jalur Belanja',
-    desc: 'Masuk ke Katalog Grosir (BASIK) untuk pembelian minimal 4 pcs/model, atau Katalog Reseller untuk belanja satuan.',
+    num: '01',
+    title: 'Pilih Jalur',
+    desc: 'Masuk Katalog Grosir (min. 4 pcs/model) atau Reseller (satuan).',
   },
   {
-    step: 'Langkah 2',
-    title: 'Pilih Model & Jumlah',
-    desc: 'Cek foto detail 1:1, ukuran, dan jumlah stok yang tersedia, lalu masukkan produk ke keranjang.',
+    num: '02',
+    title: 'Pilih Model',
+    desc: 'Cek foto detail 1:1 dan jumlah stok, lalu masukkan keranjang.',
   },
   {
-    step: 'Langkah 3',
-    title: 'Konfirmasi WA atau Checkout',
-    desc: 'Untuk Grosir, kirim daftar keranjang ke WhatsApp Admin. Untuk Reseller, selesaikan checkout & pembayaran langsung di web.',
+    num: '03',
+    title: 'Konfirmasi',
+    desc: 'Kirim ke WhatsApp Admin (Grosir) atau checkout web (Reseller).',
   },
 ];
 
@@ -86,98 +86,125 @@ async function fetchHomeData() {
 
 export default async function HomeCatalog() {
   const { products, phones } = await fetchHomeData();
-  const featured = products?.[0] || null;
+  const primaryWa = phones[0]
+    ? `https://wa.me/${phones[0]}?text=${encodeURIComponent('Halo Anyostore, saya mau tanya katalog denim.')}`
+    : null;
+  const grosirPhoto = products?.[0] || null;
+  const resellerPhoto = products?.[1] || products?.[0] || null;
 
   return (
     <div className={styles.page}>
-      <div className={styles.blob} aria-hidden="true" />
-
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <a className={styles.brand} href="/" aria-label="Beranda Anyostore">ANYOSTORE</a>
           <nav className={styles.nav} aria-label="Navigasi utama">
             <a className={`${styles.navLink} ${styles.navLinkDesktop}`} href="#koleksi">Koleksi</a>
-            <a className={`${styles.navLink} ${styles.navLinkDesktop}`} href={GROSIR_ORIGIN}>Grosir</a>
-            <a className={`${styles.navLink} ${styles.navLinkDesktop}`} href={RESELLER_ORIGIN}>Reseller</a>
-            <a className={`${styles.navLink} ${styles.navLinkDesktop}`} href="/faq">FAQ &amp; Cara Pesan</a>
-            <a className={styles.staffBtn} href="/login">Masuk staf</a>
+            <a className={styles.navLink} href="/faq">FAQ</a>
+            {primaryWa && (
+              <a
+                className={styles.navLinkAccent}
+                href={primaryWa}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WA Admin
+              </a>
+            )}
+            <a className={`${styles.navLinkMuted} ${styles.navLinkDesktop}`} href="/login">Masuk staf</a>
           </nav>
         </div>
       </header>
 
       <main className={`${styles.container} ${styles.main}`} id="main-content">
-        {/* Hero */}
-        <section className={styles.hero} aria-labelledby="home-hero-title">
-          <div>
-            <p className={styles.eyebrow}>Supplier Denim Wanita</p>
-            <h1 id="home-hero-title" className={styles.heroTitle}>
-              Grosir &amp; <span className={styles.heroAccent}>Reseller</span> Denim Siap Jual
-            </h1>
-            <p className={styles.heroCopy}>
-              Tunik, kemeja, blazer, dan celana denim wanita langsung dari pusat grosir. Pilih beli seri untuk toko atau satuan untuk reseller.
-            </p>
-            <div className={styles.heroActions}>
-              <a className={styles.primaryBtn} href={GROSIR_ORIGIN}>Buka Katalog Grosir</a>
-              <a className={styles.secondaryBtn} href={RESELLER_ORIGIN}>Belanja Reseller →</a>
-            </div>
-          </div>
+        <h1 className={styles.srOnly}>Anyostore - Grosir &amp; Reseller Pakaian Denim Wanita</h1>
 
+        {/* Split Photo 50/50 Hero */}
+        <section className={styles.splitHero} aria-label="Pilih jalur belanja">
           <a
-            className={styles.heroShowcase}
-            href={featured ? `${GROSIR_ORIGIN}/produk/${featured.id}` : GROSIR_ORIGIN}
-            aria-label={featured ? `Lihat ${featured.name}` : 'Lihat Katalog Grosir'}
+            className={`${styles.splitPanel} ${styles.splitPanelGrosir}`}
+            href={GROSIR_ORIGIN}
+            aria-label="Buka Katalog Grosir (minimal 4 pcs per model)"
           >
-            <span className={styles.heroBadge}>Koleksi Terbaru</span>
-            <div className={styles.heroPhoto}>
-              {featured?.photo ? (
+            {grosirPhoto?.photo && (
+              <div className={styles.splitMedia} aria-hidden="true">
                 <SafeImage
-                  src={catalogThumbSrc(featured.photo, 800)}
-                  srcSet={thumbSrcSet(featured.photo)}
-                  sizes="(max-width: 720px) 320px, 440px"
+                  src={catalogThumbSrc(grosirPhoto.photo, 800)}
+                  srcSet={thumbSrcSet(grosirPhoto.photo)}
+                  sizes="(max-width: 760px) 100vw, 50vw"
                   width={800}
                   height={800}
                   eager
-                  alt={featured.name}
-                  style={photoStyle(featured.photo_transform, { width: '100%', height: '100%' })}
+                  alt=""
+                  style={photoStyle(grosirPhoto.photo_transform, { width: '100%', height: '100%', objectFit: 'cover' })}
                 />
-              ) : (
-                <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--home-muted)' }}>
-                  Koleksi Denim Wanita
-                </div>
-              )}
+              </div>
+            )}
+            <div className={styles.splitScrimGrosir} aria-hidden="true" />
+            <div className={styles.splitTop}>
+              <span className={styles.splitEyebrow}>Untuk Toko &amp; Agen</span>
+              <span className={styles.splitPill}>Min. 4 pcs</span>
             </div>
-            <div className={styles.heroShowcaseMeta}>
-              <div className={styles.productCat}>{featured?.category_name || 'Denim Wanita'}</div>
-              <div className={styles.productName}>{featured?.name || 'Lihat Semua Model di Katalog'}</div>
+            <div className={styles.splitBottom}>
+              <div className={styles.splitText}>
+                <h2 className={styles.splitTitle}>Katalog Grosir</h2>
+                <p className={styles.splitDesc}>Harga seri · Order via WhatsApp Admin</p>
+              </div>
+              <span className={styles.splitCta}>Buka →</span>
+            </div>
+          </a>
+
+          <a
+            className={`${styles.splitPanel} ${styles.splitPanelReseller}`}
+            href={RESELLER_ORIGIN}
+            aria-label="Buka Katalog Reseller (bisa satuan mulai 1 pcs)"
+          >
+            {resellerPhoto?.photo && (
+              <div className={styles.splitMedia} aria-hidden="true">
+                <SafeImage
+                  src={catalogThumbSrc(resellerPhoto.photo, 800)}
+                  srcSet={thumbSrcSet(resellerPhoto.photo)}
+                  sizes="(max-width: 760px) 100vw, 50vw"
+                  width={800}
+                  height={800}
+                  eager
+                  alt=""
+                  style={photoStyle(resellerPhoto.photo_transform, { width: '100%', height: '100%', objectFit: 'cover' })}
+                />
+              </div>
+            )}
+            <div className={styles.splitScrimReseller} aria-hidden="true" />
+            <div className={styles.splitTop}>
+              <span className={styles.splitEyebrow}>Satuan &amp; Dropship</span>
+              <span className={styles.splitPill}>Mulai 1 pcs</span>
+            </div>
+            <div className={styles.splitBottom}>
+              <div className={styles.splitText}>
+                <h2 className={styles.splitTitle}>Katalog Reseller</h2>
+                <p className={styles.splitDesc}>Bebas satuan · Checkout langsung di web</p>
+              </div>
+              <span className={styles.splitCta}>Belanja →</span>
             </div>
           </a>
         </section>
 
-        {/* Layanan Kami */}
-        <section aria-labelledby="services-title">
-          <div className={styles.sectionHeaderCenter}>
-            <p className={styles.eyebrow}>Layanan Kami</p>
-            <h2 id="services-title" className={styles.sectionTitle}>Belanja Mudah untuk Semua Skala</h2>
-          </div>
-          <div className={styles.servicesGrid}>
-            {SERVICES.map((item) => (
-              <div key={item.num} className={styles.serviceCard}>
-                <span className={styles.serviceNum}>{item.num}</span>
-                <h3 className={styles.serviceTitle}>{item.title}</h3>
-                <p className={styles.serviceDesc}>{item.desc}</p>
-              </div>
-            ))}
-          </div>
+        {/* Clean Info Strip */}
+        <section className={styles.highlights} aria-label="Keunggulan Anyostore">
+          {HIGHLIGHTS.map((item) => (
+            <div key={item.title} className={styles.highlightItem}>
+              <strong className={styles.highlightTitle}>{item.title}</strong>
+              <span className={styles.highlightDesc}>{item.desc}</span>
+            </div>
+          ))}
         </section>
 
-        {/* Pilihan Denim */}
+        {/* Frameless Product Grid */}
         <section id="koleksi" aria-labelledby="collection-title">
           <div className={styles.sectionHeader}>
             <div>
-              <p className={styles.eyebrow}>Pilihan Denim</p>
               <h2 id="collection-title" className={styles.sectionTitle}>Model Paling Diminati</h2>
+              <p className={styles.sectionSub}>Koleksi terbaru dari gudang utama Anyostore.</p>
             </div>
-            <a className={styles.textLink} href={GROSIR_ORIGIN}>Lihat semua di Grosir ↗</a>
+            <a className={styles.textLink} href={GROSIR_ORIGIN}>Lihat semua →</a>
           </div>
 
           {products === null && <HomeCatalogFallback />}
@@ -195,7 +222,7 @@ export default async function HomeCatalog() {
                     <SafeImage
                       src={catalogThumbSrc(photo, 480)}
                       srcSet={thumbSrcSet(photo)}
-                      sizes="(max-width: 720px) 50vw, 280px"
+                      sizes="(max-width: 860px) 50vw, 280px"
                       width={480}
                       height={480}
                       alt={name}
@@ -215,21 +242,20 @@ export default async function HomeCatalog() {
           )}
         </section>
 
-        {/* Cara Pesan */}
-        <section id="cara-pesan" aria-labelledby="how-to-title">
+        {/* Simple 3-Step Guide */}
+        <section id="cara-pesan" className={styles.stepsSection} aria-labelledby="how-to-title">
           <div className={styles.sectionHeader}>
-            <div>
-              <p className={styles.eyebrow}>Panduan Belanja</p>
-              <h2 id="how-to-title" className={styles.sectionTitle}>Cara Pesan di Anyostore</h2>
-            </div>
-            <a className={styles.textLink} href="/faq">Lihat FAQ &amp; panduan lengkap ↗</a>
+            <h2 id="how-to-title" className={styles.sectionTitle}>Cara Pesan</h2>
+            <a className={styles.textLink} href="/faq">Panduan lengkap →</a>
           </div>
           <div className={styles.stepsGrid}>
             {ORDER_STEPS.map((item) => (
-              <div key={item.step} className={styles.stepCard}>
-                <span className={styles.stepBadge}>{item.step}</span>
-                <h3 className={styles.serviceTitle}>{item.title}</h3>
-                <p className={styles.serviceDesc}>{item.desc}</p>
+              <div key={item.num} className={styles.stepItem}>
+                <span className={styles.stepNum}>{item.num}</span>
+                <div>
+                  <h3 className={styles.stepTitle}>{item.title}</h3>
+                  <p className={styles.stepDesc}>{item.desc}</p>
+                </div>
               </div>
             ))}
           </div>
