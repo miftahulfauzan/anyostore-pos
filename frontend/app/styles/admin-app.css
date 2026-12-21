@@ -634,6 +634,22 @@ a, .photo-upload { color:var(--expressive-secondary); }
   height: 44px;
   border-radius: 8px;
 }
+.header-actions > .header-refresh-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.header-actions > .header-refresh-button:hover { background: var(--muted); }
+.header-actions > .header-refresh-button.is-refreshing svg {
+  animation: ptr-spin 0.8s linear infinite;
+}
 .panel, .metric-card {
   border-color: #dbe3ee;
   border-radius: 8px;
@@ -5206,6 +5222,7 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
     font-size: 10px !important;
   }
   .header-actions > .theme-toggle { width: 40px !important; height: 40px !important; }
+  .header-actions > .header-refresh-button { width: 40px !important; height: 40px !important; }
   .header-actions > .header-actions-menu { width: 40px !important; height: 40px !important; }
   .header-actions > .header-action-links { display: none !important; }
 }
@@ -5213,6 +5230,7 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
 /* Layar sangat sempit + halaman punya aksi: tema pindah ke menu ⋯. */
 @media (max-width: 520px) {
   .header-actions.has-menu > .theme-toggle { display: none !important; }
+  .header-actions.has-menu > .header-refresh-button { display: none !important; }
   .header-actions { grid-template-columns: none !important; }
   .header-actions > .branch-switcher { grid-column: auto !important; grid-row: auto !important; }
   .header-actions > .header-actions-menu { grid-column: auto !important; grid-row: auto !important; }
@@ -5258,6 +5276,7 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
     grid-row: auto !important;
   }
   .header-actions > .theme-toggle,
+  .header-actions > .header-refresh-button,
   .header-actions > .header-actions-menu {
     flex: 0 0 40px !important;
     width: 40px !important;

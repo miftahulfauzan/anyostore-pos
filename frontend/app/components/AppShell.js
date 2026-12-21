@@ -1,7 +1,7 @@
 'use client';
 import '../styles/admin-app.css';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -28,6 +28,7 @@ import {
   PackageSearch,
   ReceiptText,
   Receipt,
+  RefreshCw,
   Settings,
   Sun,
   Tags,
@@ -41,6 +42,7 @@ import { roleLabel } from '../lib/roles';
 import { useAppSession } from './AppStateProvider';
 import BranchSwitcher from './BranchSwitcher';
 import NotificationHistoryButton from './NotificationHistoryButton';
+import PullToRefresh from './PullToRefresh';
 
 // Roles per item: owner/manajer/admin/kasir/gudang.
 // Jika field `roles` tidak ada → tampil untuk semua role login.
@@ -155,6 +157,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const mainRef = useRef(null);
   const sidebarRef = useRef(null);
@@ -337,6 +340,15 @@ export default function AppShell({ title, eyebrow, actions, children }) {
     };
   }, [mobileNavOpen]);
 
+  const refreshPage = useCallback(() => {
+    if (hasUnsavedWork() && !window.confirm('Ada input atau keranjang stok yang belum disimpan. Jika memuat ulang halaman, data tersebut akan hilang. Tetap muat ulang?')) {
+      return false;
+    }
+    setRefreshing(true);
+    window.location.reload();
+    return true;
+  }, [hasUnsavedWork]);
+
   function logout() {
     // Dialog dua pilihan seperti APK: akun yang diingat tetap tersedia setelah
     // "Keluar saja", atau ikut dihapus dengan "Keluar & hapus akun ini".
@@ -383,6 +395,7 @@ export default function AppShell({ title, eyebrow, actions, children }) {
 
   return (
     <div className={`app-shell${role === 'gudang' ? ' app-shell-warehouse' : ''}`}>
+      <PullToRefresh disabled={mobileNavOpen || actionsOpen || logoutOpen} onRefresh={refreshPage} />
       <button
         type="button"
         className={`sidebar-backdrop ${mobileNavOpen ? 'visible' : ''}`}
@@ -516,6 +529,16 @@ export default function AppShell({ title, eyebrow, actions, children }) {
           </div>
           <div className={`header-actions${actions ? ' has-menu' : ''}`}>
             <BranchSwitcher />
+            <button
+              type="button"
+              className={`header-refresh-button${refreshing ? ' is-refreshing' : ''}`}
+              onClick={refreshPage}
+              aria-label="Muat ulang halaman"
+              title="Muat ulang halaman"
+              disabled={refreshing}
+            >
+              <RefreshCw aria-hidden="true" size={18} />
+            </button>
             <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}>
               {theme === 'dark' ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
             </button>
@@ -546,6 +569,15 @@ export default function AppShell({ title, eyebrow, actions, children }) {
                 </button>
               </div>
               <div className="header-actions-sheet-body">{actions}</div>
+              <button
+                type="button"
+                className="header-actions-sheet-theme"
+                onClick={() => { setActionsOpen(false); refreshPage(); }}
+                disabled={refreshing}
+              >
+                <RefreshCw aria-hidden="true" size={18} />
+                <span>{refreshing ? 'Memuat ulang…' : 'Muat ulang halaman'}</span>
+              </button>
               <button type="button" className="header-actions-sheet-theme" onClick={() => { toggleTheme(); setActionsOpen(false); }}>
                 {theme === 'dark' ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
                 <span>{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}</span>
