@@ -167,3 +167,50 @@ test('riwayat opname mengembalikan ringkasan dan detail item', async () => {
     dbMock.execute = originalExecute;
   }
 });
+
+test('riwayat opname memformat tanggal Date dari mysql2 ke WIB tanpa mundur sehari', async () => {
+  const dbPath = require.resolve('../src/db');
+  const dbMock = require.cache[dbPath].exports;
+  const originalExecute = dbMock.execute;
+  let capturedSql = '';
+  dbMock.execute = async (sql) => {
+    if (sql.includes('COUNT(*) AS total')) return [[{ total: 1 }], []];
+    if (sql.includes('FROM stock_opnames so')) {
+      capturedSql = sql;
+      return [[{
+        id: 10,
+        opname_date: new Date('2026-12-21T17:00:00.000Z'),
+        total_items: 1,
+        total_selisih: 0,
+        status: 'approved',
+        notes: null,
+        created_at: '2026-12-22 06:00:00',
+        warehouse_id: 3,
+        warehouse_name: 'Toko B',
+        branch_id: 2,
+        branch_name: 'Anyo Blok B',
+        created_by_name: 'Owner',
+        item_count: 1,
+      }], []];
+    }
+    if (sql.includes('COUNT(*) AS total')) return [[{ total: 1 }], []];
+    return [[], []];
+  };
+  try {
+    const router = require('../src/routes/inventory-control');
+    const layer = router.stack.find((l) => l.route && l.route.path === '/opnames' && l.route.methods.get);
+    const handle = layer.route.stack[layer.route.stack.length - 1].handle;
+    const res = response();
+    let nextError;
+    await handle(
+      { query: { branch_id: '2', page: '1', limit: '25' }, user: { id: 1, role: 'owner', branch_id: 1 } },
+      res,
+      (error) => { nextError = error; },
+    );
+    assert.equal(nextError, undefined);
+    assert.match(capturedSql, /DATE_FORMAT\(so\.opname_date,\s*'%Y-%m-%d'\)\s+AS\s+opname_date/);
+    assert.equal(res.body.data[0].opname_date, '2026-12-22');
+  } finally {
+    dbMock.execute = originalExecute;
+  }
+});

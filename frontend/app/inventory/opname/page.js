@@ -6,6 +6,7 @@ import { FileSpreadsheet } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import SafeImage from '../../components/SafeImage';
 import { useAppSession, useUnsavedWork } from '../../components/AppStateProvider';
+import { formatDisplayDate } from '../../lib/local-date';
 import { createRequestSequence } from '../../components/app-state.cjs';
 import { countedOpnameItems, createOpnameRows, mergeOpnameRows, opnameProductSubLabel } from './opname-state.cjs';
 import styles from './opname.module.css';
@@ -524,7 +525,7 @@ export default function Opname() {
             <details key={row.id} className="opname-history-item">
               <summary>
                 <span className="opname-history-main">
-                  <strong>{String(row.opname_date || '').slice(0, 10)}</strong>
+                  <strong>{formatDisplayDate(row.opname_date)}</strong>
                   <span>{row.warehouse_name}{row.branch_name ? ` · ${row.branch_name}` : ''}</span>
                   <small>{row.created_by_name || 'Sistem'} · {row.item_count || row.total_items} produk</small>
                 </span>

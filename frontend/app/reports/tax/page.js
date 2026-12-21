@@ -1,6 +1,6 @@
 'use client';
 import '../reports-analytics.css';
-import { localDateString } from '../../lib/local-date';
+import { localDateString, formatDisplayDate } from '../../lib/local-date';
 
 import { useEffect, useRef, useState } from 'react';
 import AppShell from '../../components/AppShell';
@@ -191,7 +191,7 @@ export default function TaxReportPage() {
                       <tr key={f.id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '6px 8px' }}>{f.no}</td>
                         <td style={{ padding: '6px 8px', fontFamily: 'monospace', fontSize: 'var(--fs-xs)' }}>{f.faktur_no}</td>
-                        <td style={{ padding: '6px 8px' }}>{f.date?.slice(0, 10)}</td>
+                        <td style={{ padding: '6px 8px' }}>{formatDisplayDate(f.date)}</td>
                         <td style={{ padding: '6px 8px' }}>{f.customer}</td>
                         <td style={{ padding: '6px 8px', textAlign: 'right' }}>Rp{money(f.gross_amount)}</td>
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, color: '#1e3a5f' }}>Rp{money(f.ppn_amount)}</td>
@@ -234,7 +234,7 @@ export default function TaxReportPage() {
                     {pph23.items.map((i) => (
                       <tr key={i.id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '6px 8px' }}>{i.no}</td>
-                        <td style={{ padding: '6px 8px' }}>{i.date?.slice(0, 10)}</td>
+                        <td style={{ padding: '6px 8px' }}>{formatDisplayDate(i.date)}</td>
                         <td style={{ padding: '6px 8px' }}>{i.description}</td>
                         <td style={{ padding: '6px 8px', textAlign: 'right' }}>Rp{money(i.amount)}</td>
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, color: '#dc2626' }}>Rp{money(i.pph23_amount)}</td>

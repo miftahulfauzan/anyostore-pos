@@ -205,7 +205,7 @@ router.get(
       const [rows] = await db.execute(
         `SELECT
            so.id,
-           so.opname_date,
+           DATE_FORMAT(so.opname_date, '%Y-%m-%d') AS opname_date,
            so.total_items,
            so.total_selisih,
            so.status,
@@ -271,6 +271,9 @@ router.get(
         success: true,
         data: rows.map((row) => ({
           ...row,
+          opname_date: row.opname_date instanceof Date
+            ? localDateString(row.opname_date)
+            : String(row.opname_date || "").slice(0, 10),
           total_items: Number(row.total_items || 0),
           total_selisih: Number(row.total_selisih || 0),
           item_count: Number(row.item_count || 0),

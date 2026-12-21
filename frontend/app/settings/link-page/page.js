@@ -1,6 +1,6 @@
 'use client';
 import '../../styles/settings-workspaces.css';
-import { localDateString } from '../../lib/local-date';
+import { localDateString, formatDisplayDate } from '../../lib/local-date';
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -392,7 +392,7 @@ export default function LinkPageSettings() {
       [],
       ['VIEW PER HARI'],
       ['Tanggal', 'View'],
-      ...(stats.views_by_day || []).map((d) => [String(d.date).slice(0, 10), d.views]),
+      ...(stats.views_by_day || []).map((d) => [formatDisplayDate(d.date), d.views]),
       [],
       ['KLIK PER ITEM'],
       ['Item', 'Label', 'Klik', 'Terakhir Diklik'],
@@ -411,7 +411,7 @@ export default function LinkPageSettings() {
     if (!stats) return;
     const win = window.open('', '_blank', 'width=900,height=700');
     if (!win) { setMessage('Blokir popup? Izinkan popup dulu untuk mencetak PDF.'); return; }
-    const viewBody = (stats.views_by_day || []).slice().reverse().map((d) => `<tr><td>${String(d.date).slice(0, 10)}</td><td>${d.views}</td></tr>`).join('') || '<tr><td colspan="2">Belum ada data</td></tr>';
+    const viewBody = (stats.views_by_day || []).slice().reverse().map((d) => `<tr><td>${formatDisplayDate(d.date)}</td><td>${d.views}</td></tr>`).join('') || '<tr><td colspan="2">Belum ada data</td></tr>';
     const clickRows = (stats.clicks || []).map((c) => `<tr><td>${String(c.label || c.item_id).replace(/</g, '&lt;')}</td><td>${c.clicks}</td><td>${c.last_clicked_at ? String(c.last_clicked_at).slice(0, 16) : '-'}</td></tr>`).join('') || '<tr><td colspan="3">Belum ada data</td></tr>';
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Statistik Halaman Link</title>
       <style>
@@ -836,7 +836,7 @@ export default function LinkPageSettings() {
                       <div style={{ display: 'grid', gap: '.35rem' }}>
                         {[...(stats?.views_by_day || [])].reverse().map((d) => (
                           <div key={d.date} style={{ display: 'flex', alignItems: 'center', gap: '.6rem', fontSize: 'var(--fs-sm)' }}>
-                            <span style={{ width: 96, flexShrink: 0, color: 'var(--muted-foreground)' }}>{String(d.date).slice(0, 10)}</span>
+                            <span style={{ width: 96, flexShrink: 0, color: 'var(--muted-foreground)' }}>{formatDisplayDate(d.date)}</span>
                             <div style={{ flex: 1, height: 16, borderRadius: 6, background: 'var(--muted)', overflow: 'hidden' }}>
                               <div style={{ width: `${Math.min(100, Math.round((d.views / Math.max(1, stats.total_views)) * 100))}%`, height: '100%', borderRadius: 6, background: 'var(--primary)' }} />
                             </div>
