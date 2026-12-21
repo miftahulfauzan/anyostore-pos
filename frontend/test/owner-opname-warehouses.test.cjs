@@ -34,3 +34,8 @@ test('Owner selects a branch before warehouses and stock are exposed', () => {
   assert.match(source, /value="all">Semua toko\/gudang \(pilih satu lokasi untuk opname\)/);
   assert.match(source, /if \(!id \|\| !requestActiveBranchChange\(id\)\) return/);
 });
+
+test('Owner auto-selects the utama or first warehouse once a branch is chosen', () => {
+  assert.match(source, /if \(!isOwner \|\| !branchId \|\| !visibleWarehouses\.length\) return;/);
+  assert.match(source, /visibleWarehouses\.find\(\(item\) => item\.type === 'utama'\) \|\| visibleWarehouses\[0\]/);
+});

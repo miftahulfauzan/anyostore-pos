@@ -151,6 +151,13 @@ export default function Opname() {
   }, [activeBranchId, isOwner]);
 
   useEffect(() => {
+    if (!isOwner || !branchId || !visibleWarehouses.length) return;
+    if (visibleWarehouses.some((item) => String(item.id) === String(warehouse))) return;
+    const preferred = visibleWarehouses.find((item) => item.type === 'utama') || visibleWarehouses[0];
+    setWarehouse(String(preferred?.id || ''));
+  }, [isOwner, branchId, visibleWarehouses, warehouse]);
+
+  useEffect(() => {
     if (!warehouse || !warehouses.length || (isOwner && !branchId)) return undefined;
     const controller = new AbortController();
     setStock([]);
