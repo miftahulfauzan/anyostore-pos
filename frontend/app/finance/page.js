@@ -8,6 +8,12 @@ import { useAppSession } from '../components/AppStateProvider';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
+const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Tunai' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'debit', label: 'Debit' },
+];
+
 const blank = (type) => ({ category_id: '', name: '', amount: '', payment_method: 'cash', expense_date: '', notes: '', type });
 
 export default function Finance() {
@@ -59,44 +65,86 @@ export default function Finance() {
     e.preventDefault();
     try {
       if (user?.role === 'owner' && activeBranchId === 'all') throw new Error('Pilih satu toko di menu atas sebelum menyimpan.');
+      if (!form.category_id) throw new Error('Pilih kategori terlebih dahulu.');
       setSaving(true);
       const r = await fetch(api + '/finance/expenses', { method: 'POST', headers: headers(), body: JSON.stringify({ ...form, category_id: Number(form.category_id), amount: Number(form.amount), type: active, ...(user?.role === 'owner' ? { branch_id: activeBranchId } : {}) }) });
       const b = await r.json();
       if (!r.ok) throw new Error(b.message);
       setMessage(`${active === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil disimpan.`);
-      setForm(blank(active));
+      setForm({ ...blank(active), expense_date: localDateString() });
       await load();
     } catch (e) { setMessage(e.message); } finally { setSaving(false); }
   }
   return (
     <AppShell title="Keuangan" eyebrow="BISNIS & KEUANGAN" actions={<a className="button-link" href="/expenses">Riwayat Keuangan</a>}>
-      <div className="tabs">
-        <button type="button" className={active === 'expense' ? 'active' : ''} onClick={() => setActive('expense')}><ArrowUpCircle aria-hidden="true" size={15} />Pengeluaran</button>
-        <button type="button" className={active === 'income' ? 'active' : ''} onClick={() => setActive('income')}><ArrowDownCircle aria-hidden="true" size={15} />Pemasukan</button>
+      <div className="finance-segmented" role="tablist" aria-label="Jenis transaksi keuangan">
+        <button type="button" role="tab" aria-selected={active === 'expense'} className={active === 'expense' ? 'is-active' : ''} onClick={() => setActive('expense')}><ArrowUpCircle aria-hidden="true" size={15} />Pengeluaran</button>
+        <button type="button" role="tab" aria-selected={active === 'income'} className={active === 'income' ? 'is-active' : ''} onClick={() => setActive('income')}><ArrowDownCircle aria-hidden="true" size={15} />Pemasukan</button>
       </div>
 
-      <section className="panel">
-        <h2>Form {active === 'income' ? 'Kas Masuk' : 'Pengeluaran'}</h2>
-        {user?.role === 'owner' && activeBranchId === 'all' && <p className="finance-branch-hint">Riwayat menggabungkan semua toko. Pilih satu toko di menu atas untuk mencatat pemasukan atau pengeluaran.</p>}
+      <section className="finance-entry-panel">
+        {user?.role === 'owner' && activeBranchId === 'all' && <p className="finance-branch-hint panel">Riwayat menggabungkan semua toko. Pilih satu toko di menu atas untuk mencatat pemasukan atau pengeluaran.</p>}
         <form className="finance-entry-form" onSubmit={submit}>
-          <label>Kategori
-            <select required value={form.category_id} onChange={(e) => setForm((f) => ({ ...f, category_id: e.target.value }))}>
-              <option value="">Pilih kategori</option>
-              {categoryOptions(active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-          <label>Keterangan (opsional)<input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} /></label>
-          <label>Jumlah<input required min="0" type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} /></label>
-          <label>Metode
-            <select value={form.payment_method} onChange={(e) => setForm((f) => ({ ...f, payment_method: e.target.value }))}>
-              <option value="cash">Tunai</option>
-              <option value="transfer">Transfer</option>
-              <option value="debit">Debit</option>
-            </select>
-          </label>
-          <label>Tanggal<input required type="date" value={form.expense_date} onChange={(e) => setForm((f) => ({ ...f, expense_date: e.target.value }))} /></label>
-          <label className="finance-notes">Catatan<textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></label>
-          <button type="submit" disabled={saving || (user?.role === 'owner' && activeBranchId === 'all')}><Save aria-hidden="true" size={16} />{saving ? 'Menyimpan…' : 'Simpan ' + (active === 'income' ? 'Pemasukan' : 'Pengeluaran')}</button>
+          <div className="finance-hero-card">
+            <label className="finance-hero-amount">
+              <span className="finance-field-label">Jumlah {active === 'income' ? 'pemasukan' : 'pengeluaran'}</span>
+              <div className="finance-amount-input">
+                <span aria-hidden="true">Rp</span>
+                <input
+                  required
+                  min="0"
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={form.amount}
+                  onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+                />
+              </div>
+            </label>
+            <div className="finance-method-group" role="group" aria-label="Pilih metode pembayaran">
+              {PAYMENT_METHODS.map((m) => {
+                const selected = form.payment_method === m.value;
+                return (
+                  <button
+                    key={m.value}
+                    type="button"
+                    className={`finance-chip${selected ? ' is-active' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() => setForm((f) => ({ ...f, payment_method: m.value }))}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="finance-grouped-card">
+            <label className="finance-group-row">
+              <span className="finance-field-label">Kategori</span>
+              <select required value={form.category_id} onChange={(e) => setForm((f) => ({ ...f, category_id: e.target.value }))}>
+                <option value="">Pilih kategori</option>
+                {categoryOptions(active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="finance-group-row">
+              <span className="finance-field-label">Tanggal</span>
+              <input required type="date" value={form.expense_date} onChange={(e) => setForm((f) => ({ ...f, expense_date: e.target.value }))} />
+            </label>
+            <label className="finance-group-row">
+              <span className="finance-field-label">Keterangan (opsional)</span>
+              <input placeholder={active === 'income' ? 'Contoh: Setoran modal' : 'Contoh: Token listrik toko'} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+            </label>
+            <label className="finance-group-row finance-notes">
+              <span className="finance-field-label">Catatan</span>
+              <textarea rows={2} placeholder="Tambahkan detail bila perlu..." value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+            </label>
+          </div>
+
+          <button className="finance-submit-btn" type="submit" disabled={saving || (user?.role === 'owner' && activeBranchId === 'all')}>
+            <Save aria-hidden="true" size={16} />
+            {saving ? 'Menyimpan…' : 'Simpan ' + (active === 'income' ? 'Pemasukan' : 'Pengeluaran')}
+          </button>
         </form>
         {message && <p className="message" role="status">{message}</p>}
       </section>
