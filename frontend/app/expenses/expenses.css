@@ -19,9 +19,22 @@
   gap: 12px;
 }
 .expense-history-filters label { min-width: 0; }
+.expense-history-filters select,
+.expense-history-filters input { width: 100%; min-width: 0; max-width: 100%; }
 .expense-history-search { grid-column: span 2; }
 .expense-history-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .expense-history-filter-actions button { min-height: 44px; }
 .expense-history-note { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: 11px; }
 .expense-history-pagination { justify-content: center; padding-top: 4px; }
 .expense-history-pagination span { color: var(--muted-foreground); font-size: 13px; }
+
+@media (max-width: 700px) {
+  .expense-history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .expense-history-search { grid-column: 1 / -1; }
+  .expense-history-filter-actions { grid-column: 1 / -1; }
+  .expense-history-filter-actions button { width: 100%; }
+}
+@media (max-width: 520px) {
+  .expense-history-pagination { align-items: stretch; flex-direction: column; }
+  .expense-history-pagination button { width: 100%; }
+}

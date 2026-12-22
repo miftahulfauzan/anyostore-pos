@@ -2,7 +2,7 @@
 import './expenses.css';
 
 import { useEffect, useRef, useState } from 'react';
-import { Filter, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useAppSession } from '../components/AppStateProvider';
 import DateRangePresets from '../components/DateRangePresets';
@@ -85,19 +85,34 @@ export default function ExpensesPage() {
     return () => { requestSequence.current += 1; };
   }, [user, activeBranchId, currentType, filters, page, reloadKey]);
 
-  function setDraft(key, value) {
-    setDraftFilters((current) => ({ ...current, [key]: value }));
-  }
-
-  function applyFilters(event) {
-    event.preventDefault();
-    if (!draftFilters.start || !draftFilters.end || draftFilters.start > draftFilters.end) {
+  useEffect(() => {
+    if (!draftFilters.start || !draftFilters.end) return undefined;
+    if (draftFilters.start > draftFilters.end) {
       setMessage('Rentang tanggal tidak valid.');
-      return;
+      return undefined;
     }
-    setPage(1);
-    setFilters({ ...draftFilters, search: draftFilters.search.trim() });
-    setPeriod('custom');
+    const timer = setTimeout(() => {
+      setFilters((current) => {
+        const nextSearch = draftFilters.search.trim();
+        if (
+          current.start === draftFilters.start &&
+          current.end === draftFilters.end &&
+          current.categoryId === draftFilters.categoryId &&
+          current.paymentMethod === draftFilters.paymentMethod &&
+          current.search === nextSearch
+        ) {
+          return current;
+        }
+        setPage(1);
+        return { ...draftFilters, search: nextSearch };
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [draftFilters]);
+
+  function setDraft(key, value) {
+    if (key === 'start' || key === 'end') setPeriod('custom');
+    setDraftFilters((current) => ({ ...current, [key]: value }));
   }
 
   function pickPeriod(key, range) {
@@ -164,13 +179,13 @@ export default function ExpensesPage() {
           <button type="button" className={currentType === 'income' ? '' : 'secondary'} onClick={() => { setCurrentType('income'); setPage(1); setFilters((current) => ({ ...current, categoryId: '' })); setDraftFilters((current) => ({ ...current, categoryId: '' })); }}>Pemasukan</button>
         </div>
         <DateRangePresets active={period} onPick={pickPeriod} label={`Pilih periode riwayat ${typeLabel}`} />
-        <form className="expense-history-filters" onSubmit={applyFilters}>
+        <form className="expense-history-filters" onSubmit={(event) => event.preventDefault()}>
           <label>Dari<input type="date" value={draftFilters.start} onChange={(event) => setDraft('start', event.target.value)} /></label>
           <label>Sampai<input type="date" value={draftFilters.end} onChange={(event) => setDraft('end', event.target.value)} /></label>
           <label>Kategori<select value={draftFilters.categoryId} onChange={(event) => setDraft('categoryId', event.target.value)}><option value="">Semua kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
           <label>Metode<select value={draftFilters.paymentMethod} onChange={(event) => setDraft('paymentMethod', event.target.value)}><option value="">Semua metode</option><option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="debit">Debit</option></select></label>
           <label className="expense-history-search">Cari keterangan<input value={draftFilters.search} onChange={(event) => setDraft('search', event.target.value)} placeholder="Contoh: sewa, listrik…" /></label>
-          <div className="expense-history-filter-actions"><button type="submit"><Filter aria-hidden="true" size={15} />Terapkan filter</button><button type="button" className="secondary" onClick={resetFilters}><RotateCcw aria-hidden="true" size={15} />Reset</button></div>
+          <div className="expense-history-filter-actions"><button type="button" className="secondary" onClick={resetFilters}><RotateCcw aria-hidden="true" size={15} />Reset</button></div>
         </form>
       </section>
 
