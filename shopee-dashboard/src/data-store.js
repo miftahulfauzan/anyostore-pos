@@ -31,6 +31,7 @@ export function createDataStore(dataDir) {
   const videosPath = join(dataDir, 'videos.json');
   const posStockPath = join(dataDir, 'pos-stock.json');
   const opexPath = join(dataDir, 'opex.json');
+  const unpaidFollowupPath = join(dataDir, 'unpaid-followups.json');
   const notifyPath = join(dataDir, 'notifications.json');
 
   return {
@@ -47,6 +48,26 @@ export function createDataStore(dataDir) {
         if (id && Number.isFinite(cost) && cost >= 0) sanitized[id] = Math.round(cost);
       }
       await writeJsonAtomic(hppPath, { items: sanitized, updatedAt: Date.now() });
+      return sanitized;
+    },
+
+    async loadUnpaidFollowups() {
+      const data = await readJsonFile(unpaidFollowupPath, { records: {} });
+      return data && typeof data.records === 'object' && !Array.isArray(data.records) ? data.records : {};
+    },
+
+    async saveUnpaidFollowups(records) {
+      const sanitized = {};
+      for (const [key, value] of Object.entries(records || {})) {
+        const sn = String(key).trim();
+        if (!sn || !value || typeof value !== 'object') continue;
+        sanitized[sn] = {
+          count: Math.max(0, Math.round(Number(value.count) || 0)),
+          lastSentAt: Math.max(0, Math.round(Number(value.lastSentAt) || 0)),
+          buyerUserId: Math.round(Number(value.buyerUserId) || 0),
+        };
+      }
+      await writeJsonAtomic(unpaidFollowupPath, { records: sanitized, updatedAt: Date.now() });
       return sanitized;
     },
 

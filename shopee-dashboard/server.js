@@ -9,6 +9,7 @@ import { createDataStore } from './src/data-store.js';
 import { createSessionAuth } from './src/session-auth.js';
 import { loadTokenState, saveTokenState } from './src/token-store.js';
 import { buildStoreAudit } from './src/recommendations.js';
+import { evaluateUnpaidFollowup, isWithinFollowupWindow, jakartaHour } from './src/unpaid-followup.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -837,6 +838,84 @@ async function routeApi(req, res, url) {
       return json(res, 200, { comments });
     }
     return json(res, 404, { error: 'Endpoint produk tidak ditemukan.' });
+  }
+  if (url.pathname === '/api/orders/unpaid-followup') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat menjalankan follow-up order.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req, 4096).catch(() => ({}));
+    const dryRun = Boolean(body.dry_run);
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || body.shopId || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const nowMs = Date.now();
+    const windowOpen = isWithinFollowupWindow(nowMs);
+    if (!windowOpen && !dryRun) {
+      return json(res, 200, {
+        ok: true, dryRun: false, windowOpen: false, wibHour: jakartaHour(nowMs),
+        scanned: 0, sent: 0, skipped: 0, failed: 0, results: [],
+        note: 'Di luar jam follow-up (08.00-21.00 WIB).',
+      });
+    }
+    try {
+      const nowSec = Math.floor(nowMs / 1000);
+      const windowDays = 3;
+      const listPayload = await clientFor(shop).getOrderList({
+        timeFrom: nowSec - windowDays * 24 * 60 * 60,
+        timeTo: nowSec,
+        pageSize: 50,
+        orderStatus: 'UNPAID',
+      });
+      const orderSns = (listPayload?.response?.order_list || []).map((entry) => entry?.order_sn).filter(Boolean);
+      const detailed = [];
+      for (let i = 0; i < orderSns.length; i += 50) {
+        const chunk = orderSns.slice(i, i + 50);
+        const detailPayload = await clientFor(shop).getOrderDetail(chunk);
+        detailed.push(...(detailPayload?.response?.order_list || []));
+      }
+      const history = await dataStore.loadUnpaidFollowups();
+      const results = [];
+      let sent = 0;
+      let skipped = 0;
+      let failed = 0;
+      let changed = false;
+      for (const order of detailed) {
+        const record = history[order.order_sn];
+        const decision = evaluateUnpaidFollowup({ order, record, nowMs, dryRun });
+        if (decision.action === 'skip') {
+          skipped++;
+          results.push({ orderSn: decision.orderSn || order.order_sn, action: 'skip', reason: decision.reason });
+          continue;
+        }
+        if (decision.action === 'preview') {
+          results.push({ orderSn: decision.orderSn, action: 'preview', attempt: decision.attempt, message: decision.message });
+          continue;
+        }
+        try {
+          await clientFor(shop).sendChatMessage({ toId: decision.buyerUserId, text: decision.message });
+          history[decision.orderSn] = {
+            count: decision.attempt,
+            lastSentAt: nowSec,
+            buyerUserId: decision.buyerUserId,
+          };
+          changed = true;
+          sent++;
+          results.push({ orderSn: decision.orderSn, action: 'sent', attempt: decision.attempt });
+        } catch (error) {
+          failed++;
+          results.push({ orderSn: decision.orderSn, action: 'failed', attempt: decision.attempt, error: error.message || 'Gagal mengirim chat.' });
+        }
+      }
+      if (changed) await dataStore.saveUnpaidFollowups(history);
+      return json(res, 200, {
+        ok: true, dryRun, windowOpen, wibHour: jakartaHour(nowMs),
+        scanned: detailed.length, sent, previewed: results.filter((r) => r.action === 'preview').length,
+        skipped, failed, results,
+      });
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal menjalankan follow-up order.' });
+    }
   }
   if (url.pathname === '/api/orders/list') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });

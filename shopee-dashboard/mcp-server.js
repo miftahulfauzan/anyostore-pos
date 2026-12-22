@@ -299,6 +299,17 @@ const TOOLS = [
     },
   },
   {
+    name: 'shopee_unpaid_followup',
+    description: 'Kirim follow-up chat otomatis ke pembeli order UNPAID (maks 2x per order, jeda 6 jam, hanya 08.00-21.00 WIB). Gunakan dry_run=true untuk pratinjau tanpa mengirim.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dry_run: { type: 'boolean', description: 'Jika true, hanya pratinjau pesan tanpa mengirim dan tanpa menyimpan riwayat.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'shopee_products_low_stock',
     description: 'Cek daftar produk Live yang stoknya habis/menipis (READ-ONLY, tidak mengubah stok).',
     inputSchema: {
@@ -621,6 +632,9 @@ export function createDashboardClient({ baseUrl = BASE_URL, username = USERNAME,
         if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
         const qs = params.toString();
         return request(`/api/orders/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_unpaid_followup') {
+        return request('/api/orders/unpaid-followup', { method: 'POST', body: { dry_run: Boolean(args.dry_run) } });
       }
       if (name === 'shopee_products_low_stock') {
         const params = new URLSearchParams();
