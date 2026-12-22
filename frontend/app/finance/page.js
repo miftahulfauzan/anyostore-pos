@@ -150,9 +150,17 @@ export default function Finance() {
       </section>
       <section className="panel">
         <h2>Kategori {active === 'income' ? 'Pemasukan' : 'Pengeluaran'} Baru</h2>
-        <form onSubmit={addCategory}>
-          <label>Nama<input required value={newCategory.name} onChange={(e) => setNewCategory((n) => ({ ...n, name: e.target.value }))} /></label>
-          <label>Kode Akun<input required value={newCategory.account_code} onChange={(e) => setNewCategory((n) => ({ ...n, account_code: e.target.value }))} /></label>
+        <form className="finance-entry-form" onSubmit={addCategory}>
+          <div className="finance-grouped-card">
+            <label className="finance-group-row">
+              <span className="finance-field-label">Nama</span>
+              <input required placeholder="Contoh: Listrik &amp; Air" value={newCategory.name} onChange={(e) => setNewCategory((n) => ({ ...n, name: e.target.value }))} />
+            </label>
+            <label className="finance-group-row">
+              <span className="finance-field-label">Kode Akun</span>
+              <input required value={newCategory.account_code} onChange={(e) => setNewCategory((n) => ({ ...n, account_code: e.target.value }))} />
+            </label>
+          </div>
           <button type="submit"><Plus aria-hidden="true" size={15} />Tambah Kategori</button>
         </form>
       </section>
