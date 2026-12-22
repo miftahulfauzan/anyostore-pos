@@ -170,6 +170,145 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'shopee_follow_prize_create',
+    description: 'Buat Voucher Ikuti Toko (Follow Prize) baru sesuai payload API Shopee.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        follow_prize_name: { type: 'string' },
+        start_time: { type: 'integer' },
+        end_time: { type: 'integer' },
+        usage_quantity: { type: 'integer' },
+        min_spend: { type: 'number' },
+        reward_type: { type: 'integer' },
+        discount_amount: { type: 'number' },
+        percentage: { type: 'number' },
+        max_price: { type: 'number' },
+      },
+      required: ['follow_prize_name', 'start_time', 'end_time', 'usage_quantity', 'min_spend', 'reward_type'],
+      additionalProperties: true,
+    },
+  },
+  {
+    name: 'shopee_ads_hourly',
+    description: 'Ambil performa Shopee Ads per jam untuk satu tanggal (DD-MM-YYYY).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        performance_date: { type: 'string', description: 'Tanggal format DD-MM-YYYY.' },
+      },
+      required: ['performance_date'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_ads_recommendations',
+    description: 'Ambil rekomendasi produk untuk diiklankan dari Shopee Ads.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'shopee_ads_keywords',
+    description: 'Ambil rekomendasi keyword iklan Shopee untuk satu produk.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item_id: { type: 'integer' },
+        input_keyword: { type: 'string' },
+      },
+      required: ['item_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_flash_sale_slots',
+    description: 'Ambil slot waktu yang tersedia untuk membuat Flash Sale Toko Saya.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        start_time: { type: 'integer', description: 'Unix timestamp mulai (opsional).' },
+        end_time: { type: 'integer', description: 'Unix timestamp selesai (opsional).' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_flash_sale_create',
+    description: 'Buat sesi Flash Sale Toko Saya baru pada timeslot_id tertentu.',
+    inputSchema: {
+      type: 'object',
+      properties: { timeslot_id: { type: 'integer' } },
+      required: ['timeslot_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_flash_sale_add_items',
+    description: 'Tambahkan produk/variasi ke dalam slot Flash Sale Toko Saya.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        flash_sale_id: { type: 'integer' },
+        items: { type: 'array', items: { type: 'object' } },
+      },
+      required: ['flash_sale_id', 'items'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_shop_health',
+    description: 'Ambil metrik kesehatan toko Shopee (penalti, keterlambatan, kepuasan chat, dll).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'shopee_returns_list',
+    description: 'Ambil daftar komplain/retur Shopee.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        page_no: { type: 'integer' },
+        page_size: { type: 'integer' },
+        status: { type: 'string' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_returns_detail',
+    description: 'Ambil detail satu kasus retur berdasarkan return_sn.',
+    inputSchema: {
+      type: 'object',
+      properties: { return_sn: { type: 'string' } },
+      required: ['return_sn'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_orders_list',
+    description: 'Ambil daftar pesanan Shopee berdasarkan rentang waktu & status (opsional).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        time_from: { type: 'integer' },
+        time_to: { type: 'integer' },
+        order_status: { type: 'string' },
+        cursor: { type: 'string' },
+        page_size: { type: 'integer' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_products_low_stock',
+    description: 'Cek daftar produk Live yang stoknya habis/menipis (READ-ONLY, tidak mengubah stok).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        threshold: { type: 'integer', description: 'Batas stok menipis (default 10).' },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 let sessionCookie = '';
@@ -299,6 +438,63 @@ export function createDashboardClient({ baseUrl = BASE_URL, username = USERNAME,
       }
       if (name === 'shopee_follow_prize_detail') {
         return request(`/api/follow-prize/detail?campaign_id=${encodeURIComponent(String(args.campaign_id))}`);
+      }
+      if (name === 'shopee_follow_prize_create') {
+        return request('/api/follow-prize/create', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_ads_hourly') {
+        return request(`/api/ads/hourly?performance_date=${encodeURIComponent(String(args.performance_date))}`);
+      }
+      if (name === 'shopee_ads_recommendations') {
+        return request('/api/ads/recommendations');
+      }
+      if (name === 'shopee_ads_keywords') {
+        const params = new URLSearchParams({ item_id: String(args.item_id) });
+        if (args.input_keyword) params.set('input_keyword', String(args.input_keyword));
+        return request(`/api/ads/keywords?${params.toString()}`);
+      }
+      if (name === 'shopee_flash_sale_slots') {
+        const params = new URLSearchParams();
+        if (args.start_time !== undefined) params.set('start_time', String(args.start_time));
+        if (args.end_time !== undefined) params.set('end_time', String(args.end_time));
+        const qs = params.toString();
+        return request(`/api/flash-sale/slots${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_flash_sale_create') {
+        return request('/api/flash-sale/create', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_flash_sale_add_items') {
+        return request('/api/flash-sale/items/add', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_shop_health') {
+        return request('/api/health/shop');
+      }
+      if (name === 'shopee_returns_list') {
+        const params = new URLSearchParams();
+        if (args.page_no !== undefined) params.set('page_no', String(args.page_no));
+        if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
+        if (args.status) params.set('status', String(args.status));
+        const qs = params.toString();
+        return request(`/api/returns/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_returns_detail') {
+        return request(`/api/returns/detail?return_sn=${encodeURIComponent(String(args.return_sn))}`);
+      }
+      if (name === 'shopee_orders_list') {
+        const params = new URLSearchParams();
+        if (args.time_from !== undefined) params.set('time_from', String(args.time_from));
+        if (args.time_to !== undefined) params.set('time_to', String(args.time_to));
+        if (args.order_status) params.set('order_status', String(args.order_status));
+        if (args.cursor) params.set('cursor', String(args.cursor));
+        if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
+        const qs = params.toString();
+        return request(`/api/orders/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_products_low_stock') {
+        const params = new URLSearchParams();
+        if (args.threshold !== undefined) params.set('threshold', String(args.threshold));
+        const qs = params.toString();
+        return request(`/api/products/low-stock${qs ? `?${qs}` : ''}`);
       }
       throw new Error(`Tool tidak dikenal: ${name}`);
     },

@@ -226,6 +226,78 @@ export function createShopeeClient(config = {}) {
         }),
       });
     },
+    async addFollowPrize(payload) {
+      return requestJson('/api/v2/follow_prize/add_follow_prize', {
+        method: 'POST',
+        query: signedQuery('/api/v2/follow_prize/add_follow_prize'),
+        body: payload,
+      });
+    },
+    async getAdsHourlyPerformance({ performanceDate }) {
+      return requestJson('/api/v2/ads/get_all_cpc_ads_hourly_performance', {
+        query: signedQuery('/api/v2/ads/get_all_cpc_ads_hourly_performance', {
+          performance_date: performanceDate,
+        }),
+      });
+    },
+    async getAdsRecommendedItemList() {
+      return requestJson('/api/v2/ads/get_recommended_item_list', {
+        query: signedQuery('/api/v2/ads/get_recommended_item_list'),
+      });
+    },
+    async getAdsRecommendedKeywordList({ itemId, inputKeyword = '' }) {
+      return requestJson('/api/v2/ads/get_recommended_keyword_list', {
+        query: signedQuery('/api/v2/ads/get_recommended_keyword_list', {
+          item_id: Number(itemId),
+          ...(inputKeyword ? { input_keyword: String(inputKeyword) } : {}),
+        }),
+      });
+    },
+    async getShopFlashSaleTimeSlots({ startTime, endTime }) {
+      return requestJson('/api/v2/shop_flash_sale/get_time_slot_id', {
+        query: signedQuery('/api/v2/shop_flash_sale/get_time_slot_id', {
+          start_time: Number(startTime),
+          end_time: Number(endTime),
+        }),
+      });
+    },
+    async createShopFlashSale({ timeslotId }) {
+      return requestJson('/api/v2/shop_flash_sale/create_shop_flash_sale', {
+        method: 'POST',
+        query: signedQuery('/api/v2/shop_flash_sale/create_shop_flash_sale'),
+        body: { timeslot_id: Number(timeslotId) },
+      });
+    },
+    async addShopFlashSaleItems({ flashSaleId, items }) {
+      return requestJson('/api/v2/shop_flash_sale/add_shop_flash_sale_items', {
+        method: 'POST',
+        query: signedQuery('/api/v2/shop_flash_sale/add_shop_flash_sale_items'),
+        body: { flash_sale_id: Number(flashSaleId), items },
+      });
+    },
+    async getShopPerformance() {
+      return requestJson('/api/v2/account_health/get_shop_performance', {
+        query: signedQuery('/api/v2/account_health/get_shop_performance'),
+      });
+    },
+    async getReturnList({ pageNo = 0, pageSize = 20, status, createTimeFrom, createTimeTo } = {}) {
+      return requestJson('/api/v2/returns/get_return_list', {
+        query: signedQuery('/api/v2/returns/get_return_list', {
+          page_no: Number(pageNo),
+          page_size: Number(pageSize),
+          ...(status ? { status: String(status) } : {}),
+          ...(createTimeFrom ? { create_time_from: Number(createTimeFrom) } : {}),
+          ...(createTimeTo ? { create_time_to: Number(createTimeTo) } : {}),
+        }),
+      });
+    },
+    async getReturnDetail({ returnSn }) {
+      return requestJson('/api/v2/returns/get_return_detail', {
+        query: signedQuery('/api/v2/returns/get_return_detail', {
+          return_sn: String(returnSn),
+        }),
+      });
+    },
     async getModelList(itemId) {
       return requestJson('/api/v2/product/get_model_list', {
         query: signedQuery('/api/v2/product/get_model_list', { item_id: itemId }),
