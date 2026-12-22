@@ -839,6 +839,19 @@ async function routeApi(req, res, url) {
     }
     return json(res, 404, { error: 'Endpoint produk tidak ditemukan.' });
   }
+  if (url.pathname === '/api/orders/unpaid-followup/history') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat melihat riwayat follow-up.' });
+    const records = await dataStore.loadUnpaidFollowups();
+    const items = Object.entries(records)
+      .map(([orderSn, record]) => ({
+        orderSn,
+        count: Number(record?.count || 0),
+        lastSentAt: Number(record?.lastSentAt || 0),
+      }))
+      .sort((a, b) => b.lastSentAt - a.lastSentAt);
+    return json(res, 200, { items });
+  }
   if (url.pathname === '/api/orders/unpaid-followup') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
     if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat menjalankan follow-up order.' });

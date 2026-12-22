@@ -41,6 +41,12 @@ const state = {
   productFilter: '',
   orderSearch: '',
   orderStatusFilter: '',
+  chatConversations: [],
+  chatFilter: 'unread',
+  chatSelected: null,
+  chatMessages: [],
+  chatInboxLoaded: false,
+  followupHistory: [],
 };
 
 const format = (value) => Number(value || 0).toLocaleString('id-ID');
@@ -402,6 +408,7 @@ async function loadConnectionStatus() {
     $('.sidebar-footer small').textContent = status.connected ? (state.activeShopId === 'all' ? 'Mode gabungan' : `Shop ID ${state.activeShopId}`) : 'Siap dihubungkan ke API';
     await loadHppAndAds();
     if (status.connected) {
+      refreshUnreadBadge();
       try {
         await loadShopData();
       } catch (error) {
@@ -832,13 +839,377 @@ $('#pos-sync-form').addEventListener('submit', async (event) => {
 const VIEW_META = {
   overview: { title: 'Ringkasan Toko', subtitle: 'Pantau performa, laba bersih, stok, dan prioritas tindakan toko Anda.' },
   finance: { title: 'Keuangan & Laba', subtitle: 'Omzet kotor, potongan escrow Shopee, HPP, biaya iklan, dan laba bersih.' },
+  orders: { title: 'Pesanan & Retur', subtitle: 'Status pesanan, pencairan escrow, dan pemantauan pembatalan/retur.' },
+  inbox: { title: 'Chat & Follow-up', subtitle: 'Balas chat pembeli, tandai percakapan terbaca, dan kelola follow-up order belum bayar.' },
   ads: { title: 'Iklan & ROAS', subtitle: 'Pantau biaya iklan, GMV, ROAS, BEP ROAS, dan ACOS.' },
   affiliate: { title: 'Shopee Affiliate', subtitle: 'Pantau performa kreator affiliate, order, GMV, dan komisi.' },
   video: { title: 'Shopee Video', subtitle: 'Pantau penayangan, likes, order, dan GMV dari Shopee Video.' },
-  orders: { title: 'Pesanan & Retur', subtitle: 'Status pesanan, pencairan escrow, dan pemantauan pembatalan/retur.' },
   products: { title: 'Produk & HPP', subtitle: 'Kelola harga modal (HPP), stok Shopee vs POS, dan estimasi laba per produk.' },
   titles: { title: 'Judul & Keyword', subtitle: 'Import keyword pencarian dan optimalkan judul produk.' },
 };
+
+const CHAT_TYPE_LABELS = {
+  text: 'Teks',
+  variation_card: 'Kartu variasi',
+  voucher: 'Voucher',
+  sticker: 'Stiker',
+  image: 'Gambar',
+  video: 'Video',
+  item: 'Produk',
+  bundle_message: 'Pesanan',
+  faq_liveagent: 'Chat dengan penjual',
+  order: 'Pesanan',
+};
+
+function chatTypeLabel(type) {
+  return CHAT_TYPE_LABELS[type] || type || 'Pesan';
+}
+
+function describeChatMessage(message) {
+  const content = message?.content || {};
+  if (message.message_type === 'text' || message.message_type === 'faq_liveagent') {
+    return String(content.text || '(Pesan kosong)');
+  }
+  if (message.message_type === 'variation_card') return '[Kartu variasi produk]';
+  if (message.message_type === 'voucher') return `[Voucher ${content.voucher_code || ''}]`.trim();
+  if (message.message_type === 'sticker') return '[Stiker]';
+  if (message.message_type === 'bundle_message') return '[Ringkasan pesan / pesanan]';
+  if (content.text) return String(content.text);
+  return `[${chatTypeLabel(message.message_type)}]`;
+}
+
+function formatChatTime(value, { withDate = true } = {}) {
+  const numeric = Number(value || 0);
+  if (!numeric) return '';
+  const ms = numeric > 1e14 ? numeric / 1e6 : (numeric > 1e11 ? numeric : numeric * 1000);
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('id-ID', withDate
+    ? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }
+    : { hour: '2-digit', minute: '2-digit' });
+}
+
+async function refreshUnreadBadge() {
+  const badge = $('#chat-nav-badge');
+  if (!badge || !state.connected) return;
+  try {
+    const res = await fetch('/api/chat/conversations?type=unread&direction=latest&page_size=50');
+    if (!res.ok) return;
+    const data = await res.json();
+    const convs = data?.response?.conversations || [];
+    const total = convs.reduce((sum, c) => sum + Number(c.unread_count || 0), 0);
+    badge.textContent = String(total);
+    badge.hidden = total <= 0;
+  } catch { /* badge opsional */ }
+}
+
+function renderChatConversations() {
+  const listEl = $('#chat-conv-list');
+  const statusEl = $('#chat-list-status');
+  const badge = $('#chat-unread-count');
+  const convs = state.chatConversations || [];
+  const unreadTotal = convs.reduce((sum, c) => sum + Number(c.unread_count || 0), 0);
+  if (badge) badge.textContent = String(unreadTotal);
+  if (statusEl) {
+    statusEl.textContent = convs.length
+      ? `${convs.length} percakapan · ${unreadTotal} pesan belum dibaca`
+      : (state.chatFilter === 'unread' ? 'Tidak ada percakapan belum dibaca.' : 'Belum ada percakapan.');
+  }
+  if (!listEl) return;
+  listEl.innerHTML = convs.length ? convs.map((conv) => {
+    const active = state.chatSelected?.conversation_id === conv.conversation_id;
+    const unread = Number(conv.unread_count || 0);
+    return `<li class="chat-conv-item">
+      <button type="button" class="chat-conv-button${active ? ' active' : ''}" data-chat-conv="${escapeHtml(conv.conversation_id)}">
+        <span class="chat-conv-name">${escapeHtml(conv.to_name || 'Pembeli')}</span>
+        <span class="chat-conv-meta">${escapeHtml(formatChatTime(conv.last_message_timestamp))}</span>
+        ${unread > 0 ? `<span class="chat-conv-unread">${unread}</span>` : '<span></span>'}
+        <span class="chat-conv-preview">${escapeHtml(chatTypeLabel(conv.latest_message_type))}${conv.unread_count ? '' : ''}</span>
+      </button>
+    </li>`;
+  }).join('') : '';
+  listEl.querySelectorAll('[data-chat-conv]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const conv = state.chatConversations.find((c) => String(c.conversation_id) === button.dataset.chatConv);
+      if (conv) openChatConversation(conv);
+    });
+  });
+}
+
+function renderChatThread() {
+  const conv = state.chatSelected;
+  const title = $('#chat-thread-title');
+  const meta = $('#chat-thread-meta');
+  const body = $('#chat-thread-body');
+  const form = $('#chat-reply-form');
+  const readBtn = $('#chat-read-button');
+  if (!conv) {
+    if (title) title.textContent = 'Belum ada percakapan';
+    if (meta) meta.textContent = 'Pilih percakapan di daftar kiri untuk membaca dan membalas.';
+    if (body) body.innerHTML = '<p class="empty-state">Belum ada percakapan terpilih.</p>';
+    if (form) form.hidden = true;
+    if (readBtn) readBtn.hidden = true;
+    return;
+  }
+  if (title) title.textContent = conv.to_name || 'Pembeli';
+  if (meta) meta.textContent = `${chatTypeLabel(conv.latest_message_type)} · ${formatChatTime(conv.last_message_timestamp)} · ${Number(conv.unread_count || 0)} belum dibaca`;
+  if (readBtn) readBtn.hidden = Number(conv.unread_count || 0) <= 0;
+  const messages = state.chatMessages || [];
+  if (body) {
+    body.innerHTML = messages.length ? messages.map((message) => {
+      const out = String(message.from_shop_id || '') === String(conv.shop_id || '');
+      return `<div class="chat-msg ${out ? 'chat-msg-out' : 'chat-msg-in'}">
+        <div class="chat-msg-text">${escapeHtml(describeChatMessage(message))}</div>
+        <div class="chat-msg-meta">${escapeHtml(formatChatTime(message.created_timestamp))}</div>
+      </div>`;
+    }).join('') : '<p class="empty-state">Belum ada pesan pada percakapan ini.</p>';
+    body.scrollTop = body.scrollHeight;
+  }
+  if (form) form.hidden = false;
+}
+
+async function openChatConversation(conv) {
+  state.chatSelected = conv;
+  state.chatMessages = [];
+  renderChatConversations();
+  renderChatThread();
+  $('#chat-status').textContent = 'Memuat pesan...';
+  try {
+    const res = await fetch(`/api/chat/messages?conversation_id=${encodeURIComponent(conv.conversation_id)}&page_size=50`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat pesan.');
+    state.chatMessages = (data?.response?.messages || []).slice().reverse();
+    $('#chat-status').textContent = '';
+    renderChatThread();
+    if (Number(conv.unread_count || 0) > 0) await markConversationRead(conv, { silent: true });
+  } catch (error) {
+    $('#chat-status').textContent = error.message || 'Gagal memuat pesan.';
+  }
+}
+
+async function markConversationRead(conv, { silent = false } = {}) {
+  try {
+    const res = await fetch('/api/chat/read', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        conversation_id: String(conv.conversation_id),
+        last_read_message_id: String(conv.latest_message_id),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal menandai dibaca.');
+    conv.unread_count = 0;
+    if (!silent) $('#chat-status').textContent = `Percakapan ${conv.to_name || ''} ditandai sudah dibaca.`;
+    renderChatConversations();
+    renderChatThread();
+    refreshUnreadBadge();
+  } catch (error) {
+    if (!silent) $('#chat-status').textContent = error.message || 'Gagal menandai dibaca.';
+  }
+}
+
+async function loadChatConversations({ silent = false } = {}) {
+  const statusEl = $('#chat-list-status');
+  if (!silent && statusEl) statusEl.textContent = 'Memuat percakapan...';
+  try {
+    const res = await fetch(`/api/chat/conversations?type=${encodeURIComponent(state.chatFilter)}&direction=latest&page_size=50`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat percakapan.');
+    state.chatConversations = data?.response?.conversations || [];
+    if (state.chatSelected) {
+      const updated = state.chatConversations.find((c) => c.conversation_id === state.chatSelected.conversation_id);
+      if (updated) state.chatSelected = updated;
+    }
+    renderChatConversations();
+    renderChatThread();
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal memuat percakapan.';
+  }
+}
+
+async function markAllChatsRead() {
+  const button = $('#chat-read-all-button');
+  const statusEl = $('#chat-status');
+  const targets = (state.chatConversations || []).filter((c) => Number(c.unread_count || 0) > 0);
+  if (!targets.length) {
+    if (statusEl) statusEl.textContent = 'Tidak ada percakapan belum dibaca.';
+    return;
+  }
+  button.disabled = true;
+  let done = 0;
+  let failed = 0;
+  for (const conv of targets) {
+    try {
+      const res = await fetch('/api/chat/read', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          conversation_id: String(conv.conversation_id),
+          last_read_message_id: String(conv.latest_message_id),
+        }),
+      });
+      if (!res.ok) throw new Error('read failed');
+      conv.unread_count = 0;
+      done++;
+    } catch {
+      failed++;
+    }
+    if (statusEl) statusEl.textContent = `Menandai dibaca ${done + failed}/${targets.length}...`;
+  }
+  button.disabled = false;
+  if (statusEl) statusEl.textContent = `${done} percakapan ditandai sudah dibaca${failed ? `, ${failed} gagal` : ''}.`;
+  if (state.chatSelected) renderChatThread();
+  renderChatConversations();
+  refreshUnreadBadge();
+  if (state.chatFilter === 'unread') await loadChatConversations({ silent: true });
+}
+
+function renderFollowupResult(payload) {
+  const summaryEl = $('#followup-summary');
+  const resultsEl = $('#followup-results');
+  const statusEl = $('#followup-status');
+  if (statusEl) {
+    const time = new Date().toLocaleString('id-ID');
+    statusEl.textContent = payload.dryRun
+      ? `Pratinjau ${time} (jam WIB ${payload.wibHour}): ${payload.previewed || 0} siap dikirim, ${payload.skipped || 0} dilewati.`
+      : `Dijalankan ${time} (jam WIB ${payload.wibHour}): ${payload.sent || 0} terkirim, ${payload.skipped || 0} dilewati, ${payload.failed || 0} gagal.${payload.note ? ` ${payload.note}` : ''}`;
+  }
+  if (summaryEl) {
+    summaryEl.innerHTML = [
+      ['Dipindai', payload.scanned || 0],
+      [payload.dryRun ? 'Siap dikirim' : 'Terkirim', payload.dryRun ? (payload.previewed || 0) : (payload.sent || 0)],
+      ['Dilewati', payload.skipped || 0],
+      ['Gagal', payload.failed || 0],
+    ].map(([label, value]) => `<div class="metric-chip"><span>${label}</span><strong>${format(value)}</strong></div>`).join('');
+  }
+  if (!resultsEl) return;
+  const reasonLabels = {
+    too_new: 'Baru dibuat (<30 menit)',
+    max_attempts_reached: 'Sudah 2x follow-up',
+    cooldown: 'Jeda belum 6 jam',
+    not_unpaid: 'Sudah dibayar/batal',
+    missing_buyer: 'Buyer ID tidak tersedia',
+    missing_create_time: 'Waktu order tidak tersedia',
+  };
+  const rows = payload.results || [];
+  resultsEl.innerHTML = rows.length ? rows.map((item) => {
+    const action = item.action === 'send' ? 'sent' : item.action;
+    const tag = action === 'preview' ? 'Pratinjau' : (action === 'sent' ? 'Terkirim' : (action === 'failed' ? 'Gagal' : 'Dilewati'));
+    const detail = item.action === 'skip'
+      ? (reasonLabels[item.reason] || item.reason || 'Dilewati')
+      : (item.message || item.error || '');
+    return `<article class="result-card">
+      <div class="result-head">
+        <strong>${escapeHtml(item.orderSn || '-')}</strong>
+        <span class="result-tag ${escapeHtml(action)}">${tag}${item.attempt ? ` · percobaan ${item.attempt}` : ''}</span>
+      </div>
+      ${detail ? `<p>${escapeHtml(detail)}</p>` : ''}
+    </article>`;
+  }).join('') : '<p class="empty-state">Tidak ada order belum bayar dalam 3 hari terakhir.</p>';
+}
+
+async function loadFollowupHistory() {
+  const container = $('#followup-history');
+  if (!container) return;
+  try {
+    const res = await fetch('/api/orders/unpaid-followup/history');
+    if (!res.ok) {
+      container.innerHTML = '<p class="empty-state">Riwayat hanya tersedia untuk akun Owner.</p>';
+      return;
+    }
+    const data = await res.json();
+    const items = data.items || [];
+    state.followupHistory = items;
+    container.innerHTML = items.length
+      ? `<table><thead><tr><th>No. Pesanan</th><th>Percobaan</th><th>Terakhir dikirim</th></tr></thead><tbody>${items.map((item) => `<tr><td><strong>${escapeHtml(item.orderSn)}</strong></td><td>${format(item.count)}x</td><td>${escapeHtml(item.lastSentAt ? new Date(item.lastSentAt * 1000).toLocaleString('id-ID') : '-')}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="empty-state">Belum ada follow-up yang terkirim.</p>';
+  } catch {
+    container.innerHTML = '<p class="empty-state">Gagal memuat riwayat follow-up.</p>';
+  }
+}
+
+async function runUnpaidFollowup(dryRun) {
+  const statusEl = $('#followup-status');
+  const buttons = [$('#followup-dry-button'), $('#followup-run-button')];
+  buttons.forEach((btn) => { if (btn) btn.disabled = true; });
+  if (statusEl) statusEl.textContent = dryRun ? 'Menyiapkan pratinjau follow-up...' : 'Mengirim follow-up order belum bayar...';
+  try {
+    const res = await fetch('/api/orders/unpaid-followup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dry_run: Boolean(dryRun) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal menjalankan follow-up.');
+    renderFollowupResult({ ...data, dryRun: Boolean(dryRun) });
+    if (!dryRun) await loadFollowupHistory();
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal menjalankan follow-up.';
+  } finally {
+    buttons.forEach((btn) => { if (btn) btn.disabled = false; });
+  }
+}
+
+async function ensureInboxLoaded() {
+  await Promise.all([
+    loadChatConversations(),
+    loadFollowupHistory(),
+  ]);
+  refreshUnreadBadge();
+  state.chatInboxLoaded = true;
+}
+
+$('#chat-refresh-button').addEventListener('click', async () => {
+  await loadChatConversations();
+  refreshUnreadBadge();
+});
+$('#chat-read-all-button').addEventListener('click', markAllChatsRead);
+$('#chat-read-button').addEventListener('click', () => {
+  if (state.chatSelected) markConversationRead(state.chatSelected);
+});
+document.querySelectorAll('[data-chat-filter]').forEach((button) => {
+  button.addEventListener('click', async () => {
+    document.querySelectorAll('[data-chat-filter]').forEach((b) => b.classList.remove('active'));
+    button.classList.add('active');
+    state.chatFilter = button.dataset.chatFilter || 'unread';
+    await loadChatConversations();
+  });
+});
+$('#chat-reply-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const conv = state.chatSelected;
+  const input = $('#chat-reply-input');
+  const button = $('#chat-reply-button');
+  const statusEl = $('#chat-status');
+  const text = input.value.trim();
+  if (!conv || !text) return;
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/chat/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ to_id: Number(conv.to_id), text }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal mengirim pesan.');
+    input.value = '';
+    statusEl.textContent = 'Pesan terkirim.';
+    const messagesRes = await fetch(`/api/chat/messages?conversation_id=${encodeURIComponent(conv.conversation_id)}&page_size=50`);
+    if (messagesRes.ok) {
+      const payload = await messagesRes.json().catch(() => ({}));
+      state.chatMessages = (payload?.response?.messages || []).slice().reverse();
+      renderChatThread();
+    }
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal mengirim pesan.';
+  } finally {
+    button.disabled = false;
+  }
+});
+$('#followup-dry-button').addEventListener('click', () => runUnpaidFollowup(true));
+$('#followup-run-button').addEventListener('click', () => runUnpaidFollowup(false));
+$('#followup-refresh-history-button').addEventListener('click', loadFollowupHistory);
 
 function renderAffiliate() {
   const entries = (state.affiliateEntries || []).slice(0, 50);
@@ -1020,6 +1391,7 @@ function setActiveView(view) {
   });
   $('#page-title').textContent = VIEW_META[target].title;
   $('#page-subtitle').textContent = VIEW_META[target].subtitle;
+  if (target === 'inbox' && state.connected) ensureInboxLoaded();
 }
 
 document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
