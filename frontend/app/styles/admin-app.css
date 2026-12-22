@@ -5373,6 +5373,10 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
   border-top: 4px solid var(--report-tone, var(--report-detail-tone, #1e3a5f)) !important;
 }
 .report-detail-accordion { border-left: 0 !important; }
+.report-detail-groups .report-detail-accordion { border-top: 1px solid var(--border, #e5e7eb) !important; }
+.report-detail-groups .report-detail-accordion:first-child { border-top: 0 !important; }
+.dark .report-detail-groups .report-detail-accordion { border-top-color: #293548 !important; }
+.dark .report-detail-groups .report-detail-accordion:first-child { border-top-color: transparent !important; }
 
 .section-head {
   align-items: center !important;
@@ -5419,10 +5423,10 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
 
 /* Accordion laporan detail: satu baris juga. */
 .report-detail-accordion-trigger {
-  grid-template-columns: 4px 34px minmax(0, 1fr) auto 28px !important;
+  grid-template-columns: 4px minmax(0, 1fr) auto 20px !important;
   gap: 10px !important;
   min-height: 56px !important;
-  padding: 10px 14px !important;
+  padding: 12px 14px !important;
   align-items: center !important;
 }
 .report-detail-accordion-accent {
@@ -5437,7 +5441,7 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
 .dark .report-detail-accordion-meta { color: #e2e8f0 !important; }
 @media (max-width: 700px) {
   .report-detail-accordion-trigger {
-    grid-template-columns: 4px 34px minmax(0, 1fr) 24px !important;
+    grid-template-columns: 4px minmax(0, 1fr) 20px !important;
   }
 }
 @media (max-width: 520px) {
