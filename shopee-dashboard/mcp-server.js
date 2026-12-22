@@ -29,6 +29,19 @@ const TOOLS = [
     },
   },
   {
+    name: 'shopee_ads_campaigns',
+    description: 'Ambil daftar campaign Shopee Ads aktif beserta nama, status, modal harian, Target ROAS, dan performa biaya/GMV/ROAS per campaign.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        start_date: { type: 'string', description: 'Tanggal mulai format DD-MM-YYYY (opsional, default hari ini).' },
+        end_date: { type: 'string', description: 'Tanggal akhir format DD-MM-YYYY (opsional, default hari ini).' },
+        include_all: { type: 'boolean', description: 'Jika true, tampilkan semua status termasuk deleted/ended.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'shopee_ads_edit_campaign',
     description: 'Ubah campaign Shopee Ads (GMV Max): pause, resume, start, change_budget, change_roas_target, atau change_duration.',
     inputSchema: {
@@ -122,6 +135,14 @@ export function createDashboardClient({ baseUrl = BASE_URL, username = USERNAME,
         if (args.end_date) params.set('end_date', String(args.end_date));
         const qs = params.toString();
         return request(`/api/ads/overview${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_ads_campaigns') {
+        const params = new URLSearchParams();
+        if (args.start_date) params.set('start_date', String(args.start_date));
+        if (args.end_date) params.set('end_date', String(args.end_date));
+        if (args.include_all) params.set('include_all', '1');
+        const qs = params.toString();
+        return request(`/api/ads/campaigns${qs ? `?${qs}` : ''}`);
       }
       if (name === 'shopee_ads_edit_campaign') {
         return request('/api/ads/campaign/edit', { method: 'POST', body: args });

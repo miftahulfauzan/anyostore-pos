@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createShopeeClient, fetchAdsOverview, formatShopeeDate, validateAdsEditPayload } from '../src/shopee-api.js';
+import { createShopeeClient, fetchActiveAdsCampaigns, fetchAdsOverview, formatShopeeDate, validateAdsEditPayload } from '../src/shopee-api.js';
 
 test('formatShopeeDate formats date in DD-MM-YYYY Asia/Jakarta', () => {
   const date = new Date('2026-12-22T18:00:00Z'); // 23-12-2026 01:00 WIB
@@ -69,6 +69,72 @@ test('createShopeeClient calls signed Ads API endpoints correctly', async () => 
       edit_action: 'change_roas_target',
       roas_target: 18,
     });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('fetchActiveAdsCampaigns merges campaign settings and daily performance', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('/api/v2/ads/get_product_level_campaign_id_list')) {
+      return new Response(JSON.stringify({
+        response: {
+          has_next_page: false,
+          campaign_list: [
+            { campaign_id: 101, ad_type: 'auto' },
+            { campaign_id: 202, ad_type: 'manual' },
+          ],
+        },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (s.includes('/api/v2/ads/get_product_level_campaign_setting_info')) {
+      return new Response(JSON.stringify({
+        response: {
+          campaign_list: [
+            {
+              campaign_id: 101,
+              common_info: { ad_name: 'AT65 [5]', campaign_status: 'ongoing', campaign_budget: 250000, bidding_method: 'auto' },
+              auto_bidding_info: { roas_target: 13.8 },
+            },
+            {
+              campaign_id: 202,
+              common_info: { ad_name: 'Old Ad', campaign_status: 'deleted', campaign_budget: 50000 },
+            },
+          ],
+        },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (s.includes('/api/v2/ads/get_product_campaign_daily_performance')) {
+      return new Response(JSON.stringify({
+        response: {
+          campaign_list: [
+            {
+              campaign_id: 101,
+              metrics_list: [
+                { date: '22-12-2026', impression: 7148, clicks: 222, expense: 55427, broad_order: 1, broad_gmv: 161905, direct_order: 1, direct_gmv: 161905 },
+              ],
+            },
+          ],
+        },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ error: 'unexpected' }), { status: 500 });
+  };
+  try {
+    const client = createShopeeClient({
+      partnerId: '12345',
+      partnerKey: 'test-key',
+      accessToken: 'tok-abc',
+      shopId: '5046365',
+    });
+    const res = await fetchActiveAdsCampaigns(client, { startDate: '22-12-2026', endDate: '22-12-2026' });
+    assert.equal(res.totalDiscovered, 2);
+    assert.equal(res.totalReturned, 1);
+    assert.equal(res.campaigns[0].name, 'AT65 [5]');
+    assert.equal(res.campaigns[0].roasTarget, 13.8);
+    assert.equal(res.campaigns[0].performance.broadRoas, 2.92);
   } finally {
     globalThis.fetch = originalFetch;
   }
