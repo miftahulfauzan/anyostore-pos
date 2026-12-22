@@ -718,6 +718,92 @@ async function routeApi(req, res, url) {
     });
     return res.end();
   }
+  if (url.pathname === '/api/products/low-stock') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses cek stok.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const threshold = Math.max(0, Number(url.searchParams.get('threshold') || 10));
+    try {
+      const shopeeClient = clientFor(shop);
+      const listRes = await shopeeClient.getItemList({ offset: 0, pageSize: 100 });
+      const ids = (listRes?.response?.item || []).map((i) => i.item_id).filter(Boolean).slice(0, 50);
+      const infoRes = ids.length ? await shopeeClient.getItemBaseInfo(ids) : { response: { item_list: [] } };
+      const items = (infoRes?.response?.item_list || []).map((item) => {
+        const stock = Number(
+          item.stock_info_v2?.summary_info?.total_available_stock
+          ?? item.stock_info?.[0]?.current_stock
+          ?? 0
+        );
+        return { itemId: item.item_id, name: item.item_name, stock, hasModel: Boolean(item.has_model) };
+      }).filter((item) => item.stock <= threshold).sort((a, b) => a.stock - b.stock);
+      return json(res, 200, { threshold, totalScanned: ids.length, count: items.length, items });
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal memeriksa stok menipis.' });
+    }
+  }
+  if (url.pathname === '/api/products/models' || url.pathname === '/api/products/stock' || url.pathname === '/api/products/price' || url.pathname === '/api/products/model/delete') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola produk.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/products/models') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      const itemId = Number(url.searchParams.get('item_id'));
+      if (!Number.isSafeInteger(itemId) || itemId <= 0) return json(res, 400, { error: 'item_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).getModelList(itemId));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil variasi produk.' });
+      }
+    }
+    if (url.pathname === '/api/products/stock') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 16384);
+      const itemId = Number(body.item_id);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Array.isArray(body.stock_list) || !body.stock_list.length) {
+        return json(res, 400, { error: 'item_id dan stock_list wajib diisi.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).updateProductStock({ itemId, stockList: body.stock_list }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal memperbarui stok produk.' });
+      }
+    }
+    if (url.pathname === '/api/products/price') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 16384);
+      const itemId = Number(body.item_id);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Array.isArray(body.price_list) || !body.price_list.length) {
+        return json(res, 400, { error: 'item_id dan price_list wajib diisi.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).updateProductPrice({ itemId, priceList: body.price_list }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal memperbarui harga produk.' });
+      }
+    }
+    if (url.pathname === '/api/products/model/delete') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req);
+      const itemId = Number(body.item_id);
+      const modelId = Number(body.model_id);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Number.isSafeInteger(modelId) || modelId <= 0) {
+        return json(res, 400, { error: 'item_id dan model_id wajib angka bulat positif.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).deleteProductModel({ itemId, modelId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal menghapus variasi produk.' });
+      }
+    }
+  }
   if (url.pathname.startsWith('/api/products/')) {
     const rest = url.pathname.slice('/api/products/'.length);
     const [itemIdStr, action] = rest.split('/');
@@ -1179,93 +1265,6 @@ async function routeApi(req, res, url) {
     } catch (error) {
       return json(res, 502, { error: error.message || 'Gagal mengambil daftar pesanan.' });
     }
-  }
-  if (url.pathname === '/api/products/low-stock') {
-    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses cek stok.' });
-    const allIds = Object.keys(tokenState.shops || {});
-    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
-    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
-    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
-    const threshold = Math.max(0, Number(url.searchParams.get('threshold') || 10));
-    try {
-      const shopeeClient = clientFor(shop);
-      const listRes = await shopeeClient.getItemList({ offset: 0, pageSize: 100 });
-      const ids = (listRes?.response?.item || []).map((i) => i.item_id).filter(Boolean).slice(0, 50);
-      const infoRes = ids.length ? await shopeeClient.getItemBaseInfo(ids) : { response: { item_list: [] } };
-      const items = (infoRes?.response?.item_list || []).map((item) => {
-        const stock = Number(
-          item.stock_info_v2?.summary_info?.total_available_stock
-          ?? item.stock_info?.[0]?.current_stock
-          ?? 0
-        );
-        return { itemId: item.item_id, name: item.item_name, stock, hasModel: Boolean(item.has_model) };
-      }).filter((item) => item.stock <= threshold).sort((a, b) => a.stock - b.stock);
-      return json(res, 200, { threshold, totalScanned: ids.length, count: items.length, items });
-    } catch (error) {
-      return json(res, 502, { error: error.message || 'Gagal memeriksa stok menipis.' });
-    }
-  }
-  if (url.pathname.startsWith('/api/products/')) {
-    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola produk.' });
-    const allIds = Object.keys(tokenState.shops || {});
-    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
-    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
-    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
-    if (url.pathname === '/api/products/models') {
-      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-      const itemId = Number(url.searchParams.get('item_id'));
-      if (!Number.isSafeInteger(itemId) || itemId <= 0) return json(res, 400, { error: 'item_id wajib angka bulat positif.' });
-      try {
-        return json(res, 200, await clientFor(shop).getModelList(itemId));
-      } catch (error) {
-        return json(res, 502, { error: error.message || 'Gagal mengambil variasi produk.' });
-      }
-    }
-    if (url.pathname === '/api/products/stock') {
-      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
-      const body = await readJsonBody(req, 16384);
-      const itemId = Number(body.item_id);
-      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Array.isArray(body.stock_list) || !body.stock_list.length) {
-        return json(res, 400, { error: 'item_id dan stock_list wajib diisi.' });
-      }
-      try {
-        return json(res, 200, await clientFor(shop).updateProductStock({ itemId, stockList: body.stock_list }));
-      } catch (error) {
-        return json(res, 502, { error: error.message || 'Gagal memperbarui stok produk.' });
-      }
-    }
-    if (url.pathname === '/api/products/price') {
-      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
-      const body = await readJsonBody(req, 16384);
-      const itemId = Number(body.item_id);
-      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Array.isArray(body.price_list) || !body.price_list.length) {
-        return json(res, 400, { error: 'item_id dan price_list wajib diisi.' });
-      }
-      try {
-        return json(res, 200, await clientFor(shop).updateProductPrice({ itemId, priceList: body.price_list }));
-      } catch (error) {
-        return json(res, 502, { error: error.message || 'Gagal memperbarui harga produk.' });
-      }
-    }
-    if (url.pathname === '/api/products/model/delete') {
-      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
-      const body = await readJsonBody(req);
-      const itemId = Number(body.item_id);
-      const modelId = Number(body.model_id);
-      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Number.isSafeInteger(modelId) || modelId <= 0) {
-        return json(res, 400, { error: 'item_id dan model_id wajib angka bulat positif.' });
-      }
-      try {
-        return json(res, 200, await clientFor(shop).deleteProductModel({ itemId, modelId }));
-      } catch (error) {
-        return json(res, 502, { error: error.message || 'Gagal menghapus variasi produk.' });
-      }
-    }
-    return json(res, 404, { error: 'Endpoint produk tidak ditemukan.' });
   }
   if (url.pathname.startsWith('/api/discount/')) {
     if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola Promo Toko.' });
