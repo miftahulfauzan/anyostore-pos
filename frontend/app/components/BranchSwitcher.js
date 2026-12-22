@@ -100,7 +100,6 @@ export default function BranchSwitcher() {
     };
   }, [open]);
 
-  if (user?.role !== 'owner') return null;
   const branches = storesOnly ? allBranches.filter((branch) => branch.type !== 'gudang') : allBranches;
   const selected = allBranches.find((branch) => String(branch.id) === String(activeBranchId));
   const selectedLogo = branchLogoUrl(selected);
@@ -111,6 +110,8 @@ export default function BranchSwitcher() {
     if (activeBranchId === 'all') setActiveBranchName('Semua Toko');
     else setActiveBranchName(selected?.name || '');
   }, [activeBranchId, selected?.name, setActiveBranchName, user?.role]);
+
+  if (user?.role !== 'owner') return null;
 
   function markLogoFailed(url) {
     if (!url) return;
