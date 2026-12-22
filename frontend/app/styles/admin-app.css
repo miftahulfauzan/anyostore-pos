@@ -8553,16 +8553,24 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     color: #93c5fd;
   }
   .header-actions {
-    background: rgba(255, 255, 255, 0.92);
+    height: 38px;
+    min-height: 38px;
+    background: rgba(255, 255, 255, 0.94);
     border: 1px solid #dbe3ee;
     border-radius: 999px;
-    padding: 2px;
+    padding: 2px 3px 2px 4px;
     gap: 2px !important;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   }
   .dark .header-actions {
-    background: rgba(30, 41, 59, 0.92);
+    background: rgba(30, 41, 59, 0.94);
     border-color: #334155;
+  }
+  .header-actions > * {
+    min-height: 0 !important;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
   }
   .header-actions > .notification-history-wrap { order: 1; }
   .header-actions > .header-refresh-button { order: 2; }
@@ -8578,6 +8586,7 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     height: 32px !important;
     min-width: 32px !important;
     min-height: 32px !important;
+    padding: 0 !important;
     border: none !important;
     background: transparent !important;
     border-radius: 999px !important;
