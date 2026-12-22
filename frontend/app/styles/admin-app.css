@@ -2518,8 +2518,8 @@ html[data-theme="green"] .link-button.danger:hover, html[data-theme="blue"] .lin
 
 /* ===== Final UI quality pass: shared navigation, forms, states, and motion ===== */
 .app-main { transition: margin-left 220ms ease-out; }
-.app-main:focus:not(:focus-visible) { outline: none; }
-.app-main:focus-visible { outline: 2px solid var(--action-bg, #1e3a5f); outline-offset: -2px; }
+.app-main:focus,
+.app-main:focus-visible { outline: none; }
 .sidebar-nav-skeleton { display: grid; gap: 10px; padding: 12px 10px; }
 .sidebar-nav-skeleton i { display: block; height: 12px; border-radius: 5px; background: rgba(148,163,184,.22); animation: sidebar-pulse 1.2s ease-in-out infinite alternate; }
 .sidebar-nav-skeleton i:nth-child(2) { width: 82%; animation-delay: 80ms; }
