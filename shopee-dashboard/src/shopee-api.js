@@ -103,6 +103,23 @@ export function createShopeeClient(config = {}) {
         }),
       });
     },
+    async getProductLevelCampaignSettingInfo({ campaignIdList, infoTypeList = [1, 3, 4] }) {
+      return requestJson('/api/v2/ads/get_product_level_campaign_setting_info', {
+        query: signedQuery('/api/v2/ads/get_product_level_campaign_setting_info', {
+          campaign_id_list: campaignIdList.join(','),
+          info_type_list: infoTypeList.join(','),
+        }),
+      });
+    },
+    async getProductCampaignDailyPerformance({ campaignIdList, startDate, endDate }) {
+      return requestJson('/api/v2/ads/get_product_campaign_daily_performance', {
+        query: signedQuery('/api/v2/ads/get_product_campaign_daily_performance', {
+          campaign_id_list: campaignIdList.join(','),
+          start_date: startDate,
+          end_date: endDate,
+        }),
+      });
+    },
     async editGmsProductCampaign({ campaignId, editAction, dailyBudget, roasTarget, startDate, endDate, referenceId }) {
       const body = {
         campaign_id: Number(campaignId),
@@ -643,6 +660,87 @@ export async function fetchAdsOverview(client, { startDate, endDate, now = Date.
     balance: readResult(balanceResult),
     dailyPerformance: readResult(performanceResult),
     campaigns: readResult(campaignsResult),
+    fetchedAt: new Date(now).toISOString(),
+  };
+}
+
+export async function fetchActiveAdsCampaigns(client, { startDate, endDate, includeAll = false, maxPages = 10, now = Date.now() } = {}) {
+  const end = endDate || formatShopeeDate(new Date(now));
+  const start = startDate || end;
+  const allCampaigns = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const res = await client.getProductLevelCampaignIdList({ adType: 'all', offset: page * 100, limit: 100 });
+    const data = res?.response || res || {};
+    const list = Array.isArray(data.campaign_list) ? data.campaign_list : [];
+    for (const entry of list) {
+      if (entry?.campaign_id) allCampaigns.push({ campaignId: Number(entry.campaign_id), adType: entry.ad_type || '' });
+    }
+    if (!data.has_next_page || !list.length) break;
+  }
+
+  const uniqueIds = [...new Set(allCampaigns.map((item) => item.campaignId))];
+  const adTypeById = new Map(allCampaigns.map((item) => [item.campaignId, item.adType]));
+  const settings = [];
+  for (const chunk of chunkArray(uniqueIds, 100)) {
+    const res = await client.getProductLevelCampaignSettingInfo({ campaignIdList: chunk, infoTypeList: [1, 3, 4] });
+    const list = res?.response?.campaign_list || res?.campaign_list || [];
+    settings.push(...list);
+  }
+
+  const activeStatuses = new Set(['ongoing', 'scheduled', 'paused']);
+  const normalized = settings.map((entry) => {
+    const id = Number(entry.campaign_id);
+    const common = entry.common_info || {};
+    const autoBidding = entry.auto_bidding_info || {};
+    const autoProduct = entry.auto_product_ads_info || [];
+    const status = String(common.campaign_status || entry.campaign_status || '').toLowerCase();
+    return {
+      campaignId: id,
+      adType: adTypeById.get(id) || entry.ad_type || '',
+      name: common.ad_name || entry.ad_name || '',
+      status,
+      biddingMethod: common.bidding_method || '',
+      budget: Number(common.campaign_budget ?? 0),
+      roasTarget: autoBidding.roas_target !== undefined ? Number(autoBidding.roas_target) : null,
+      itemIds: Array.isArray(common.item_id_list) ? common.item_id_list : [],
+      autoProductCount: Array.isArray(autoProduct) ? autoProduct.length : undefined,
+    };
+  });
+
+  const targetCampaigns = includeAll
+    ? normalized
+    : normalized.filter((item) => activeStatuses.has(item.status) || !item.status);
+  const perfById = new Map();
+  for (const chunk of chunkArray(targetCampaigns.map((item) => item.campaignId), 100)) {
+    const res = await client.getProductCampaignDailyPerformance({ campaignIdList: chunk, startDate: start, endDate: end });
+    const list = res?.response?.campaign_list || res?.campaign_list || [];
+    for (const entry of list) {
+      const id = Number(entry.campaign_id);
+      const metricsList = Array.isArray(entry.metrics_list) ? entry.metrics_list : [];
+      const totals = metricsList.reduce((acc, m) => ({
+        impression: acc.impression + Number(m.impression || 0),
+        clicks: acc.clicks + Number(m.clicks || 0),
+        expense: acc.expense + Number(m.expense || 0),
+        broadOrder: acc.broadOrder + Number(m.broad_order || 0),
+        broadGmv: acc.broadGmv + Number(m.broad_gmv || 0),
+        directOrder: acc.directOrder + Number(m.direct_order || 0),
+        directGmv: acc.directGmv + Number(m.direct_gmv || 0),
+      }), { impression: 0, clicks: 0, expense: 0, broadOrder: 0, broadGmv: 0, directOrder: 0, directGmv: 0 });
+      totals.broadRoas = totals.expense > 0 ? Number((totals.broadGmv / totals.expense).toFixed(2)) : 0;
+      totals.directRoas = totals.expense > 0 ? Number((totals.directGmv / totals.expense).toFixed(2)) : 0;
+      perfById.set(id, totals);
+    }
+  }
+
+  const campaigns = targetCampaigns
+    .map((item) => ({ ...item, performance: perfById.get(item.campaignId) || null }))
+    .sort((a, b) => (b.performance?.expense || 0) - (a.performance?.expense || 0));
+
+  return {
+    range: { startDate: start, endDate: end },
+    totalDiscovered: uniqueIds.length,
+    totalReturned: campaigns.length,
+    campaigns,
     fetchedAt: new Date(now).toISOString(),
   };
 }
