@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildAuthUrl, createSignature, createShopeeClient, fetchStoreOverview, getShopeeApiBase, refreshAccessToken } from './src/shopee-api.js';
+import { buildAuthUrl, createSignature, createShopeeClient, fetchAdsOverview, fetchStoreOverview, getShopeeApiBase, refreshAccessToken, validateAdsEditPayload } from './src/shopee-api.js';
 import { createDataStore } from './src/data-store.js';
 import { createSessionAuth } from './src/session-auth.js';
 import { loadTokenState, saveTokenState } from './src/token-store.js';
@@ -830,6 +830,39 @@ async function routeApi(req, res, url) {
       });
     }
     return json(res, 200, result);
+  }
+  if (url.pathname === '/api/ads/overview') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses data iklan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const requestedShop = url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0];
+    const shop = await ensureValidToken(requestedShop);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const startDate = url.searchParams.get('start_date') || undefined;
+    const endDate = url.searchParams.get('end_date') || undefined;
+    if ((startDate && !/^\d{2}-\d{2}-\d{4}$/.test(startDate)) || (endDate && !/^\d{2}-\d{2}-\d{4}$/.test(endDate))) {
+      return json(res, 400, { error: 'Format tanggal harus DD-MM-YYYY.' });
+    }
+    return json(res, 200, await fetchAdsOverview(clientFor(shop), { startDate, endDate }));
+  }
+  if (url.pathname === '/api/ads/campaign/edit') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengubah iklan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const body = await readJsonBody(req);
+    const requestedShop = String(body.shopId || url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    const shop = await ensureValidToken(requestedShop);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    let validated;
+    try {
+      validated = validateAdsEditPayload(body);
+    } catch (error) {
+      return json(res, 400, { error: error.message });
+    }
+    return json(res, 200, await clientFor(shop).editGmsProductCampaign(validated));
   }
   return json(res, 404, { error: 'Endpoint tidak ditemukan.' });
 }

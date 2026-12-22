@@ -89,6 +89,36 @@ export function createShopeeClient(config = {}) {
         query: signedQuery('/api/v2/ads/get_all_cpc_ads_daily_performance', { start_date: startDate, end_date: endDate }),
       });
     },
+    async getAdsTotalBalance() {
+      return requestJson('/api/v2/ads/get_total_balance', {
+        query: signedQuery('/api/v2/ads/get_total_balance'),
+      });
+    },
+    async getProductLevelCampaignIdList({ adType = 'all', offset = 0, limit = 100 } = {}) {
+      return requestJson('/api/v2/ads/get_product_level_campaign_id_list', {
+        query: signedQuery('/api/v2/ads/get_product_level_campaign_id_list', {
+          ad_type: adType,
+          offset,
+          limit,
+        }),
+      });
+    },
+    async editGmsProductCampaign({ campaignId, editAction, dailyBudget, roasTarget, startDate, endDate, referenceId }) {
+      const body = {
+        campaign_id: Number(campaignId),
+        edit_action: editAction,
+      };
+      if (dailyBudget !== undefined) body.daily_budget = Number(dailyBudget);
+      if (roasTarget !== undefined) body.roas_target = Number(roasTarget);
+      if (startDate !== undefined) body.start_date = startDate;
+      if (endDate !== undefined) body.end_date = endDate;
+      if (referenceId) body.reference_id = String(referenceId);
+      return requestJson('/api/v2/ads/edit_gms_product_campaign', {
+        method: 'POST',
+        query: signedQuery('/api/v2/ads/edit_gms_product_campaign'),
+        body,
+      });
+    },
     async getModelList(itemId) {
       return requestJson('/api/v2/product/get_model_list', {
         query: signedQuery('/api/v2/product/get_model_list', { item_id: itemId }),
@@ -545,6 +575,75 @@ export async function fetchStoreOverview(client, options = {}) {
     period: { from: fromDate, to: toDate },
     fetchedAt: new Date(now).toISOString(),
     source: 'shopee',
+  };
+}
+
+const allowedAdsEditActions = new Set(['pause', 'resume', 'start', 'change_budget', 'change_roas_target', 'change_duration']);
+const shopeeDatePattern = /^\d{2}-\d{2}-\d{4}$/;
+
+export function formatShopeeDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).formatToParts(date);
+  const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${byType.day}-${byType.month}-${byType.year}`;
+}
+
+export function validateAdsEditPayload(body = {}) {
+  const campaignId = Number(body.campaign_id);
+  if (!Number.isSafeInteger(campaignId) || campaignId <= 0) {
+    throw new Error('campaign_id harus berupa angka bulat positif.');
+  }
+  const editAction = String(body.edit_action || '').trim();
+  if (!allowedAdsEditActions.has(editAction)) {
+    throw new Error('edit_action tidak valid.');
+  }
+  const result = { campaignId, editAction };
+  if (editAction === 'change_budget') {
+    const dailyBudget = Number(body.daily_budget);
+    if (!Number.isFinite(dailyBudget) || dailyBudget <= 0) {
+      throw new Error('daily_budget harus berupa angka lebih besar dari 0.');
+    }
+    result.dailyBudget = dailyBudget;
+  } else if (editAction === 'change_roas_target') {
+    const roasTarget = Number(body.roas_target);
+    if (!Number.isFinite(roasTarget) || roasTarget <= 0) {
+      throw new Error('roas_target harus berupa angka lebih besar dari 0.');
+    }
+    result.roasTarget = roasTarget;
+  } else if (editAction === 'change_duration') {
+    const startDate = String(body.start_date || '').trim();
+    const endDate = String(body.end_date || '').trim();
+    if (!shopeeDatePattern.test(startDate) || !shopeeDatePattern.test(endDate)) {
+      throw new Error('start_date dan end_date harus berformat DD-MM-YYYY.');
+    }
+    result.startDate = startDate;
+    result.endDate = endDate;
+  }
+  if (body.reference_id !== undefined && body.reference_id !== '') {
+    result.referenceId = String(body.reference_id).slice(0, 64);
+  }
+  return result;
+}
+
+export async function fetchAdsOverview(client, { startDate, endDate, now = Date.now() } = {}) {
+  const end = endDate || formatShopeeDate(new Date(now));
+  const start = startDate || formatShopeeDate(new Date(now - 6 * 24 * 60 * 60 * 1000));
+  const [balanceResult, performanceResult, campaignsResult] = await Promise.allSettled([
+    client.getAdsTotalBalance(),
+    client.getAdsDailyPerformance({ startDate: start, endDate: end }),
+    client.getProductLevelCampaignIdList({ adType: 'all', offset: 0, limit: 100 }),
+  ]);
+  const readResult = (entry) => (entry.status === 'fulfilled' ? { ok: true, data: entry.value?.response ?? entry.value } : { ok: false, error: entry.reason?.message || 'Gagal mengambil data iklan.' });
+  return {
+    range: { startDate: start, endDate: end },
+    balance: readResult(balanceResult),
+    dailyPerformance: readResult(performanceResult),
+    campaigns: readResult(campaignsResult),
+    fetchedAt: new Date(now).toISOString(),
   };
 }
 
