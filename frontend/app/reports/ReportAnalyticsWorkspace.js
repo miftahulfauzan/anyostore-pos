@@ -195,18 +195,34 @@ function ProductView({ data, isOwner }) {
   );
 }
 
-function SalesSummary({ report }) {
+function SalesSummary({ report, onExport }) {
   const summary = report?.summary || {};
   return (
-    <>
-      <div className="analytics-report-section-label">Ringkasan penjualan</div>
-      <div className="analytics-report-kpis">
-        <Kpi label="Total penjualan" value={fmtRp(summary.gross_sales ?? summary.revenue)} />
-        <Kpi label="Transaksi" value={fmtNumber(summary.transactions)} tone="blue" />
-        <Kpi label="Produk terjual" value={`${fmtNumber(summary.products_sold)} pcs`} tone="green" />
-        <Kpi label="Diskon" value={fmtRp(summary.discounts)} tone="plum" />
+    <section className="analytics-report-hero-card" aria-label="Ringkasan penjualan">
+      <div className="analytics-report-hero-top">
+        <div className="analytics-report-hero-main">
+          <span>Total penjualan</span>
+          <strong>{fmtRp(summary.gross_sales ?? summary.revenue)}</strong>
+        </div>
+        <button className="analytics-report-export" type="button" onClick={onExport} title="Unduh CSV penjualan" aria-label="Unduh CSV penjualan">
+          <Download size={16} aria-hidden="true" /> <span>CSV</span>
+        </button>
       </div>
-    </>
+      <div className="analytics-report-hero-strip">
+        <div>
+          <strong>{fmtNumber(summary.transactions)}</strong>
+          <span>Transaksi</span>
+        </div>
+        <div>
+          <strong>{`${fmtNumber(summary.products_sold)} pcs`}</strong>
+          <span>Produk terjual</span>
+        </div>
+        <div>
+          <strong>{fmtRp(summary.discounts)}</strong>
+          <span>Diskon</span>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -558,8 +574,7 @@ export default function ReportAnalyticsWorkspace({ report, user, activeBranchId,
         </button>)}
       </nav>
       {selected === "sales" ? <>
-        <ReportHeading view={selected} onExport={exportRows}>Omzet, jumlah transaksi, produk terjual, diskon, dan tren penjualan pada periode terpilih.</ReportHeading>
-        <SalesSummary report={report} />
+        <SalesSummary report={report} onExport={exportRows} />
         {salesContent}
       </> : selected === "closing" ? <>
         <ReportHeading view={selected} hideExport>Ringkasan penjualan, retur, pengeluaran, pemasukan, dan total kas yang diharapkan pada tanggal laporan.</ReportHeading>
