@@ -878,7 +878,150 @@ async function routeApi(req, res, url) {
     } catch (error) {
       return json(res, 400, { error: error.message });
     }
-    return json(res, 200, await clientFor(shop).editGmsProductCampaign(validated));
+    const shopeeClient = clientFor(shop);
+    try {
+      const response = validated.mode === 'gms'
+        ? await shopeeClient.editGmsProductCampaign(validated)
+        : await shopeeClient.editManualProductAds(validated);
+      return json(res, 200, response);
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal mengubah campaign Shopee Ads.' });
+    }
+  }
+  if (url.pathname.startsWith('/api/chat/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses Chat Shopee.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/chat/conversations') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+      if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+      try {
+        return json(res, 200, await clientFor(shop).getChatConversations({
+          direction: url.searchParams.get('direction') || 'latest',
+          type: url.searchParams.get('type') || 'all',
+          pageSize: Math.min(50, Math.max(1, Number(url.searchParams.get('page_size') || 25))),
+          nextTimestampNano: url.searchParams.get('next_timestamp_nano') || undefined,
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil daftar chat.' });
+      }
+    }
+    if (url.pathname === '/api/chat/messages') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      const conversationId = url.searchParams.get('conversation_id') || '';
+      if (!conversationId) return json(res, 400, { error: 'conversation_id wajib diisi.' });
+      const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+      if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+      try {
+        return json(res, 200, await clientFor(shop).getChatMessages({
+          conversationId,
+          offset: url.searchParams.get('offset') || '',
+          pageSize: Math.min(50, Math.max(1, Number(url.searchParams.get('page_size') || 25))),
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil pesan chat.' });
+      }
+    }
+    if (url.pathname === '/api/chat/send') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req);
+      const toId = Number(body.to_id);
+      const text = String(body.text || '').trim();
+      if (!Number.isSafeInteger(toId) || toId <= 0) return json(res, 400, { error: 'to_id harus angka bulat positif.' });
+      if (!text || text.length > 1000) return json(res, 400, { error: 'text wajib diisi (maks 1000 karakter).' });
+      const shop = await ensureValidToken(String(body.shopId || url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]));
+      if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+      try {
+        return json(res, 200, await clientFor(shop).sendChatMessage({ toId, text }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengirim pesan chat.' });
+      }
+    }
+    if (url.pathname === '/api/chat/read') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req);
+      if (!body.conversation_id || !body.last_read_message_id) {
+        return json(res, 400, { error: 'conversation_id dan last_read_message_id wajib diisi.' });
+      }
+      const shop = await ensureValidToken(String(body.shopId || url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]));
+      if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+      try {
+        return json(res, 200, await clientFor(shop).readChatConversation({
+          conversationId: body.conversation_id,
+          lastReadMessageId: body.last_read_message_id,
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal menandai chat dibaca.' });
+      }
+    }
+    return json(res, 404, { error: 'Endpoint chat tidak ditemukan.' });
+  }
+  if (url.pathname.startsWith('/api/flash-sale/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses Flash Sale.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/flash-sale/list') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      try {
+        return json(res, 200, await clientFor(shop).getShopFlashSaleList({
+          type: Number(url.searchParams.get('type') || 0),
+          offset: Number(url.searchParams.get('offset') || 0),
+          limit: Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 20))),
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil daftar Flash Sale.' });
+      }
+    }
+    if (url.pathname === '/api/flash-sale/items') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      const flashSaleId = Number(url.searchParams.get('flash_sale_id'));
+      if (!Number.isSafeInteger(flashSaleId) || flashSaleId <= 0) return json(res, 400, { error: 'flash_sale_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).getShopFlashSaleItems({
+          flashSaleId,
+          offset: Number(url.searchParams.get('offset') || 0),
+          limit: Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50))),
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil item Flash Sale.' });
+      }
+    }
+    return json(res, 404, { error: 'Endpoint flash sale tidak ditemukan.' });
+  }
+  if (url.pathname.startsWith('/api/follow-prize/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses Follow Prize.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/follow-prize/list') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      try {
+        return json(res, 200, await clientFor(shop).getFollowPrizeList({
+          status: url.searchParams.get('status') || 'all',
+          pageNo: Math.max(1, Number(url.searchParams.get('page_no') || 1)),
+          pageSize: Math.min(100, Math.max(1, Number(url.searchParams.get('page_size') || 20))),
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil daftar Follow Prize.' });
+      }
+    }
+    if (url.pathname === '/api/follow-prize/detail') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      const campaignId = Number(url.searchParams.get('campaign_id'));
+      if (!Number.isSafeInteger(campaignId) || campaignId <= 0) return json(res, 400, { error: 'campaign_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).getFollowPrizeDetail({ campaignId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil detail Follow Prize.' });
+      }
+    }
+    return json(res, 404, { error: 'Endpoint follow prize tidak ditemukan.' });
   }
   return json(res, 404, { error: 'Endpoint tidak ditemukan.' });
 }

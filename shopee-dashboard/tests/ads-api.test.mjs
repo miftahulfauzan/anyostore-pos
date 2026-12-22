@@ -64,11 +64,46 @@ test('createShopeeClient calls signed Ads API endpoints correctly', async () => 
     assert.ok(calls[2].url.includes('/api/v2/ads/get_product_level_campaign_id_list'));
     assert.ok(calls[3].url.includes('/api/v2/ads/edit_gms_product_campaign'));
     assert.equal(calls[3].method, 'POST');
-    assert.deepEqual(calls[3].body, {
-      campaign_id: 508528489,
-      edit_action: 'change_roas_target',
-      roas_target: 18,
+    assert.equal(calls[3].body.campaign_id, 508528489);
+    assert.equal(calls[3].body.edit_action, 'change_roas_target');
+    assert.equal(calls[3].body.roas_target, 18);
+    assert.ok(typeof calls[3].body.reference_id === 'string' && calls[3].body.reference_id.length > 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('createShopeeClient supports manual ads edit, chat, flash sale, and follow prize APIs', async () => {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null });
+    return new Response(JSON.stringify({ response: { ok: true } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
     });
+  };
+  try {
+    const client = createShopeeClient({
+      partnerId: '12345',
+      partnerKey: 'test-key',
+      accessToken: 'tok-abc',
+      shopId: '5046365',
+    });
+    await client.editManualProductAds({ campaignId: 471111367, editAction: 'change_roas_target', roasTarget: 20 });
+    await client.getChatConversations({ type: 'unread', pageSize: 10 });
+    await client.sendChatMessage({ toId: 777, text: 'Halo Kak!' });
+    await client.getShopFlashSaleList({ type: 2 });
+    await client.getFollowPrizeList({ status: 'ongoing' });
+
+    assert.ok(calls[0].url.includes('/api/v2/ads/edit_manual_product_ads'));
+    assert.equal(calls[0].body.roas_target, 20);
+    assert.ok(calls[0].body.reference_id);
+    assert.ok(calls[1].url.includes('/api/v2/sellerchat/get_conversation_list'));
+    assert.ok(calls[2].url.includes('/api/v2/sellerchat/send_message'));
+    assert.deepEqual(calls[2].body, { to_id: 777, message_type: 'text', content: { text: 'Halo Kak!' } });
+    assert.ok(calls[3].url.includes('/api/v2/shop_flash_sale/get_shop_flash_sale_list'));
+    assert.ok(calls[4].url.includes('/api/v2/follow_prize/get_follow_prize_list'));
   } finally {
     globalThis.fetch = originalFetch;
   }
