@@ -838,6 +838,29 @@ async function routeApi(req, res, url) {
     }
     return json(res, 404, { error: 'Endpoint produk tidak ditemukan.' });
   }
+  if (url.pathname === '/api/orders/list') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses daftar pesanan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const nowSec = Math.floor(Date.now() / 1000);
+    const timeTo = Number(url.searchParams.get('time_to') || nowSec);
+    const timeFrom = Number(url.searchParams.get('time_from') || (timeTo - 7 * 24 * 60 * 60));
+    const orderStatus = url.searchParams.get('order_status') || undefined;
+    try {
+      return json(res, 200, await clientFor(shop).getOrderList({
+        timeFrom,
+        timeTo,
+        cursor: url.searchParams.get('cursor') || '',
+        pageSize: Math.min(100, Math.max(1, Number(url.searchParams.get('page_size') || 50))),
+        ...(orderStatus ? { orderStatus } : {}),
+      }));
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal mengambil daftar pesanan.' });
+    }
+  }
   if (url.pathname.startsWith('/api/orders/')) {
     const rest = url.pathname.slice('/api/orders/'.length);
     const [orderSn, action] = rest.split('/');
@@ -1254,29 +1277,6 @@ async function routeApi(req, res, url) {
       }
     }
     return json(res, 404, { error: 'Endpoint retur tidak ditemukan.' });
-  }
-  if (url.pathname === '/api/orders/list') {
-    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
-    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses daftar pesanan.' });
-    const allIds = Object.keys(tokenState.shops || {});
-    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
-    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
-    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
-    const nowSec = Math.floor(Date.now() / 1000);
-    const timeTo = Number(url.searchParams.get('time_to') || nowSec);
-    const timeFrom = Number(url.searchParams.get('time_from') || (timeTo - 7 * 24 * 60 * 60));
-    const orderStatus = url.searchParams.get('order_status') || undefined;
-    try {
-      return json(res, 200, await clientFor(shop).getOrderList({
-        timeFrom,
-        timeTo,
-        cursor: url.searchParams.get('cursor') || '',
-        pageSize: Math.min(100, Math.max(1, Number(url.searchParams.get('page_size') || 50))),
-        ...(orderStatus ? { orderStatus } : {}),
-      }));
-    } catch (error) {
-      return json(res, 502, { error: error.message || 'Gagal mengambil daftar pesanan.' });
-    }
   }
   if (url.pathname.startsWith('/api/discount/')) {
     if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola Promo Toko.' });

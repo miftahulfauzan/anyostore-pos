@@ -26,15 +26,16 @@ export function buildAuthUrl({ partnerId, redirectUrl, state }) {
   return `${getShopeeAuthBase()}/auth?${query}`;
 }
 
-async function requestJson(path, { method = 'GET', query = {}, body, headers = {} } = {}) {
+async function requestJson(path, { method = 'GET', query = {}, body, rawBody, headers = {} } = {}) {
   const url = new URL(`${getShopeeApiBase()}${path}`);
   Object.entries(query).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
   });
+  const payloadBody = rawBody !== undefined ? rawBody : (body ? JSON.stringify(body) : undefined);
   const response = await fetch(url, {
     method,
-    headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: { accept: 'application/json', ...(payloadBody ? { 'content-type': 'application/json' } : {}), ...headers },
+    body: payloadBody,
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.error) {
@@ -68,8 +69,8 @@ export function createShopeeClient(config = {}) {
         query: signedQuery('/api/v2/product/get_item_base_info', { item_id_list: itemIds.join(',') }),
       });
     },
-    async getOrderList({ timeFrom, timeTo, cursor = '', pageSize = 100 } = {}) {
-      return requestJson('/api/v2/order/get_order_list', { query: signedQuery('/api/v2/order/get_order_list', { time_range_field: 'create_time', time_from: timeFrom, time_to: timeTo, page_size: pageSize, cursor }) });
+    async getOrderList({ timeFrom, timeTo, cursor = '', pageSize = 100, orderStatus } = {}) {
+      return requestJson('/api/v2/order/get_order_list', { query: signedQuery('/api/v2/order/get_order_list', { time_range_field: 'create_time', time_from: timeFrom, time_to: timeTo, page_size: pageSize, cursor, ...(orderStatus ? { order_status: orderStatus } : {}) }) });
     },
     async getOrderDetail(orderSnList) {
       return requestJson('/api/v2/order/get_order_detail', {
@@ -183,13 +184,15 @@ export function createShopeeClient(config = {}) {
       });
     },
     async readChatConversation({ conversationId, lastReadMessageId }) {
+      const rawId = String(conversationId).trim();
+      if (!/^\d+$/.test(rawId)) throw new Error('conversation_id tidak valid.');
+      // Shopee expects conversation_id as int64 (number). IDs exceed 2^53, so emit the
+      // exact digits as a raw JSON number instead of letting JSON.stringify round them.
+      const rawBody = `{"conversation_id":${rawId},"last_read_message_id":${JSON.stringify(String(lastReadMessageId))}}`;
       return requestJson('/api/v2/sellerchat/read_conversation', {
         method: 'POST',
         query: signedQuery('/api/v2/sellerchat/read_conversation'),
-        body: {
-          conversation_id: String(conversationId),
-          last_read_message_id: String(lastReadMessageId),
-        },
+        rawBody,
       });
     },
     async getShopFlashSaleList({ type = 0, offset = 0, limit = 20 } = {}) {
