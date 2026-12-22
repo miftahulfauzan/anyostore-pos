@@ -5426,6 +5426,7 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
   align-items: center !important;
 }
 .report-detail-accordion-accent {
+  display: block !important;
   width: 4px;
   height: 18px;
   border-radius: 2px;
@@ -5434,6 +5435,11 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
 .report-detail-accordion-copy strong { font-size: var(--fs-md) !important; }
 .report-detail-accordion-meta { font-weight: 800 !important; color: #0f172a !important; font-size: var(--fs-sm) !important; }
 .dark .report-detail-accordion-meta { color: #e2e8f0 !important; }
+@media (max-width: 700px) {
+  .report-detail-accordion-trigger {
+    grid-template-columns: 4px 34px minmax(0, 1fr) 24px !important;
+  }
+}
 @media (max-width: 520px) {
   .section-head-main h2 { font-size: var(--fs-lg); }
   .section-head-meta { font-size: .8rem; }
