@@ -298,6 +298,133 @@ export function createShopeeClient(config = {}) {
         }),
       });
     },
+    async updateProductStock({ itemId, stockList }) {
+      return requestJson('/api/v2/product/update_stock', {
+        method: 'POST',
+        query: signedQuery('/api/v2/product/update_stock'),
+        body: { item_id: Number(itemId), stock_list: stockList },
+      });
+    },
+    async updateProductPrice({ itemId, priceList }) {
+      return requestJson('/api/v2/product/update_price', {
+        method: 'POST',
+        query: signedQuery('/api/v2/product/update_price'),
+        body: { item_id: Number(itemId), price_list: priceList },
+      });
+    },
+    async deleteProductModel({ itemId, modelId }) {
+      return requestJson('/api/v2/product/delete_model', {
+        method: 'POST',
+        query: signedQuery('/api/v2/product/delete_model'),
+        body: { item_id: Number(itemId), model_id: Number(modelId) },
+      });
+    },
+    async getDiscountList({ discountStatus = 'all', pageNo = 1, pageSize = 20 } = {}) {
+      return requestJson('/api/v2/discount/get_discount_list', {
+        query: signedQuery('/api/v2/discount/get_discount_list', {
+          discount_status: discountStatus,
+          page_no: Number(pageNo),
+          page_size: Number(pageSize),
+        }),
+      });
+    },
+    async getDiscountDetail({ discountId, pageNo = 1, pageSize = 50 }) {
+      return requestJson('/api/v2/discount/get_discount', {
+        query: signedQuery('/api/v2/discount/get_discount', {
+          discount_id: Number(discountId),
+          page_no: Number(pageNo),
+          page_size: Number(pageSize),
+        }),
+      });
+    },
+    async addDiscount(payload) {
+      return requestJson('/api/v2/discount/add_discount', {
+        method: 'POST',
+        query: signedQuery('/api/v2/discount/add_discount'),
+        body: payload,
+      });
+    },
+    async addDiscountItem({ discountId, itemList }) {
+      return requestJson('/api/v2/discount/add_discount_item', {
+        method: 'POST',
+        query: signedQuery('/api/v2/discount/add_discount_item'),
+        body: { discount_id: Number(discountId), item_list: itemList },
+      });
+    },
+    async endDiscount({ discountId }) {
+      return requestJson('/api/v2/discount/end_discount', {
+        method: 'POST',
+        query: signedQuery('/api/v2/discount/end_discount'),
+        body: { discount_id: Number(discountId) },
+      });
+    },
+    async getVoucherList({ status = 'all', pageNo = 1, pageSize = 20 } = {}) {
+      return requestJson('/api/v2/voucher/get_voucher_list', {
+        query: signedQuery('/api/v2/voucher/get_voucher_list', {
+          status,
+          page_no: Number(pageNo),
+          page_size: Number(pageSize),
+        }),
+      });
+    },
+    async getVoucherDetail({ voucherId }) {
+      return requestJson('/api/v2/voucher/get_voucher', {
+        query: signedQuery('/api/v2/voucher/get_voucher', {
+          voucher_id: Number(voucherId),
+        }),
+      });
+    },
+    async addVoucher(payload) {
+      return requestJson('/api/v2/voucher/add_voucher', {
+        method: 'POST',
+        query: signedQuery('/api/v2/voucher/add_voucher'),
+        body: payload,
+      });
+    },
+    async endVoucher({ voucherId }) {
+      return requestJson('/api/v2/voucher/end_voucher', {
+        method: 'POST',
+        query: signedQuery('/api/v2/voucher/end_voucher'),
+        body: { voucher_id: Number(voucherId) },
+      });
+    },
+    async getBundleDealList({ timeStatus = 1, pageNo = 1, pageSize = 20 } = {}) {
+      return requestJson('/api/v2/bundle_deal/get_bundle_deal_list', {
+        query: signedQuery('/api/v2/bundle_deal/get_bundle_deal_list', {
+          time_status: Number(timeStatus),
+          page_no: Number(pageNo),
+          page_size: Number(pageSize),
+        }),
+      });
+    },
+    async getBundleDealDetail({ bundleDealId }) {
+      return requestJson('/api/v2/bundle_deal/get_bundle_deal', {
+        query: signedQuery('/api/v2/bundle_deal/get_bundle_deal', {
+          bundle_deal_id: Number(bundleDealId),
+        }),
+      });
+    },
+    async addBundleDeal(payload) {
+      return requestJson('/api/v2/bundle_deal/add_bundle_deal', {
+        method: 'POST',
+        query: signedQuery('/api/v2/bundle_deal/add_bundle_deal'),
+        body: payload,
+      });
+    },
+    async addBundleDealItem({ bundleDealId, itemList }) {
+      return requestJson('/api/v2/bundle_deal/add_bundle_deal_item', {
+        method: 'POST',
+        query: signedQuery('/api/v2/bundle_deal/add_bundle_deal_item'),
+        body: { bundle_deal_id: Number(bundleDealId), item_list: itemList },
+      });
+    },
+    async endBundleDeal({ bundleDealId }) {
+      return requestJson('/api/v2/bundle_deal/end_bundle_deal', {
+        method: 'POST',
+        query: signedQuery('/api/v2/bundle_deal/end_bundle_deal'),
+        body: { bundle_deal_id: Number(bundleDealId) },
+      });
+    },
     async getModelList(itemId) {
       return requestJson('/api/v2/product/get_model_list', {
         query: signedQuery('/api/v2/product/get_model_list', { item_id: itemId }),

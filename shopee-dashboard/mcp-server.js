@@ -309,6 +309,138 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'shopee_product_models',
+    description: 'Ambil daftar variasi (warna/size, model_id, harga, stok) satu produk.',
+    inputSchema: {
+      type: 'object',
+      properties: { item_id: { type: 'integer' } },
+      required: ['item_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_product_update_stock',
+    description: 'Ubah stok produk/variasi (HANYA jalankan bila diminta eksplisit oleh pemilik toko).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item_id: { type: 'integer' },
+        stock_list: { type: 'array', items: { type: 'object' } },
+      },
+      required: ['item_id', 'stock_list'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_product_update_price',
+    description: 'Ubah harga produk/variasi.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item_id: { type: 'integer' },
+        price_list: { type: 'array', items: { type: 'object' } },
+      },
+      required: ['item_id', 'price_list'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_product_delete_model',
+    description: 'Hapus satu variasi (model_id) yang kosong/tidak dijual lagi dari produk.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item_id: { type: 'integer' },
+        model_id: { type: 'integer' },
+      },
+      required: ['item_id', 'model_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_discount_list',
+    description: 'Ambil daftar Promo Toko / Diskon coret (discount_status: all/upcoming/ongoing/expired).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        discount_status: { type: 'string' },
+        page_no: { type: 'integer' },
+        page_size: { type: 'integer' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_discount_detail',
+    description: 'Ambil detail satu Promo Toko beserta produknya.',
+    inputSchema: {
+      type: 'object',
+      properties: { discount_id: { type: 'integer' } },
+      required: ['discount_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_discount_create',
+    description: 'Buat Promo Toko baru.',
+    inputSchema: { type: 'object', properties: { discount_name: { type: 'string' }, start_time: { type: 'integer' }, end_time: { type: 'integer' } }, required: ['discount_name', 'start_time', 'end_time'], additionalProperties: true },
+  },
+  {
+    name: 'shopee_discount_add_items',
+    description: 'Tambahkan produk/variasi ke Promo Toko.',
+    inputSchema: { type: 'object', properties: { discount_id: { type: 'integer' }, item_list: { type: 'array', items: { type: 'object' } } }, required: ['discount_id', 'item_list'], additionalProperties: false },
+  },
+  {
+    name: 'shopee_discount_end',
+    description: 'Akhiri satu Promo Toko yang sedang berjalan.',
+    inputSchema: { type: 'object', properties: { discount_id: { type: 'integer' } }, required: ['discount_id'], additionalProperties: false },
+  },
+  {
+    name: 'shopee_voucher_list',
+    description: 'Ambil daftar Voucher Toko (status: all/upcoming/ongoing/expired).',
+    inputSchema: { type: 'object', properties: { status: { type: 'string' }, page_no: { type: 'integer' }, page_size: { type: 'integer' } }, additionalProperties: false },
+  },
+  {
+    name: 'shopee_voucher_detail',
+    description: 'Ambil detail satu Voucher Toko.',
+    inputSchema: { type: 'object', properties: { voucher_id: { type: 'integer' } }, required: ['voucher_id'], additionalProperties: false },
+  },
+  {
+    name: 'shopee_voucher_create',
+    description: 'Buat Voucher Toko baru.',
+    inputSchema: { type: 'object', properties: { voucher_name: { type: 'string' }, voucher_code: { type: 'string' }, start_time: { type: 'integer' }, end_time: { type: 'integer' } }, required: ['voucher_name', 'voucher_code', 'start_time', 'end_time'], additionalProperties: true },
+  },
+  {
+    name: 'shopee_voucher_end',
+    description: 'Akhiri satu Voucher Toko.',
+    inputSchema: { type: 'object', properties: { voucher_id: { type: 'integer' } }, required: ['voucher_id'], additionalProperties: false },
+  },
+  {
+    name: 'shopee_bundle_list',
+    description: 'Ambil daftar Paket Diskon / Bundle Deal (time_status: 1=all, 2=upcoming, 3=ongoing, 4=expired).',
+    inputSchema: { type: 'object', properties: { time_status: { type: 'integer' }, page_no: { type: 'integer' }, page_size: { type: 'integer' } }, additionalProperties: false },
+  },
+  {
+    name: 'shopee_bundle_detail',
+    description: 'Ambil detail satu Paket Diskon.',
+    inputSchema: { type: 'object', properties: { bundle_deal_id: { type: 'integer' } }, required: ['bundle_deal_id'], additionalProperties: false },
+  },
+  {
+    name: 'shopee_bundle_create',
+    description: 'Buat Paket Diskon (Bundle Deal) baru.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, start_time: { type: 'integer' }, end_time: { type: 'integer' }, rule_type: { type: 'integer' }, min_amount: { type: 'integer' } }, required: ['name', 'start_time', 'end_time', 'rule_type', 'min_amount'], additionalProperties: true },
+  },
+  {
+    name: 'shopee_bundle_add_items',
+    description: 'Tambahkan produk ke Paket Diskon.',
+    inputSchema: { type: 'object', properties: { bundle_deal_id: { type: 'integer' }, item_list: { type: 'array', items: { type: 'object' } } }, required: ['bundle_deal_id', 'item_list'], additionalProperties: false },
+  },
+  {
+    name: 'shopee_bundle_end',
+    description: 'Akhiri satu Paket Diskon.',
+    inputSchema: { type: 'object', properties: { bundle_deal_id: { type: 'integer' } }, required: ['bundle_deal_id'], additionalProperties: false },
+  },
 ];
 
 let sessionCookie = '';
@@ -495,6 +627,75 @@ export function createDashboardClient({ baseUrl = BASE_URL, username = USERNAME,
         if (args.threshold !== undefined) params.set('threshold', String(args.threshold));
         const qs = params.toString();
         return request(`/api/products/low-stock${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_product_models') {
+        return request(`/api/products/models?item_id=${encodeURIComponent(String(args.item_id))}`);
+      }
+      if (name === 'shopee_product_update_stock') {
+        return request('/api/products/stock', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_product_update_price') {
+        return request('/api/products/price', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_product_delete_model') {
+        return request('/api/products/model/delete', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_discount_list') {
+        const params = new URLSearchParams();
+        if (args.discount_status) params.set('discount_status', String(args.discount_status));
+        if (args.page_no !== undefined) params.set('page_no', String(args.page_no));
+        if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
+        const qs = params.toString();
+        return request(`/api/discount/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_discount_detail') {
+        return request(`/api/discount/detail?discount_id=${encodeURIComponent(String(args.discount_id))}`);
+      }
+      if (name === 'shopee_discount_create') {
+        return request('/api/discount/create', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_discount_add_items') {
+        return request('/api/discount/items/add', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_discount_end') {
+        return request('/api/discount/end', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_voucher_list') {
+        const params = new URLSearchParams();
+        if (args.status) params.set('status', String(args.status));
+        if (args.page_no !== undefined) params.set('page_no', String(args.page_no));
+        if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
+        const qs = params.toString();
+        return request(`/api/voucher/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_voucher_detail') {
+        return request(`/api/voucher/detail?voucher_id=${encodeURIComponent(String(args.voucher_id))}`);
+      }
+      if (name === 'shopee_voucher_create') {
+        return request('/api/voucher/create', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_voucher_end') {
+        return request('/api/voucher/end', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_bundle_list') {
+        const params = new URLSearchParams();
+        if (args.time_status !== undefined) params.set('time_status', String(args.time_status));
+        if (args.page_no !== undefined) params.set('page_no', String(args.page_no));
+        if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
+        const qs = params.toString();
+        return request(`/api/bundle/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_bundle_detail') {
+        return request(`/api/bundle/detail?bundle_deal_id=${encodeURIComponent(String(args.bundle_deal_id))}`);
+      }
+      if (name === 'shopee_bundle_create') {
+        return request('/api/bundle/create', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_bundle_add_items') {
+        return request('/api/bundle/items/add', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_bundle_end') {
+        return request('/api/bundle/end', { method: 'POST', body: args });
       }
       throw new Error(`Tool tidak dikenal: ${name}`);
     },
