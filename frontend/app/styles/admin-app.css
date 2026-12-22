@@ -5355,8 +5355,12 @@ html[data-theme] .sidebar .nav-group-toggle:hover {
 .period-toolbar-compact {
   display: block !important;
   padding: 10px 12px !important;
-  margin-bottom: 10px;
+  margin-bottom: 0 !important;
 }
+/* Jarak kartu periode ke konten di bawahnya disamakan dengan jarak antar-kartu
+   di dalam halaman (Dasbor: 10px, Laporan: 14px) supaya tidak terlihat renggang. */
+.app-content:has(> .period-toolbar-compact) { gap: 10px; }
+.app-content:has(> .report-period-toolbar) { gap: 14px; }
 .period-toolbar-compact .dashboard-report-range-controls,
 .period-toolbar-compact .warehouse-dashboard-range-controls {
   width: 100%;
@@ -8751,7 +8755,7 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 @media (max-width: 820px) {
   .period-toolbar-compact {
     padding: 9px 10px !important;
-    margin-bottom: 10px !important;
+    margin-bottom: 0 !important;
   }
   .period-toolbar-compact .dashboard-report-range-controls,
   .period-toolbar-compact .warehouse-dashboard-range-controls,
