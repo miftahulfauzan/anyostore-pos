@@ -42,6 +42,7 @@
           <a class="nav-item" href="#orders" data-view="orders">Pesanan &amp; Retur</a>
           <a class="nav-item" href="#inbox" data-view="inbox">Chat &amp; Follow-up <span class="nav-badge" id="chat-nav-badge" hidden>0</span></a>
           <a class="nav-item owner-only" href="#ads" data-view="ads">Iklan &amp; ROAS</a>
+          <a class="nav-item owner-only" href="#health" data-view="health">Kesehatan &amp; Ulasan</a>
           <a class="nav-item owner-only" href="#affiliate" data-view="affiliate">Shopee Affiliate</a>
           <a class="nav-item owner-only" href="#video" data-view="video">Shopee Video</a>
           <p class="nav-group-label">Katalog</p>
@@ -52,6 +53,7 @@
           <button id="pos-sync-button" type="button" class="nav-action owner-only">Sinkron POS</button>
           <button id="users-button" type="button" class="nav-action owner-only">Kelola pengguna</button>
           <button id="notify-button" type="button" class="nav-action owner-only">Notifikasi Telegram</button>
+          <button id="theme-toggle-button" type="button" class="nav-action">Mode gelap</button>
           <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
           <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
         </div>
@@ -66,6 +68,10 @@
             <p class="subhead" id="page-subtitle">Pantau performa, laba bersih, stok, dan prioritas tindakan toko Anda.</p>
           </div>
           <div class="topbar-actions">
+            <div class="global-search">
+              <input id="global-search" type="search" class="search-input" placeholder="Cari halaman, produk, order..." aria-label="Pencarian global" autocomplete="off" />
+              <div id="global-search-results" class="search-results" hidden></div>
+            </div>
             <select id="shop-select" class="select-input" aria-label="Pilih toko"><option value="">Mode demo</option></select>
             <button id="connect-button" class="button button-primary">Hubungkan Shopee</button>
             <button id="refresh-button" class="button button-secondary">Perbarui</button>
@@ -234,11 +240,16 @@
               <div id="chat-thread-body" class="chat-thread-body">
                 <p class="empty-state">Belum ada percakapan terpilih.</p>
               </div>
+              <div id="chat-quick-replies" class="quick-replies" aria-label="Template balasan cepat"></div>
               <form id="chat-reply-form" class="chat-reply-form" hidden>
                 <label class="sr-only" for="chat-reply-input">Tulis balasan</label>
                 <textarea id="chat-reply-input" rows="2" maxlength="1000" placeholder="Tulis balasan ke pembeli..." required></textarea>
                 <button id="chat-reply-button" type="submit" class="button button-primary">Kirim</button>
               </form>
+              <div class="quick-reply-actions">
+                <button id="chat-save-template-button" type="button" class="link-button" hidden>+ Simpan isian sebagai template</button>
+                <button id="chat-reset-templates-button" type="button" class="link-button" hidden>Reset template</button>
+              </div>
               <p id="chat-status" class="import-status"></p>
             </section>
           </div>
@@ -266,6 +277,44 @@
           </section>
         </section>
 
+        <section id="health" class="section-block owner-only" data-views="health">
+          <div class="panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Kesehatan toko</p>
+                <h2>Performa Layanan &amp; Kualitas Toko</h2>
+                <p class="panel-description">Data diambil dari Shopee Account Health. Snapshot harian disimpan untuk melihat tren.</p>
+              </div>
+              <button id="health-refresh-button" type="button" class="button button-secondary">Muat kesehatan</button>
+            </div>
+            <p id="health-status" class="import-status">Klik Muat kesehatan untuk mengambil metrik terbaru.</p>
+            <div id="health-summary" class="finance-grid"></div>
+            <div id="health-metrics" class="table-wrap"></div>
+            <div id="health-trend" class="health-trend"></div>
+          </div>
+          <div class="operations-grid health-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">Retur &amp; komplain</p><h2>Daftar Retur Terbaru</h2></div>
+                <button id="returns-load-button" type="button" class="button button-ghost button-small">Muat retur</button>
+              </div>
+              <p id="returns-status" class="import-status">Muat daftar retur dari Shopee.</p>
+              <div id="returns-table" class="table-wrap"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">Ulasan pembeli</p><h2>Ulasan Produk</h2></div>
+                <div class="inline-actions">
+                  <select id="review-product-select" class="select-input" aria-label="Pilih produk untuk ulasan"></select>
+                  <button id="reviews-load-button" type="button" class="button button-ghost button-small">Muat ulasan</button>
+                </div>
+              </div>
+              <p id="reviews-status" class="import-status">Pilih produk lalu klik Muat ulasan.</p>
+              <div id="reviews-list" class="review-list"></div>
+            </section>
+          </div>
+        </section>
+
         <section id="ads" class="section-block owner-only" data-views="ads">
           <div class="panel">
             <div class="panel-heading">
@@ -291,6 +340,24 @@
             <div class="table-wrap">
               <table><thead><tr><th>Tanggal</th><th>Biaya Iklan</th><th>GMV Iklan</th><th>ROAS</th><th>ACOS</th></tr></thead><tbody id="ads-table-body"></tbody></table>
             </div>
+          </div>
+          <div class="panel campaign-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Campaign iklan</p>
+                <h2>Kelola Campaign Shopee Ads</h2>
+                <p class="panel-description">Pause, lanjutkan, atau ubah budget &amp; target ROAS campaign langsung dari dashboard.</p>
+              </div>
+              <div class="inline-actions">
+                <label class="field field-inline"><span>Mulai</span><input id="ads-camp-start" type="date" aria-label="Tanggal mulai campaign" /></label>
+                <label class="field field-inline"><span>Akhir</span><input id="ads-camp-end" type="date" aria-label="Tanggal akhir campaign" /></label>
+                <label class="checkbox-row"><input id="ads-camp-all" type="checkbox" /> Termasuk selesai</label>
+                <button id="ads-campaigns-load-button" type="button" class="button button-secondary">Muat campaign</button>
+              </div>
+            </div>
+            <p id="ads-campaign-status" class="import-status">Klik Muat campaign untuk menampilkan daftar campaign iklan.</p>
+            <div id="ads-campaign-summary" class="metric-row"></div>
+            <div id="ads-campaign-table" class="table-wrap"></div>
           </div>
         </section>
 

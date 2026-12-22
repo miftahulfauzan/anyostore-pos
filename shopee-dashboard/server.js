@@ -1333,7 +1333,23 @@ async function routeApi(req, res, url) {
     const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
     if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
     try {
-      return json(res, 200, await clientFor(shop).getShopPerformance());
+      const payload = await clientFor(shop).getShopPerformance();
+      const metrics = {};
+      for (const metric of payload?.response?.metric_list || []) {
+        if (metric?.metric_name && metric.current_period !== null && metric.current_period !== undefined) {
+          metrics[metric.metric_name] = Number(metric.current_period);
+        }
+      }
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+      const history = await dataStore.loadHealthSnapshots();
+      const nextHistory = history.filter((item) => item.date !== today);
+      nextHistory.push({
+        date: today,
+        rating: Number(payload?.response?.overall_performance?.rating || 0),
+        metrics,
+      });
+      const savedHistory = await dataStore.saveHealthSnapshots(nextHistory);
+      return json(res, 200, { ...payload, history: savedHistory });
     } catch (error) {
       return json(res, 502, { error: error.message || 'Gagal mengambil performa kesehatan toko.' });
     }

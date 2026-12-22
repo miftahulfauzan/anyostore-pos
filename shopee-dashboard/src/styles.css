@@ -646,3 +646,121 @@ body.role-staff .owner-only { display: none !important; }
   .date-range-inputs { width: 100%; }
   .date-range-inputs input { flex: 1; min-width: 0; }
 }
+
+/* Global search */
+.global-search { position: relative; width: 220px; }
+.global-search .search-input { width: 100%; min-width: 0; }
+.search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 320px;
+  max-height: 360px;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 18px 44px rgba(5, 12, 24, 0.22);
+  z-index: 40;
+  padding: 5px;
+}
+.search-result {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.search-result:hover, .search-result:focus-visible { background: var(--denim-soft); }
+.search-result small { display: block; color: var(--muted); font-size: 10px; margin-top: 1px; }
+.search-group-label { padding: 6px 9px 3px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.search-empty { padding: 10px; color: var(--muted); font-size: 11.5px; }
+
+/* Quick replies */
+.quick-replies { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.quick-reply-chip {
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 99px;
+  padding: 4px 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.quick-reply-chip:hover { border-color: var(--accent); color: var(--accent-hover); }
+.quick-reply-chip.custom { border-style: dashed; }
+.quick-reply-actions { display: flex; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
+
+/* Ads campaign management */
+.campaign-panel { margin-top: 16px; }
+.field-inline { min-width: 120px; flex: 0 0 auto; }
+.campaign-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.campaign-actions .link-button { white-space: nowrap; }
+
+/* Health & reviews */
+.health-trend { margin-top: 14px; display: flex; align-items: flex-end; gap: 8px; min-height: 120px; overflow-x: auto; padding: 10px 2px 4px; border-top: 1px solid var(--line); }
+.health-trend .chart-col { min-width: 42px; }
+.health-bar { width: 16px; background: var(--denim); border-radius: 4px 4px 0 0; min-height: 4px; }
+.health-bar.warn { background: var(--accent); }
+.health-grid { align-items: start; }
+.review-list { display: grid; gap: 8px; }
+.review-card { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: #fbfcfe; }
+.review-card strong { font-size: 11.5px; }
+.review-card p { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.review-stars { color: #c98600; font-size: 10.5px; font-weight: 700; }
+
+/* Dark mode */
+html[data-theme="dark"] {
+  --ink: #e8eef7;
+  --ink-2: #cbd5e6;
+  --canvas: #0b1220;
+  --card: #111b2c;
+  --line: #223047;
+  --line-strong: #33445f;
+  --muted: #93a2b8;
+  --accent-soft: #3a2218;
+  --denim: #8fb3e0;
+  --denim-soft: #1a2a40;
+  --ok: #6fd3a0;
+  --ok-soft: #123123;
+  --warn: #e5b35c;
+  --warn-soft: #33270f;
+  --danger: #f19a90;
+  --danger-soft: #3a1c1a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+html[data-theme="dark"] th,
+html[data-theme="dark"] tbody tr:hover td,
+html[data-theme="dark"] .chat-conv-button:hover,
+html[data-theme="dark"] .result-card,
+html[data-theme="dark"] .review-card,
+html[data-theme="dark"] .chat-msg {
+  background: #0f1828;
+}
+html[data-theme="dark"] .chat-msg-out { background: #1f3a5f; border-color: #2d4d78; }
+html[data-theme="dark"] .button-secondary { background: #e8eef7; color: #0b1220; }
+html[data-theme="dark"] .button-secondary:hover { background: #d5dfee; }
+html[data-theme="dark"] .button-ghost { background: var(--card); color: var(--ink); }
+html[data-theme="dark"] .chip.active { background: #e8eef7; color: #0b1220; }
+html[data-theme="dark"] .segment.active { background: #223047; color: #fff; }
+html[data-theme="dark"] .chart-bar-gross { background: #33445f; }
+html[data-theme="dark"] .login-screen {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(228, 85, 42, 0.16), transparent 34%),
+    radial-gradient(circle at 84% 80%, rgba(31, 58, 95, 0.35), transparent 42%),
+    #080f1b;
+}
+html[data-theme="dark"] .login-card { background: #111b2c; }
+html[data-theme="dark"] .brand-login strong { color: #e8eef7; }
+html[data-theme="dark"] .brand-login span { color: #93a2b8; }
+html[data-theme="dark"] .review-card p, html[data-theme="dark"] .result-card p { color: var(--muted); }
+
+@media (max-width: 860px) {
+  .global-search { width: 100%; }
+  .global-search .search-input { width: 100%; }
+  .search-results { left: 0; right: auto; width: 100%; }
+}

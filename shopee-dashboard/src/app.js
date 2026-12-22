@@ -47,7 +47,23 @@ const state = {
   chatMessages: [],
   chatInboxLoaded: false,
   followupHistory: [],
+  quickReplies: [],
+  adsCampaigns: [],
+  adsCampaignsLoaded: false,
+  health: null,
+  healthLoaded: false,
+  returnsLoaded: false,
 };
+
+const DEFAULT_QUICK_REPLIES = [
+  { label: 'Sapaan', text: 'Halo Kak, terima kasih sudah menghubungi Anyostore. Ada yang bisa kami bantu?' },
+  { label: 'Cek stok', text: 'Halo Kak, stok produk ready ya. Silakan langsung checkout sebelum kehabisan.' },
+  { label: 'Ukuran', text: 'Halo Kak, ukuran dan lingkar dada ada di deskripsi produk. Kalau masih ragu, boleh kirim tinggi dan berat badan untuk kami rekomendasikan.' },
+  { label: 'Estimasi kirim', text: 'Pesanan akan kami proses dan kirim hari ini juga ya Kak, maksimal 1x24 jam kerja.' },
+  { label: 'Terima kasih', text: 'Terima kasih sudah belanja di Anyostore, Kak. Semoga puas dengan produknya!' },
+];
+const QUICK_REPLY_STORAGE_KEY = 'shopee_quick_replies';
+const THEME_STORAGE_KEY = 'shopee_dashboard_theme';
 
 const format = (value) => Number(value || 0).toLocaleString('id-ID');
 const rupiah = (value) => `Rp${format(Math.round(Number(value || 0)))}`;
@@ -844,6 +860,7 @@ const VIEW_META = {
   ads: { title: 'Iklan & ROAS', subtitle: 'Pantau biaya iklan, GMV, ROAS, BEP ROAS, dan ACOS.' },
   affiliate: { title: 'Shopee Affiliate', subtitle: 'Pantau performa kreator affiliate, order, GMV, dan komisi.' },
   video: { title: 'Shopee Video', subtitle: 'Pantau penayangan, likes, order, dan GMV dari Shopee Video.' },
+  health: { title: 'Kesehatan & Ulasan', subtitle: 'Pantau metrik kesehatan toko, retur, dan ulasan pembeli.' },
   products: { title: 'Produk & HPP', subtitle: 'Kelola harga modal (HPP), stok Shopee vs POS, dan estimasi laba per produk.' },
   titles: { title: 'Judul & Keyword', subtitle: 'Import keyword pencarian dan optimalkan judul produk.' },
 };
@@ -949,6 +966,12 @@ function renderChatThread() {
     if (body) body.innerHTML = '<p class="empty-state">Belum ada percakapan terpilih.</p>';
     if (form) form.hidden = true;
     if (readBtn) readBtn.hidden = true;
+    const quickEl = $('#chat-quick-replies');
+    if (quickEl) quickEl.innerHTML = '';
+    const saveTemplateBtn = $('#chat-save-template-button');
+    const resetTemplatesBtn = $('#chat-reset-templates-button');
+    if (saveTemplateBtn) saveTemplateBtn.hidden = true;
+    if (resetTemplatesBtn) resetTemplatesBtn.hidden = true;
     return;
   }
   if (title) title.textContent = conv.to_name || 'Pembeli';
@@ -966,6 +989,11 @@ function renderChatThread() {
     body.scrollTop = body.scrollHeight;
   }
   if (form) form.hidden = false;
+  renderQuickReplies();
+  const saveTemplateBtn = $('#chat-save-template-button');
+  const resetTemplatesBtn = $('#chat-reset-templates-button');
+  if (saveTemplateBtn) saveTemplateBtn.hidden = false;
+  if (resetTemplatesBtn) resetTemplatesBtn.hidden = false;
 }
 
 async function openChatConversation(conv) {
@@ -1380,6 +1408,431 @@ $('#sync-video-button').addEventListener('click', async () => {
   }
 });
 
+/* Quick replies */
+function loadQuickReplies() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(QUICK_REPLY_STORAGE_KEY) || 'null');
+    if (Array.isArray(stored) && stored.length) {
+      state.quickReplies = stored.filter((item) => item && item.label && item.text);
+      return;
+    }
+  } catch { /* fallback ke template bawaan */ }
+  state.quickReplies = DEFAULT_QUICK_REPLIES.map((item) => ({ ...item }));
+}
+
+function saveQuickReplies() {
+  try { localStorage.setItem(QUICK_REPLY_STORAGE_KEY, JSON.stringify(state.quickReplies)); } catch { /* storage bisa diblokir */ }
+}
+
+function renderQuickReplies() {
+  const container = $('#chat-quick-replies');
+  if (!container) return;
+  container.innerHTML = (state.quickReplies || []).map((item, index) => `<button type="button" class="quick-reply-chip${item.custom ? ' custom' : ''}" data-quick-reply="${index}" title="${escapeHtml(item.text)}">${escapeHtml(item.label)}</button>`).join('');
+  container.querySelectorAll('[data-quick-reply]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const item = state.quickReplies[Number(button.dataset.quickReply)];
+      const input = $('#chat-reply-input');
+      if (!item || !input) return;
+      input.value = item.text;
+      input.focus();
+    });
+  });
+}
+
+/* Theme */
+function applyTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  if (next === 'dark') document.documentElement.dataset.theme = 'dark';
+  else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* abaikan */ }
+  const button = $('#theme-toggle-button');
+  if (button) button.textContent = next === 'dark' ? 'Mode terang' : 'Mode gelap';
+}
+
+/* Global search */
+function buildGlobalSearchResults(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const results = [];
+  for (const [view, meta] of Object.entries(VIEW_META)) {
+    if (meta.title.toLowerCase().includes(q) || meta.subtitle.toLowerCase().includes(q)) {
+      results.push({ group: 'Halaman', label: meta.title, sub: meta.subtitle, type: 'page', value: view });
+    }
+  }
+  for (const product of state.products || []) {
+    if (`${product.name} ${product.sku || ''} ${product.id}`.toLowerCase().includes(q)) {
+      results.push({ group: 'Produk', label: product.name, sub: `Stok ${product.stock} · Terjual ${product.orders7d || 0}`, type: 'product', value: product.name });
+    }
+  }
+  for (const order of state.orders || []) {
+    if (String(order.orderSn || '').toLowerCase().includes(q)) {
+      results.push({ group: 'Pesanan', label: order.orderSn, sub: `${order.status} · ${rupiah(order.totalAmount)}`, type: 'order', value: order.orderSn });
+    }
+  }
+  for (const item of state.keywords || []) {
+    if (String(item.keyword || '').toLowerCase().includes(q)) {
+      results.push({ group: 'Keyword', label: item.keyword, sub: `Volume ${format(item.volume)}`, type: 'keyword', value: item.keyword });
+    }
+  }
+  return results.slice(0, 18);
+}
+
+function renderGlobalSearch() {
+  const input = $('#global-search');
+  const panel = $('#global-search-results');
+  if (!input || !panel) return;
+  const query = input.value.trim();
+  if (!query) {
+    panel.hidden = true;
+    panel.innerHTML = '';
+    return;
+  }
+  const results = buildGlobalSearchResults(query);
+  panel.hidden = false;
+  if (!results.length) {
+    panel.innerHTML = '<p class="search-empty">Tidak ada hasil.</p>';
+    return;
+  }
+  const groups = [];
+  let lastGroup = '';
+  for (const item of results) {
+    if (item.group !== lastGroup) {
+      groups.push(`<div class="search-group-label">${escapeHtml(item.group)}</div>`);
+      lastGroup = item.group;
+    }
+    groups.push(`<button type="button" class="search-result" data-search-type="${escapeHtml(item.type)}" data-search-value="${escapeHtml(item.value)}">${escapeHtml(item.label)}<small>${escapeHtml(item.sub || '')}</small></button>`);
+  }
+  panel.innerHTML = groups.join('');
+  panel.querySelectorAll('[data-search-result], [data-search-type]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const type = button.dataset.searchType;
+      const value = button.dataset.searchValue;
+      if (type === 'page') setActiveView(value);
+      else if (type === 'product') {
+        state.productSearch = value;
+        const searchInput = $('#product-search');
+        if (searchInput) searchInput.value = value;
+        renderProductTable();
+        setActiveView('products');
+      } else if (type === 'order') {
+        state.orderSearch = value;
+        const searchInput = $('#order-search');
+        if (searchInput) searchInput.value = value;
+        renderOrders();
+        setActiveView('orders');
+      } else if (type === 'keyword') {
+        setActiveView('titles');
+      }
+      panel.hidden = true;
+      input.value = '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+}
+
+/* Ads campaign management */
+function toShopeeDateInput(dateValue) {
+  const match = String(dateValue || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : '';
+}
+
+function todayInputDate(offsetDays = 0) {
+  const date = new Date(Date.now() + offsetDays * 86400000);
+  return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+}
+
+async function loadAdsCampaigns() {
+  const statusEl = $('#ads-campaign-status');
+  const button = $('#ads-campaigns-load-button');
+  const startInput = $('#ads-camp-start');
+  const endInput = $('#ads-camp-end');
+  if (startInput && !startInput.value) startInput.value = state.from || todayInputDate(-6);
+  if (endInput && !endInput.value) endInput.value = state.to || todayInputDate(0);
+  const params = new URLSearchParams();
+  if (startInput?.value) params.set('start_date', toShopeeDateInput(startInput.value));
+  if (endInput?.value) params.set('end_date', toShopeeDateInput(endInput.value));
+  if ($('#ads-camp-all')?.checked) params.set('include_all', '1');
+  if (state.activeShopId && state.activeShopId !== 'all') params.set('shopId', state.activeShopId);
+  if (button) button.disabled = true;
+  if (statusEl) statusEl.textContent = 'Memuat campaign iklan...';
+  try {
+    const res = await fetch(`/api/ads/campaigns?${params.toString()}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat campaign iklan.');
+    state.adsCampaigns = data.campaigns || [];
+    state.adsCampaignsLoaded = true;
+    renderAdsCampaigns(data);
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal memuat campaign iklan.';
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function renderAdsCampaigns(data = {}) {
+  const statusEl = $('#ads-campaign-status');
+  const summaryEl = $('#ads-campaign-summary');
+  const tableEl = $('#ads-campaign-table');
+  const campaigns = [...(state.adsCampaigns || [])].sort((a, b) => (b.performance?.expense || 0) - (a.performance?.expense || 0));
+  const ongoing = campaigns.filter((c) => c.status === 'ongoing');
+  const totalBudget = ongoing.reduce((sum, c) => sum + Number(c.budget || 0), 0);
+  const totalSpend = campaigns.reduce((sum, c) => sum + Number(c.performance?.expense || 0), 0);
+  const totalGmv = campaigns.reduce((sum, c) => sum + Number(c.performance?.broadGmv || 0), 0);
+  if (statusEl) {
+    const range = data.range ? `${data.range.startDate} s/d ${data.range.endDate}` : '-';
+    statusEl.textContent = `${campaigns.length} campaign ditampilkan (${ongoing.length} aktif) · periode ${range}.${campaigns.length > 120 ? ' Menampilkan 120 teratas.' : ''}`;
+  }
+  if (summaryEl) {
+    summaryEl.innerHTML = [
+      ['Campaign', format(campaigns.length)],
+      ['Aktif', format(ongoing.length)],
+      ['Budget aktif/hari', rupiah(totalBudget)],
+      ['Spend · GMV', `${rupiah(totalSpend)} · ${rupiah(totalGmv)}`],
+    ].map(([label, value]) => `<div class="metric-chip"><span>${label}</span><strong>${value}</strong></div>`).join('');
+  }
+  if (!tableEl) return;
+  const rows = campaigns.slice(0, 120);
+  tableEl.innerHTML = rows.length ? `<table><thead><tr><th>Campaign</th><th>Status</th><th>Budget</th><th>Target ROAS</th><th>Spend</th><th>GMV</th><th>ROAS</th><th>Aksi</th></tr></thead><tbody>${rows.map((c) => {
+    const perf = c.performance || {};
+    const roas = Number(perf.broadRoas || perf.directRoas || 0);
+    const canPause = c.status === 'ongoing';
+    const canResume = ['paused', 'ended'].includes(c.status);
+    const actions = [
+      canPause ? `<button type="button" class="link-button" data-camp-action="pause" data-camp-id="${escapeHtml(c.campaignId)}">Pause</button>` : '',
+      canResume ? `<button type="button" class="link-button" data-camp-action="resume" data-camp-id="${escapeHtml(c.campaignId)}">Lanjutkan</button>` : '',
+      `<button type="button" class="link-button" data-camp-action="change_budget" data-camp-id="${escapeHtml(c.campaignId)}">Ubah budget</button>`,
+      `<button type="button" class="link-button" data-camp-action="change_roas_target" data-camp-id="${escapeHtml(c.campaignId)}">Target ROAS</button>`,
+    ].filter(Boolean).join('');
+    return `<tr>
+      <td><strong>${escapeHtml(String(c.name || '').slice(0, 80))}</strong><small>${escapeHtml(c.adType || 'manual')} · ID ${escapeHtml(c.campaignId)}</small></td>
+      <td><span class="priority ${c.status === 'ongoing' ? 'priority-rendah' : 'priority-sedang'}">${escapeHtml(c.status || '-')}</span></td>
+      <td>${rupiah(c.budget)}</td>
+      <td>${Number(c.roasTarget || 0) || '-'}</td>
+      <td>${rupiah(perf.expense)}</td>
+      <td>${rupiah(perf.broadGmv)}</td>
+      <td>${roas ? `${roas.toFixed(2)}x` : '-'}</td>
+      <td><div class="campaign-actions">${actions}</div></td>
+    </tr>`;
+  }).join('')}</tbody></table>` : '<p class="empty-state">Tidak ada campaign iklan pada periode ini.</p>';
+  tableEl.querySelectorAll('[data-camp-action]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const campaign = (state.adsCampaigns || []).find((c) => String(c.campaignId) === button.dataset.campId);
+      if (!campaign) return;
+      const action = button.dataset.campAction;
+      const payload = {
+        shopId: campaign.shopId || (state.activeShopId !== 'all' ? state.activeShopId : ''),
+        campaign_id: Number(campaign.campaignId),
+        edit_action: action,
+        mode: campaign.adType === 'gms' ? 'gms' : 'manual',
+      };
+      if (action === 'change_budget') {
+        const next = window.prompt(`Budget harian baru untuk "${campaign.name}" (Rp):`, String(campaign.budget || ''));
+        if (next === null) return;
+        const value = Number(next);
+        if (!Number.isFinite(value) || value <= 0) {
+          statusEl.textContent = 'Budget harus angka lebih besar dari 0.';
+          return;
+        }
+        payload.daily_budget = value;
+      }
+      if (action === 'change_roas_target') {
+        const next = window.prompt(`Target ROAS baru untuk "${campaign.name}":`, String(campaign.roasTarget || ''));
+        if (next === null) return;
+        const value = Number(next);
+        if (!Number.isFinite(value) || value <= 0) {
+          statusEl.textContent = 'Target ROAS harus angka lebih besar dari 0.';
+          return;
+        }
+        payload.roas_target = value;
+      }
+      if ((action === 'pause' || action === 'resume') && !window.confirm(`${action === 'pause' ? 'Pause' : 'Lanjutkan'} campaign "${campaign.name}"?`)) return;
+      button.disabled = true;
+      if (statusEl) statusEl.textContent = 'Mengirim perubahan ke Shopee Ads...';
+      try {
+        const res = await fetch('/api/ads/campaign/edit', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(result.error || 'Gagal mengubah campaign.');
+        if (statusEl) statusEl.textContent = 'Perubahan campaign tersimpan. Memuat ulang...';
+        await loadAdsCampaigns();
+      } catch (error) {
+        if (statusEl) statusEl.textContent = error.message || 'Gagal mengubah campaign.';
+        button.disabled = false;
+      }
+    });
+  });
+}
+
+/* Health, returns & reviews */
+const HEALTH_METRICS = {
+  shop_rating: { label: 'Rating toko', suffix: '', lowerBetter: false },
+  response_rate: { label: 'Response rate chat', suffix: '%', lowerBetter: false },
+  csat_rate: { label: 'Kepuasan layanan (CSAT)', suffix: '%', lowerBetter: false },
+  late_shipment_rate: { label: 'Keterlambatan kirim', suffix: '%', lowerBetter: true },
+  non_fulfillment_rate: { label: 'Order gagal kirim', suffix: '%', lowerBetter: true },
+  preparation_time: { label: 'Waktu persiapan', suffix: ' hari', lowerBetter: true },
+  cancellation_rate: { label: 'Pembatalan', suffix: '%', lowerBetter: true },
+  return_refund_rate: { label: 'Retur & refund', suffix: '%', lowerBetter: true },
+  pre_order_listing_rate: { label: 'Listing pre-order', suffix: '%', lowerBetter: true },
+};
+
+function healthMetricLabel(name) {
+  return HEALTH_METRICS[name]?.label || String(name || '').replace(/_/g, ' ');
+}
+
+function healthMetricStatus(metric) {
+  const current = Number(metric.current_period);
+  const target = Number(metric.target?.value);
+  if (!Number.isFinite(current) || !Number.isFinite(target)) return { label: '-', cls: 'priority-sedang' };
+  const comparator = metric.target?.comparator || '<';
+  const pass = comparator === '>=' ? current >= target : current <= target;
+  return { label: pass ? 'Aman' : 'Gagal', cls: pass ? 'priority-rendah' : 'priority-tinggi' };
+}
+
+function renderHealth() {
+  const payload = state.health;
+  if (!payload) return;
+  const response = payload.response || {};
+  const metrics = response.metric_list || [];
+  const overall = response.overall_performance || {};
+  const metricMap = Object.fromEntries(metrics.map((m) => [m.metric_name, m]));
+  const summaryEl = $('#health-summary');
+  const cards = [
+    ['Rating toko', `${Number(overall.rating || 0)} / 7`, 'Skor kesehatan keseluruhan'],
+    ['CSAT', metricMap.csat_rate ? `${metricMap.csat_rate.current_period}%` : '-', 'Target minimal 70%'],
+    ['Response rate', metricMap.response_rate ? `${metricMap.response_rate.current_period}%` : '-', 'Target minimal 60%'],
+    ['Retur & refund', metricMap.return_refund_rate ? `${metricMap.return_refund_rate.current_period}%` : '-', 'Target maksimal 5%'],
+  ];
+  if (summaryEl) {
+    summaryEl.innerHTML = cards.map(([label, value, sub], index) => `<article class="stat-card"${index === 0 ? ' data-tone="accent"' : ''}><span>${label}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(sub)}</small></article>`).join('');
+  }
+  const tableEl = $('#health-metrics');
+  if (tableEl) {
+    const relevant = metrics.filter((m) => HEALTH_METRICS[m.metric_name] || m.current_period !== null);
+    tableEl.innerHTML = relevant.length ? `<table><thead><tr><th>Metrik</th><th>Saat ini</th><th>Sebelumnya</th><th>Target</th><th>Status</th></tr></thead><tbody>${relevant.map((metric) => {
+      const meta = HEALTH_METRICS[metric.metric_name] || { suffix: '' };
+      const status = healthMetricStatus(metric);
+      const target = metric.target ? `${metric.target.comparator} ${metric.target.value}${meta.suffix || ''}` : '-';
+      return `<tr><td><strong>${escapeHtml(healthMetricLabel(metric.metric_name))}</strong></td><td>${metric.current_period === null ? '-' : `${metric.current_period}${meta.suffix || ''}`}</td><td>${metric.last_period === null ? '-' : `${metric.last_period}${meta.suffix || ''}`}</td><td>${escapeHtml(target)}</td><td><span class="priority ${status.cls}">${status.label}</span></td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="empty-state">Belum ada metrik kesehatan.</p>';
+  }
+  const trendEl = $('#health-trend');
+  if (trendEl) {
+    const history = (payload.history || []).slice(-14);
+    if (!history.length) {
+      trendEl.innerHTML = '<p class="empty-state">Tren akan terisi setelah snapshot harian terkumpul.</p>';
+    } else {
+      const values = history.map((item) => Number(item.metrics?.csat_rate ?? item.rating * 10 ?? 0));
+      const maxVal = Math.max(100, ...values);
+      trendEl.innerHTML = history.map((item, index) => {
+        const value = values[index];
+        const pct = Math.max(4, Math.round((value / maxVal) * 70));
+        return `<div class="chart-col" title="${escapeHtml(item.date)} · Rating ${item.rating}/7 · CSAT ${item.metrics?.csat_rate ?? '-'}%"><span class="health-bar${value < 70 ? ' warn' : ''}" style="height:${pct}px"></span><span class="chart-label">${escapeHtml(String(item.date).slice(5))}</span></div>`;
+      }).join('');
+    }
+  }
+}
+
+function populateReviewProducts() {
+  const select = $('#review-product-select');
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = (state.products || []).slice(0, 120).map((product) => `<option value="${escapeHtml(product.id)}">${escapeHtml(String(product.name || '').slice(0, 65))}</option>`).join('');
+  if (current && [...select.options].some((opt) => opt.value === current)) select.value = current;
+}
+
+async function loadHealth() {
+  const statusEl = $('#health-status');
+  const button = $('#health-refresh-button');
+  if (button) button.disabled = true;
+  if (statusEl) statusEl.textContent = 'Mengambil metrik kesehatan toko dari Shopee...';
+  try {
+    const params = new URLSearchParams();
+    if (state.activeShopId && state.activeShopId !== 'all') params.set('shopId', state.activeShopId);
+    const res = await fetch(`/api/health/shop${params.toString() ? `?${params}` : ''}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal mengambil kesehatan toko.');
+    state.health = data;
+    state.healthLoaded = true;
+    if (statusEl) statusEl.textContent = `Data kesehatan diperbarui ${new Date().toLocaleString('id-ID')}.`;
+    renderHealth();
+    populateReviewProducts();
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal mengambil kesehatan toko.';
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function loadReturns() {
+  const statusEl = $('#returns-status');
+  const container = $('#returns-table');
+  if (statusEl) statusEl.textContent = 'Memuat daftar retur...';
+  try {
+    const res = await fetch('/api/returns/list?page_size=20');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat retur.');
+    const list = data?.response?.return || data?.response?.return_list || [];
+    state.returnsLoaded = true;
+    if (statusEl) statusEl.textContent = list.length ? `${list.length} kasus retur terbaru.` : 'Belum ada kasus retur.';
+    const formatTime = (value) => {
+      const num = Number(value || 0);
+      if (!num) return '-';
+      const ms = num > 1e12 ? num : num * 1000;
+      return new Date(ms).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: '2-digit' });
+    };
+    container.innerHTML = list.length ? `<table><thead><tr><th>No. Retur</th><th>Status</th><th>Alasan</th><th>Pembeli</th><th>Refund</th><th>Tanggal</th></tr></thead><tbody>${list.slice(0, 20).map((item) => `<tr>
+      <td><strong>${escapeHtml(item.return_sn || '-')}</strong></td>
+      <td><span class="result-tag">${escapeHtml(item.status || '-')}</span></td>
+      <td>${escapeHtml(item.text_reason || item.reason || '-')}</td>
+      <td>${escapeHtml(item.user?.username || '-')}</td>
+      <td>${rupiah(item.refund_amount)}</td>
+      <td>${escapeHtml(formatTime(item.create_time))}</td>
+    </tr>`).join('')}</tbody></table>` : '<p class="empty-state">Belum ada data retur.</p>';
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal memuat retur.';
+    if (container) container.innerHTML = '';
+  }
+}
+
+async function loadReviews() {
+  const select = $('#review-product-select');
+  const statusEl = $('#reviews-status');
+  const container = $('#reviews-list');
+  const product = (state.products || []).find((p) => String(p.id) === String(select?.value));
+  if (!product) {
+    if (statusEl) statusEl.textContent = 'Belum ada produk untuk dimuat ulasannya.';
+    return;
+  }
+  if (statusEl) statusEl.textContent = 'Memuat ulasan produk...';
+  try {
+    const query = product.shopId ? `?shopId=${encodeURIComponent(product.shopId)}` : '';
+    const res = await fetch(`/api/products/${encodeURIComponent(product.id)}/comments${query}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat ulasan.');
+    const comments = data.comments || [];
+    if (statusEl) statusEl.textContent = comments.length ? `${comments.length} ulasan terbaru untuk ${product.name}.` : 'Belum ada ulasan untuk produk ini.';
+    if (container) {
+      container.innerHTML = comments.length ? comments.slice(0, 15).map((item) => {
+        const rating = Math.max(0, Math.min(5, Math.round(Number(item.rating || 0))));
+        return `<article class="review-card"><div class="result-head"><strong>${escapeHtml(item.user || 'Pembeli')}</strong><span class="review-stars">${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</span></div><p>${escapeHtml(item.comment || '(Tanpa komentar)')}</p></article>`;
+      }).join('') : '<p class="empty-state">Belum ada ulasan pembeli.</p>';
+    }
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal memuat ulasan.';
+  }
+}
+
+async function ensureHealthLoaded() {
+  populateReviewProducts();
+  if (!state.healthLoaded) await loadHealth();
+  if (!state.returnsLoaded) await loadReturns();
+  if (state.products?.length) loadReviews();
+}
+
 function setActiveView(view) {
   const target = VIEW_META[view] ? view : 'overview';
   document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
@@ -1391,8 +1844,71 @@ function setActiveView(view) {
   });
   $('#page-title').textContent = VIEW_META[target].title;
   $('#page-subtitle').textContent = VIEW_META[target].subtitle;
-  if (target === 'inbox' && state.connected) ensureInboxLoaded();
+  state.currentView = target;
+  if (!state.connected) return;
+  if (target === 'inbox') ensureInboxLoaded();
+  if (target === 'ads' && !state.adsCampaignsLoaded) loadAdsCampaigns();
+  if (target === 'health') ensureHealthLoaded();
 }
+
+$('#theme-toggle-button').addEventListener('click', () => {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  applyTheme(dark ? 'light' : 'dark');
+});
+
+const globalSearchInput = $('#global-search');
+globalSearchInput.addEventListener('input', renderGlobalSearch);
+globalSearchInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    const first = $('#global-search-results .search-result');
+    if (first) { event.preventDefault(); first.click(); }
+  }
+  if (event.key === 'Escape') {
+    globalSearchInput.value = '';
+    renderGlobalSearch();
+    globalSearchInput.blur();
+  }
+});
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.global-search')) {
+    const panel = $('#global-search-results');
+    if (panel) panel.hidden = true;
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '')) {
+    event.preventDefault();
+    globalSearchInput.focus();
+  }
+});
+
+$('#chat-save-template-button').addEventListener('click', () => {
+  const text = $('#chat-reply-input').value.trim();
+  const statusEl = $('#chat-status');
+  if (!text) {
+    statusEl.textContent = 'Tulis isi balasan dulu sebelum menyimpan template.';
+    return;
+  }
+  const label = window.prompt('Nama template balasan:', text.slice(0, 24));
+  if (!label || !label.trim()) return;
+  state.quickReplies.push({ label: label.trim().slice(0, 30), text, custom: true });
+  saveQuickReplies();
+  renderQuickReplies();
+  statusEl.textContent = `Template "${label.trim()}" tersimpan.`;
+});
+$('#chat-reset-templates-button').addEventListener('click', () => {
+  if (!window.confirm('Reset semua template balasan ke bawaan?')) return;
+  state.quickReplies = DEFAULT_QUICK_REPLIES.map((item) => ({ ...item }));
+  saveQuickReplies();
+  renderQuickReplies();
+  $('#chat-status').textContent = 'Template balasan direset ke bawaan.';
+});
+
+$('#ads-campaigns-load-button').addEventListener('click', loadAdsCampaigns);
+$('#health-refresh-button').addEventListener('click', () => { state.healthLoaded = false; loadHealth(); });
+$('#returns-load-button').addEventListener('click', loadReturns);
+$('#reviews-load-button').addEventListener('click', loadReviews);
+$('#review-product-select').addEventListener('change', loadReviews);
 
 document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
   link.addEventListener('click', (event) => {
@@ -1402,6 +1918,8 @@ document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
   });
 });
 
+loadQuickReplies();
+applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'light');
 setActiveView('overview');
 
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });

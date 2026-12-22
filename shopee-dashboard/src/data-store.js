@@ -32,6 +32,7 @@ export function createDataStore(dataDir) {
   const posStockPath = join(dataDir, 'pos-stock.json');
   const opexPath = join(dataDir, 'opex.json');
   const unpaidFollowupPath = join(dataDir, 'unpaid-followups.json');
+  const healthSnapshotsPath = join(dataDir, 'health-snapshots.json');
   const notifyPath = join(dataDir, 'notifications.json');
 
   return {
@@ -68,6 +69,25 @@ export function createDataStore(dataDir) {
         };
       }
       await writeJsonAtomic(unpaidFollowupPath, { records: sanitized, updatedAt: Date.now() });
+      return sanitized;
+    },
+
+    async loadHealthSnapshots() {
+      const data = await readJsonFile(healthSnapshotsPath, { items: [] });
+      return Array.isArray(data?.items) ? data.items : [];
+    },
+
+    async saveHealthSnapshots(items) {
+      const sanitized = (Array.isArray(items) ? items : [])
+        .filter((item) => item && typeof item === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(item.date || '')))
+        .map((item) => ({
+          date: String(item.date),
+          rating: Number(item.rating || 0),
+          metrics: item.metrics && typeof item.metrics === 'object' ? item.metrics : {},
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(-120);
+      await writeJsonAtomic(healthSnapshotsPath, { items: sanitized, updatedAt: Date.now() });
       return sanitized;
     },
 
