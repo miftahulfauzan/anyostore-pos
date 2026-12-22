@@ -163,3 +163,210 @@ export function recommendCampaigns(products) {
       suggestedBudget: Math.max(15000, Math.round(product.orders7d * 2500)),
     }));
 }
+
+export function buildStoreAudit({ products = [], finance = {}, orderSummary = {} } = {}) {
+  const issues = [];
+  const totalProducts = products.length;
+  const emptyStock = products.filter((p) => Number(p.stock || 0) <= 0);
+  const lowStock = products.filter((p) => Number(p.stock || 0) > 0 && Number(p.stock || 0) <= 5);
+  const oversellRisk = products.filter((p) => p.posStock !== null && p.posStock !== undefined && Number(p.stock || 0) > Number(p.posStock));
+  const missingHpp = products.filter((p) => Number(p.hppUnit || 0) <= 0);
+  const activeMissingHpp = missingHpp.filter((p) => Number(p.orders7d || 0) > 0);
+  const weakTitles = products.filter((p) => hasWeakTitle(p));
+  const slowMoving = products.filter((p) => Number(p.stock || 0) >= 5 && Number(p.orders7d || 0) === 0);
+  const dropping = products.filter((p) => Number(p.ordersPrevious7d || 0) > 0 && salesDrop(p) >= 0.5);
+  const noPosLink = products.filter((p) => p.posStock === null || p.posStock === undefined);
+
+  let score = 100;
+  const penalize = (amount) => { score = Math.max(0, score - amount); };
+
+  if (emptyStock.length > 0) {
+    const ratio = totalProducts > 0 ? emptyStock.length / totalProducts : 0;
+    const isCritical = ratio >= 0.25 || emptyStock.length >= 10;
+    penalize(isCritical ? 22 : 12);
+    issues.push({
+      code: 'empty_stock',
+      severity: isCritical ? 'Tinggi' : 'Sedang',
+      area: 'Stok',
+      title: `${emptyStock.length} produk stok kosong`,
+      detail: totalProducts > 0 ? `${Math.round(ratio * 100)}% dari ${totalProducts} listing tidak bisa dibeli.` : 'Periksa stok produk.',
+      action: 'Segera restock dari POS atau cek sinkronisasi stok varian di Shopee Seller Centre.',
+    });
+  }
+
+  if (oversellRisk.length > 0) {
+    penalize(15);
+    issues.push({
+      code: 'oversell_risk',
+      severity: 'Tinggi',
+      area: 'Stok POS',
+      title: `${oversellRisk.length} produk rawan oversell`,
+      detail: 'Stok Shopee lebih besar daripada stok gudang POS.',
+      action: 'Turunkan stok Shopee agar sesuai stok fisik di POS untuk hindari pembatalan otomatis.',
+    });
+  }
+
+  if (Number(orderSummary.urgentShip || 0) > 0) {
+    penalize(12);
+    issues.push({
+      code: 'urgent_ship',
+      severity: 'Tinggi',
+      area: 'Operasional',
+      title: `${orderSummary.urgentShip} pesanan mendesak kirim (<24 jam)`,
+      detail: 'Berisiko terlambat kirim dan terkena poin penalti Shopee.',
+      action: 'Prioritaskan proses pickup/kirim hari ini dari menu Pesanan & Retur.',
+    });
+  }
+
+  if (Number(orderSummary.toReturn || 0) > 0) {
+    penalize(8);
+    issues.push({
+      code: 'returns',
+      severity: 'Sedang',
+      area: 'Retur',
+      title: `${orderSummary.toReturn} pesanan dalam status retur`,
+      detail: 'Retur menekan margin dan memengaruhi performa toko.',
+      action: 'Cek alasan retur (ukuran/warna/foto) dan perjelas deskripsi atau size chart produk.',
+    });
+  }
+
+  if (activeMissingHpp.length > 0 || (totalProducts > 0 && missingHpp.length === totalProducts)) {
+    penalize(15);
+    issues.push({
+      code: 'missing_hpp',
+      severity: 'Tinggi',
+      area: 'Keuangan',
+      title: activeMissingHpp.length > 0 ? `${activeMissingHpp.length} produk terjual belum punya HPP` : 'HPP produk belum terisi',
+      detail: 'Laba bersih dan margin terlihat terlalu tinggi karena modal barang belum dihitung.',
+      action: 'Isi atau import CSV HPP di menu Produk & HPP agar laba bersih akurat.',
+    });
+  }
+
+  if (Number(finance.escrowMissingCount || 0) > 0) {
+    penalize(8);
+    issues.push({
+      code: 'escrow_incomplete',
+      severity: 'Sedang',
+      area: 'Keuangan',
+      title: `${finance.escrowMissingCount} pesanan belum punya detail escrow final`,
+      detail: 'Potongan Shopee untuk pesanan tersebut masih estimasi Rp0.',
+      action: 'Klik Perbarui analisis nanti setelah pesanan terproses di Shopee.',
+    });
+  }
+
+  if (String(finance.adsStatus || '').startsWith('Boncos')) {
+    penalize(16);
+    issues.push({
+      code: 'ads_boncos',
+      severity: 'Tinggi',
+      area: 'Iklan',
+      title: `Iklan boncos (ROAS ${finance.roas || 0}x < BEP ${finance.bepRoas || 0}x)`,
+      detail: `Biaya iklan ${Math.round(Number(finance.adSpend || 0)).toLocaleString('id-ID')} melebihi titik impas margin.`,
+      action: `Turunkan bid atau jeda kampanye dengan ROAS di bawah ${finance.bepRoas || 0}x.`,
+    });
+  } else if (Number(finance.adSpend || 0) <= 0) {
+    penalize(6);
+    issues.push({
+      code: 'ads_missing',
+      severity: 'Rendah',
+      area: 'Iklan',
+      title: 'Data biaya iklan periode ini belum tersedia',
+      detail: 'Laba bersih belum dikurangi biaya iklan Shopee Ads.',
+      action: 'Tarik dari Shopee Ads atau import CSV di menu Iklan & ROAS.',
+    });
+  }
+
+  if (Number(finance.opexTotal || 0) <= 0) {
+    penalize(5);
+    issues.push({
+      code: 'opex_missing',
+      severity: 'Rendah',
+      area: 'Keuangan',
+      title: 'Biaya operasional & packing belum diatur',
+      detail: 'Biaya lakban, plastik, dan operasional harian belum memotong laba bersih.',
+      action: 'Atur biaya tetap/hari dan packing/order di menu Keuangan & Laba.',
+    });
+  }
+
+  if (lowStock.length > 0) {
+    penalize(6);
+    issues.push({
+      code: 'low_stock',
+      severity: 'Sedang',
+      area: 'Stok',
+      title: `${lowStock.length} produk stok menipis (1–5 pcs)`,
+      detail: 'Berisiko segera habis dan memutus momentum penjualan.',
+      action: 'Siapkan restock atau prioritaskan produksi ulang untuk SKU terlaris.',
+    });
+  }
+
+  if (dropping.length > 0) {
+    penalize(8);
+    issues.push({
+      code: 'sales_drop',
+      severity: 'Sedang',
+      area: 'Penjualan',
+      title: `${dropping.length} produk ordernya turun ≥50%`,
+      detail: 'Performa menurun dibanding periode sebelumnya.',
+      action: 'Cek ulang harga, foto utama, stok varian favorit, dan judul di AI Listing Lab.',
+    });
+  }
+
+  if (slowMoving.length > 0) {
+    penalize(5);
+    issues.push({
+      code: 'slow_moving',
+      severity: 'Rendah',
+      area: 'Katalog',
+      title: `${slowMoving.length} produk slow-moving (stok ≥5, 0 order)`,
+      detail: 'Stok mengendap dan belum menghasilkan konversi pada periode ini.',
+      action: 'Uji promo bundling, voucher toko, atau perbarui judul dengan keyword teratas.',
+    });
+  }
+
+  if (weakTitles.length > 0) {
+    penalize(5);
+    issues.push({
+      code: 'weak_titles',
+      severity: 'Rendah',
+      area: 'SEO',
+      title: `${weakTitles.length} judul produk terlalu singkat (<4 kata)`,
+      detail: 'Judul singkat sulit muncul di pencarian Shopee.',
+      action: 'Lengkapi judul dengan jenis produk, bahan, model, dan keyword utama.',
+    });
+  }
+
+  if (totalProducts > 0 && noPosLink.length === totalProducts) {
+    penalize(5);
+    issues.push({
+      code: 'pos_unsynced',
+      severity: 'Rendah',
+      area: 'Stok POS',
+      title: 'Stok POS belum tersinkron',
+      detail: 'Sistem belum bisa mendeteksi risiko oversell antara Shopee dan gudang.',
+      action: 'Klik Sinkron POS di sidebar kiri agar selisih stok otomatis terpantau.',
+    });
+  }
+
+  const severityRank = { Tinggi: 0, Sedang: 1, Rendah: 2 };
+  issues.sort((a, b) => (severityRank[a.severity] ?? 3) - (severityRank[b.severity] ?? 3));
+
+  const grade = score >= 80 ? 'Baik' : score >= 55 ? 'Perlu Perbaikan' : 'Kritis';
+  return {
+    score,
+    grade,
+    issues,
+    quickWins: issues.slice(0, 3).map((item) => item.action),
+    stats: {
+      totalProducts,
+      emptyStockCount: emptyStock.length,
+      lowStockCount: lowStock.length,
+      oversellRiskCount: oversellRisk.length,
+      missingHppCount: missingHpp.length,
+      activeMissingHppCount: activeMissingHpp.length,
+      weakTitleCount: weakTitles.length,
+      slowMovingCount: slowMoving.length,
+      droppingCount: dropping.length,
+    },
+  };
+}

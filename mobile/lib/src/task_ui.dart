@@ -339,54 +339,54 @@ class PillTabs extends StatelessWidget {
     final active = t.value == selected;
     return PressScale(
       child: AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeInOutCubic,
-      decoration: BoxDecoration(
-        color: active
-            ? Theme.of(context).colorScheme.primary
-            : taskSurface(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-            color: active
-                ? Theme.of(context).colorScheme.primary
-                : taskBorder(context)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeInOutCubic,
+        decoration: BoxDecoration(
+          color: active
+              ? Theme.of(context).colorScheme.primary
+              : taskSurface(context),
           borderRadius: BorderRadius.circular(12),
-          onTap: () => onChanged(t.value),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(t.icon,
-                      size: 16,
-                      color: active
-                          ? Theme.of(context).colorScheme.onPrimary
-                          : taskMuted(context)),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(t.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: TaskTypography.label,
-                            fontWeight: FontWeight.w600,
-                            color: active
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : taskMuted(context))),
-                  ),
-                ],
+          border: Border.all(
+              color: active
+                  ? Theme.of(context).colorScheme.primary
+                  : taskBorder(context)),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => onChanged(t.value),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(t.icon,
+                        size: 16,
+                        color: active
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : taskMuted(context)),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(t.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: TaskTypography.label,
+                              fontWeight: FontWeight.w600,
+                              color: active
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : taskMuted(context))),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 }

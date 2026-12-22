@@ -175,7 +175,7 @@ export function createDataStore(dataDir) {
         enabled: Boolean(data?.enabled),
         telegramBotToken: typeof data?.telegramBotToken === 'string' ? data.telegramBotToken : '',
         telegramChatId: typeof data?.telegramChatId === 'string' ? data.telegramChatId : '',
-        dailyHourWib: Number.isInteger(data?.dailyHourWib) ? Math.min(23, Math.max(0, data.dailyHourWib)) : 21,
+        dailyHourWib: Number.isInteger(data?.dailyHourWib) ? Math.min(23, Math.max(0, data.dailyHourWib)) : 7,
         lastSentDate: typeof data?.lastSentDate === 'string' ? data.lastSentDate : '',
       };
     },

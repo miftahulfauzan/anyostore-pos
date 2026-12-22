@@ -1,4 +1,4 @@
-import { buildRecommendations, recommendTitles, parseKeywordCsv, trendLabel, inventoryAlerts, recommendCampaigns } from './recommendations.js';
+import { buildRecommendations, buildStoreAudit, recommendTitles, parseKeywordCsv, trendLabel, inventoryAlerts, recommendCampaigns } from './recommendations.js';
 
 const keywordData = [
   { keyword: 'kemeja denim wanita', volume: 18400 },
@@ -26,7 +26,8 @@ const state = {
   days: 7,
   from: '',
   to: '',
-  finance: { grossRevenue: 0, escrowTotal: 0, totalFees: 0, totalHpp: 0, adSpend: 0, adGmv: 0, roas: 0, acos: 0, netProfit: 0, netMarginPct: 0 },
+  finance: { grossRevenue: 0, escrowTotal: 0, escrowMissingCount: 0, totalFees: 0, totalHpp: 0, adSpend: 0, adGmv: 0, roas: 0, acos: 0, netProfit: 0, netMarginPct: 0 },
+  audit: null,
   dailyTrend: [],
   orderSummary: { all: 0, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0 },
   orders: [],
@@ -161,7 +162,9 @@ function renderFinance() {
     grossChangeEl.className = '';
   }
   $('#fin-escrow').textContent = rupiah(fin.escrowTotal);
-  $('#fin-fees').textContent = `Potongan: ${rupiah(fin.totalFees)}`;
+  $('#fin-fees').textContent = fin.escrowMissingCount > 0
+    ? `Potongan: ${rupiah(fin.totalFees)} (${fin.escrowMissingCount} pesanan belum final)`
+    : `Potongan: ${rupiah(fin.totalFees)}`;
   $('#fin-cost').textContent = rupiah((fin.totalHpp || 0) + (fin.opexTotal || 0) + (fin.adSpend || 0));
   $('#fin-cost-detail').textContent = `HPP: ${rupiah(fin.totalHpp)} · Opex: ${rupiah(fin.opexTotal)} · Iklan: ${rupiah(fin.adSpend)}`;
   $('#fin-profit').textContent = rupiah(fin.netProfit);
@@ -371,6 +374,7 @@ async function loadShopData({ refresh = false } = {}) {
     state.products = [];
   }
   state.finance = payload.finance || state.finance;
+  state.audit = payload.audit || null;
   state.dailyTrend = payload.dailyTrend || [];
   state.orderSummary = payload.orderSummary || state.orderSummary;
   state.orders = payload.orders || [];
@@ -409,9 +413,34 @@ async function loadConnectionStatus() {
   } catch { /* static file preview tetap memakai data demo */ }
 }
 
+function renderStoreAudit() {
+  const badge = $('#audit-score-badge');
+  const summaryEl = $('#audit-summary-text');
+  const listEl = $('#audit-issues-list');
+  if (!badge || !summaryEl || !listEl) return;
+  const audit = state.audit || buildStoreAudit({
+    products: state.products || [],
+    finance: state.finance || {},
+    orderSummary: state.orderSummary || {},
+  });
+  badge.textContent = `${audit.score}/100 · ${audit.grade}`;
+  badge.className = audit.score >= 80 ? 'count-badge priority-low' : (audit.score >= 55 ? 'count-badge priority-medium' : 'count-badge priority-high');
+  if (!audit.issues.length) {
+    summaryEl.textContent = 'Tidak ada masalah besar terdeteksi. Pertahankan performa toko.';
+    listEl.innerHTML = '';
+    return;
+  }
+  summaryEl.textContent = `Ditemukan ${audit.issues.length} hal yang bisa diperbaiki, diurutkan dari dampak paling besar.`;
+  listEl.innerHTML = audit.issues.slice(0, 6).map((item) => {
+    const cls = item.severity === 'Tinggi' ? 'high' : (item.severity === 'Sedang' ? 'medium' : 'low');
+    return `<article class="recommendation-card"><span class="priority-badge priority-${cls}">${escapeHtml(item.severity)}</span><div><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.detail)} <em>Saran: ${escapeHtml(item.action)}</em></p></div><span class="score">${escapeHtml(item.area)}</span></article>`;
+  }).join('');
+}
+
 function render() {
   renderStats();
   renderFinance();
+  renderStoreAudit();
   renderAds();
   renderAffiliate();
   renderVideo();

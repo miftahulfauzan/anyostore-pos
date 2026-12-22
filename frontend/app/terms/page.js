@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Terms of Service | Anyostore Studio',
-  description: 'Terms of Service for Anyostore and Anyostore Studio social publishing services.',
+  title: 'Terms of Service | Anyo Studio',
+  description: 'Terms of Service for Anyo Studio social media publishing services.',
 };
 
 const pageStyle = {
@@ -30,19 +30,19 @@ export default function TermsOfServicePage() {
       </nav>
 
       <h1 style={h1Style}>Terms of Service</h1>
-      <p style={metaStyle}>Effective date: December 22, 2026 &middot; Anyostore / Anyostore Studio (anyostore.id)</p>
+      <p style={metaStyle}>Effective date: December 22, 2026 &middot; Anyo Studio (anyostore.id)</p>
 
       <p>
-        By accessing or using <strong>Anyostore</strong> and <strong>Anyostore Studio</strong> at{' '}
+        By accessing or using <strong>Anyo Studio</strong> at{' '}
         <a href="https://anyostore.id" style={linkStyle}>https://anyostore.id</a>, you agree to be bound by these Terms of Service.
         If you do not agree to these terms, please do not use our services.
       </p>
 
       <h2 style={h2Style}>1. Description of Service</h2>
       <p>
-        Anyostore provides a fashion wholesale and reseller platform along with <strong>Anyostore Studio</strong>, a content
-        management and publishing tool that enables authorized resellers, merchants, and partner stores to upload and share
-        promotional product videos to their connected social media accounts (such as TikTok, Instagram, Facebook, and Threads).
+        <strong>Anyo Studio</strong> is a content management and social media publishing platform that enables creators, resellers,
+        merchants, and business users to upload and share promotional videos to their connected social media accounts (such as
+        TikTok, Instagram, Facebook, and Threads).
       </p>
 
       <h2 style={h2Style}>2. User Accounts &amp; Authorization</h2>
@@ -50,7 +50,7 @@ export default function TermsOfServicePage() {
         <li>You are responsible for maintaining the confidentiality of your account credentials.</li>
         <li>
           When connecting a third-party social account, you confirm that you own or are authorized to manage that account and
-          grant Anyostore Studio permission to perform only the actions you initiate.
+          grant Anyo Studio permission to perform only the actions you initiate.
         </li>
         <li>You may revoke access and disconnect your social account at any time.</li>
       </ul>
@@ -64,7 +64,7 @@ export default function TermsOfServicePage() {
 
       <h2 style={h2Style}>4. Third-Party Platforms</h2>
       <p>
-        Anyostore Studio integrates with third-party platforms via their official APIs. We are not responsible for outages, policy
+        Anyo Studio integrates with third-party platforms via their official APIs. We are not responsible for outages, policy
         changes, rate limits, review decisions, or account actions taken by third-party platforms.
       </p>
 
@@ -76,7 +76,7 @@ export default function TermsOfServicePage() {
 
       <h2 style={h2Style}>6. Limitation of Liability</h2>
       <p>
-        To the maximum extent permitted by law, Anyostore shall not be liable for any indirect, incidental, or consequential
+        To the maximum extent permitted by law, Anyo Studio shall not be liable for any indirect, incidental, or consequential
         damages arising from your use of our platform or third-party social media integrations.
       </p>
 

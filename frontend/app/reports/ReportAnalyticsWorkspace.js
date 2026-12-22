@@ -569,7 +569,7 @@ export default function ReportAnalyticsWorkspace({ report, user, activeBranchId,
         <h1 className="report-title">Laporan {selectedLabel}</h1>
       </div>
       <nav className="analytics-report-nav" aria-label="Kategori laporan">
-        {VIEWS.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={selected === id ? "is-active" : ""} aria-current={selected === id ? "page" : undefined} onClick={() => onSelectedViewChange?.(id)}>
+        {VIEWS.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`analytics-report-tab${selected === id ? " is-active" : ""}`} aria-current={selected === id ? "page" : undefined} onClick={() => onSelectedViewChange?.(id)}>
           <Icon size={16} aria-hidden="true" /><span>{id === "products" && user?.role !== "owner" ? "Produk" : label}</span>
         </button>)}
       </nav>

@@ -2,7 +2,7 @@
 # grosir.anyostore.id  = landing katalog grosir
 # reseller.anyostore.id= landing reseller
 # www                     = dialihkan ke domain utama oleh middleware
-{$APP_DOMAIN}, www.{$APP_DOMAIN}, grosir.{$APP_DOMAIN}, reseller.{$APP_DOMAIN} {
+{$APP_DOMAIN}, www.{$APP_DOMAIN}, grosir.{$APP_DOMAIN}, reseller.{$APP_DOMAIN}, studio.{$APP_DOMAIN} {
 	encode zstd gzip
 
 	# Berkas unggahan tidak pernah boleh dieksekusi sebagai halaman.

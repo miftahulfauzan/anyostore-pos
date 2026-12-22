@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server';
 export const APP_HOST = 'anyostore.id';
 export const GROSIR_HOST = 'grosir.anyostore.id';
 export const RESELLER_HOST = 'reseller.anyostore.id';
+export const STUDIO_HOST = 'studio.anyostore.id';
 
 export const config = {
   matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
@@ -42,11 +43,28 @@ export function middleware(request) {
   const isAppHost = host === APP_HOST;
   const isGrosirHost = host === GROSIR_HOST;
   const isResellerHost = host === RESELLER_HOST;
+  const isStudioHost = host === STUDIO_HOST;
 
-  // www (dan host lain yang bukan ketiga peran di atas) -> domain utama.
-  if (!isAppHost && !isGrosirHost && !isResellerHost) {
+  // www (dan host lain yang bukan peran yang dikenal) -> domain utama.
+  if (!isAppHost && !isGrosirHost && !isResellerHost && !isStudioHost) {
     if (host === `www.${APP_HOST}`) {
       return redirect(`https://${APP_HOST}`, url.pathname, url.search);
+    }
+    return NextResponse.next();
+  }
+
+  // ===== Host Anyo Studio (aplikasi publik terpisah dari POS) =====
+  if (isStudioHost) {
+    if (url.pathname === '/privacy' || url.pathname === '/terms') {
+      return NextResponse.next();
+    }
+    if (url.pathname === '/' || url.pathname === '') {
+      url.pathname = '/studio';
+      return NextResponse.rewrite(url);
+    }
+    if (['/login', '/register', '/dashboard', '/callback'].some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) {
+      url.pathname = `/studio${url.pathname}`;
+      return NextResponse.rewrite(url);
     }
     return NextResponse.next();
   }

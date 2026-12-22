@@ -165,6 +165,17 @@
             <div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>Status</th><th>Batas Kirim</th><th>Item</th><th>Total Bayar</th><th class="owner-only">Escrow Bersih</th><th class="owner-only">Potongan</th><th class="owner-only">HPP</th><th>Aksi</th></tr></thead><tbody id="orders-table-body"></tbody></table></div>
           </div>
         </section>
+        <section id="store-audit" class="section-block panel" data-views="overview">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">AUDIT KESEHATAN TOKO</p>
+              <h2>Yang kurang &amp; bisa diperbaiki</h2>
+            </div>
+            <span id="audit-score-badge" class="count-badge">—</span>
+          </div>
+          <p id="audit-summary-text" class="import-status">Menunggu analisis toko...</p>
+          <div id="audit-issues-list" class="recommendation-list"></div>
+        </section>
         <section id="recommendations" class="section-block" data-views="overview"><div class="section-heading"><div><p class="eyebrow">PRIORITAS HARI INI</p><h2>Rekomendasi yang paling berdampak</h2></div><span class="section-note">Berdasarkan stok, tren order, dan kualitas judul</span></div><div id="recommendation-list" class="recommendation-list"></div></section>
         <section id="products" class="panel section-block" data-views="products"><div class="panel-heading"><div><p class="eyebrow">INVENTARIS &amp; HPP</p><h2>Produk, Stok POS &amp; Laba</h2></div><div class="inline-actions owner-only"><label class="button button-tertiary" for="hpp-file">Import CSV HPP<input id="hpp-file" type="file" accept=".csv,text/csv" hidden /></label><button id="save-hpp-button" type="button" class="button button-secondary">Simpan HPP</button><button id="export-products-button" type="button" class="button button-tertiary">Export CSV</button></div></div>
           <div class="table-toolbar">

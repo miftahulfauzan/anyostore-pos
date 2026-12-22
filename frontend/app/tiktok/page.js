@@ -133,8 +133,8 @@ export default function TikTokStudioPage() {
 
   return (
     <AppShell
-      title="Anyostore TikTok Studio"
-      subtitle="Hubungkan akun TikTok resmi Anyostore dan publikasikan video promosi langsung dari sistem."
+      title="Anyo Studio"
+      subtitle="Hubungkan akun TikTok Anda dan publikasikan video promosi langsung dari Anyo Studio."
       actions={
         <div className="header-action-links">
           <button type="button" className="secondary" onClick={loadStatus} disabled={loading}>
@@ -159,7 +159,7 @@ export default function TikTokStudioPage() {
         <h2 style={{ marginTop: 0 }}>Akun TikTok Terhubung</h2>
         {!status?.connected || !profile ? (
           <div>
-            <p style={{ marginBottom: 12 }}>Belum ada akun TikTok yang terhubung ke Anyostore TikTok Studio.</p>
+            <p style={{ marginBottom: 12 }}>Belum ada akun TikTok yang terhubung ke Anyo Studio.</p>
             <button type="button" onClick={handleConnect} disabled={loading}>
               Hubungkan Akun TikTok
             </button>

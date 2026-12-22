@@ -502,13 +502,28 @@ function countOrderItems(orders = []) {
   return { counts, revenues };
 }
 
-function extractStock(item) {
-  const stock = item.stock_info_v2?.summary_info?.total_available_stock
-    ?? item.stock_info?.[0]?.current_stock
-    ?? item.stock
-    ?? item.total_stock
-    ?? 0;
-  return Number(stock) || 0;
+export function extractStock(item) {
+  if (!item || typeof item !== 'object') return 0;
+  if (Number.isFinite(Number(item.model_stock_total)) && item.has_model_stock_fetched) {
+    return Math.max(0, Number(item.model_stock_total));
+  }
+  const summaryStock = item.stock_info_v2?.summary_info?.total_available_stock;
+  const sellerStocks = Array.isArray(item.stock_info_v2?.seller_stock) ? item.stock_info_v2.seller_stock : [];
+  const shopeeStocks = Array.isArray(item.stock_info_v2?.shopee_stock) ? item.stock_info_v2.shopee_stock : [];
+  const sellerTotal = sellerStocks.reduce((sum, entry) => sum + (Number(entry?.stock ?? entry?.available_stock ?? 0) || 0), 0);
+  const shopeeTotal = shopeeStocks.reduce((sum, entry) => sum + (Number(entry?.stock ?? entry?.available_stock ?? 0) || 0), 0);
+  if (summaryStock !== undefined && summaryStock !== null && Number(summaryStock) > 0) {
+    return Math.max(0, Number(summaryStock));
+  }
+  if (sellerTotal > 0 || shopeeTotal > 0) {
+    return Math.max(0, sellerTotal + shopeeTotal);
+  }
+  if (Array.isArray(item.stock_info) && item.stock_info.length) {
+    const legacyTotal = item.stock_info.reduce((sum, entry) => sum + (Number(entry?.current_stock ?? entry?.normal_stock ?? 0) || 0), 0);
+    if (legacyTotal > 0) return Math.max(0, legacyTotal);
+  }
+  const direct = item.stock ?? item.total_stock ?? summaryStock ?? 0;
+  return Math.max(0, Number(direct) || 0);
 }
 
 function lookupMappedValue(map, { id = '', sku = '', name = '' }) {
@@ -620,7 +635,22 @@ async function fetchAllItems(client) {
     const payload = await client.getItemBaseInfo(group);
     detailed.push(...responseList(payload, 'item_list'));
   }
-  return detailed.length ? detailed : listed;
+  const items = detailed.length ? detailed : listed;
+  if (typeof client.getModelList === 'function') {
+    const needModels = items.filter((item) => item?.has_model && extractStock(item) <= 0).slice(0, 120);
+    for (const group of chunkArray(needModels, 5)) {
+      const settled = await Promise.allSettled(group.map((item) => client.getModelList(item.item_id)));
+      settled.forEach((result, idx) => {
+        if (result.status !== 'fulfilled') return;
+        const models = responseList(result.value, 'model');
+        if (!Array.isArray(models) || !models.length) return;
+        const total = models.reduce((sum, model) => sum + extractStock(model), 0);
+        group[idx].model_stock_total = total;
+        group[idx].has_model_stock_fetched = true;
+      });
+    }
+  }
+  return items;
 }
 
 async function fetchOrdersInRange(client, timeFrom, timeTo) {
@@ -668,16 +698,28 @@ async function fetchEscrowMap(client, orders) {
       const otherFee = Math.abs(Number(income.seller_coin_cash_back || 0))
         + Math.abs(Number(income.ams_commission_fee || 0))
         + Math.abs(Number(income.seller_transaction_fee || 0));
+      const feeBreakdownTotal = commissionFee + serviceFee + sellerVoucher + otherFee;
       const escrowAmount = Number(income.escrow_amount ?? income.final_escrow_amount ?? 0);
-      const buyerTotal = Number(income.buyer_total_amount ?? income.order_selling_price ?? group[idx].total_amount ?? 0);
+      const orderGross = Number(
+        income.order_selling_price
+        ?? income.cost_of_goods_sold
+        ?? group[idx].total_amount
+        ?? income.buyer_total_amount
+        ?? 0,
+      );
+      // Rekonsiliasi potongan agar Omzet Kotor - Potongan selalu selaras dengan Escrow Bersih.
+      const totalFees = orderGross >= escrowAmount
+        ? Math.max(0, Math.round(orderGross - escrowAmount))
+        : feeBreakdownTotal;
       escrowBySn.set(orderSn, {
-        buyerTotal,
+        buyerTotal: orderGross,
         escrowAmount,
         commissionFee,
         serviceFee,
         sellerVoucher,
         otherFee,
-        totalFees: commissionFee + serviceFee + sellerVoucher + otherFee,
+        feeBreakdownTotal,
+        totalFees,
       });
     });
   }
@@ -695,6 +737,10 @@ export function aggregateMetrics({ orders = [], previousOrders = [], escrowBySn 
   let serviceFee = 0;
   let sellerVoucher = 0;
   let otherFee = 0;
+  let totalFees = 0;
+  let feeBreakdownTotal = 0;
+  let escrowMissingCount = 0;
+  let currentComparableGross = 0;
   let totalHpp = 0;
   let validOrdersCount = 0;
 
@@ -732,11 +778,15 @@ export function aggregateMetrics({ orders = [], previousOrders = [], escrowBySn 
 
     if (!isCancelledOrUnpaid) {
       grossRevenue += orderGross;
+      currentComparableGross += Number(order.total_amount || 0);
       escrowTotal += orderEscrow;
+      if (!escrow) escrowMissingCount += 1;
       commissionFee += escrow?.commissionFee || 0;
       serviceFee += escrow?.serviceFee || 0;
       sellerVoucher += escrow?.sellerVoucher || 0;
       otherFee += escrow?.otherFee || 0;
+      feeBreakdownTotal += escrow?.feeBreakdownTotal || 0;
+      totalFees += orderFees;
       totalHpp += orderHpp;
 
       const dayRow = ensureDay(wibDateKey(order.create_time || Math.floor(Date.now() / 1000)));
@@ -805,7 +855,7 @@ export function aggregateMetrics({ orders = [], previousOrders = [], escrowBySn 
     prevValidOrders++;
     prevGrossRevenue += Number(prev.total_amount || 0);
   }
-  const grossChangePct = prevGrossRevenue > 0 ? Number((((grossRevenue - prevGrossRevenue) / prevGrossRevenue) * 100).toFixed(1)) : null;
+  const grossChangePct = prevGrossRevenue > 0 ? Number((((currentComparableGross - prevGrossRevenue) / prevGrossRevenue) * 100).toFixed(1)) : null;
   const ordersChangePct = prevValidOrders > 0 ? Number((((validOrdersCount - prevValidOrders) / prevValidOrders) * 100).toFixed(1)) : null;
 
   return {
@@ -815,11 +865,13 @@ export function aggregateMetrics({ orders = [], previousOrders = [], escrowBySn 
       grossChangePct,
       ordersChangePct,
       escrowTotal: Math.round(escrowTotal),
+      escrowMissingCount,
       commissionFee: Math.round(commissionFee),
       serviceFee: Math.round(serviceFee),
       sellerVoucher: Math.round(sellerVoucher),
       otherFee: Math.round(otherFee),
-      totalFees: Math.round(commissionFee + serviceFee + sellerVoucher + otherFee),
+      feeBreakdownTotal: Math.round(feeBreakdownTotal),
+      totalFees: Math.round(totalFees),
       totalHpp: Math.round(totalHpp),
       opexTotal,
       adSpend: Math.round(adSpend),

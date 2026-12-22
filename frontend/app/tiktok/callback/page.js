@@ -49,7 +49,7 @@ function CallbackRunner() {
         <div>
           <p style={{ color: 'var(--danger, #dc2626)' }}>{error}</p>
           <button type="button" onClick={() => router.replace('/tiktok')}>
-            Kembali ke Anyostore TikTok Studio
+            Kembali ke Anyo Studio
           </button>
         </div>
       ) : (
@@ -61,7 +61,7 @@ function CallbackRunner() {
 
 export default function TikTokCallbackPage() {
   return (
-    <AppShell title="Otorisasi TikTok" subtitle="Menghubungkan akun TikTok ke Anyostore.">
+    <AppShell title="Otorisasi TikTok" subtitle="Menghubungkan akun TikTok ke Anyo Studio.">
       <Suspense fallback={<div className="panel"><p>Memproses otorisasi...</p></div>}>
         <CallbackRunner />
       </Suspense>

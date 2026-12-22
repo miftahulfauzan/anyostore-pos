@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Privacy Policy | Anyostore Studio',
-  description: 'Privacy Policy for Anyostore and Anyostore Studio social publishing services.',
+  title: 'Privacy Policy | Anyo Studio',
+  description: 'Privacy Policy for Anyo Studio social media publishing services.',
 };
 
 const pageStyle = {
@@ -30,13 +30,13 @@ export default function PrivacyPolicyPage() {
       </nav>
 
       <h1 style={h1Style}>Privacy Policy</h1>
-      <p style={metaStyle}>Effective date: December 22, 2026 &middot; Anyostore / Anyostore Studio (anyostore.id)</p>
+      <p style={metaStyle}>Effective date: December 22, 2026 &middot; Anyo Studio (anyostore.id)</p>
 
       <p>
-        This Privacy Policy explains how <strong>Anyostore</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) collects, uses,
-        stores, and protects information when you use <strong>Anyostore</strong> and <strong>Anyostore Studio</strong> at{' '}
-        <a href="https://anyostore.id" style={linkStyle}>https://anyostore.id</a>, including our wholesale/reseller catalog and
-        connected social media publishing features.
+        This Privacy Policy explains how <strong>Anyo Studio</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) collects, uses,
+        stores, and protects information when you use <strong>Anyo Studio</strong> at{' '}
+        <a href="https://anyostore.id" style={linkStyle}>https://anyostore.id</a>, including our content publishing and
+        connected social media features.
       </p>
 
       <h2 style={h2Style}>1. Information We Collect</h2>
@@ -98,7 +98,7 @@ export default function PrivacyPolicyPage() {
 
       <h2 style={h2Style}>8. Contact Us</h2>
       <p>
-        If you have questions about this Privacy Policy or wish to request data deletion, please contact Anyostore via{' '}
+        If you have questions about this Privacy Policy or wish to request data deletion, please contact Anyo Studio via{' '}
         <a href="https://anyostore.id" style={linkStyle}>https://anyostore.id</a>.
       </p>
     </main>

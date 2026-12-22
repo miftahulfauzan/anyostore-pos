@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anyostore POS — Presentasi Proyek</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-canvas: #F4F1EA;
+    --bg-paper: #FAF8F4;
+    --bg-dark: #0F1F33;
+    --bg-dark-2: #162B45;
+    --denim: #1E3A5F;
+    --denim-mid: #2E5D8F;
+    --denim-soft: #DCE6F1;
+    --stitch: #C97A40;
+    --stitch-soft: #F3E4D7;
+    --ink: #162230;
+    --muted: #5A6775;
+    --muted-light: #A9B8CA;
+    --border: #DDD5C7;
+    --border-dark: rgba(255, 255, 255, 0.14);
+    --ok: #2B7A4B;
+    --ok-soft: #E0F0E6;
+    --warn: #B45309;
+    --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+    --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: #0B1624;
+    font-family: var(--font-body);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Deck viewport */
+  .deck {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(28px, 4.5vw, 60px) clamp(28px, 5.5vw, 76px);
+    background: var(--bg-canvas);
+    color: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(28px, 0, 0) scale(0.99);
+    transition: opacity 420ms var(--ease), transform 460ms var(--ease);
+    overflow-y: auto;
+  }
+
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    z-index: 2;
+  }
+
+  .slide.prev {
+    transform: translate3d(-28px, 0, 0) scale(0.99);
+  }
+
+  .slide.dark {
+    background:
+      radial-gradient(circle at 85% 18%, rgba(46, 93, 143, 0.36) 0%, transparent 45%),
+      radial-gradient(circle at 12% 88%, rgba(201, 122, 64, 0.14) 0%, transparent 38%),
+      var(--bg-dark);
+    color: #F4F1EA;
+  }
+
+  /* Subtle selvedge texture accent on light slides */
+  .slide:not(.dark)::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--denim) 0%, var(--denim-mid) 78%, var(--stitch) 78%, var(--stitch) 100%);
+  }
+
+  /* Slide chrome */
+  .slide-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--denim-mid);
+  }
+
+  .dark .eyebrow {
+    color: #9DC0E4;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 24px;
+    height: 1.5px;
+    background: var(--stitch);
+  }
+
+  .lot-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  .dark .lot-tag {
+    color: var(--muted-light);
+    border-color: var(--border-dark);
+  }
+
+  .slide-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(18px, 2.8vh, 32px);
+    padding: clamp(14px, 2vh, 24px) 0;
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .slide-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed rgba(201, 122, 64, 0.45);
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .dark .slide-foot {
+    border-top-color: rgba(201, 122, 64, 0.4);
+    color: var(--muted-light);
+  }
+
+  .foot-brand {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* Typography */
+  h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.03;
+    letter-spacing: -0.015em;
+  }
+
+  h1 {
+    font-size: clamp(50px, 7.6vw, 112px);
+  }
+
+  h2 {
+    font-size: clamp(34px, 4.4vw, 62px);
+  }
+
+  h3 {
+    font-size: clamp(16px, 1.45vw, 20px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .dark h3 {
+    color: #F4F1EA;
+  }
+
+  em.accent {
+    font-style: italic;
+    color: var(--denim-mid);
+  }
+
+  .dark em.accent {
+    color: #E8B185;
+  }
+
+  .lead {
+    font-size: clamp(16px, 1.55vw, 21px);
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: 68ch;
+  }
+
+  .dark .lead {
+    color: #C7D4E3;
+  }
+
+  p {
+    line-height: 1.55;
+    color: var(--muted);
+    font-size: clamp(13.5px, 1.1vw, 15.5px);
+  }
+
+  .dark p {
+    color: #BCCBDB;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(30, 58, 95, 0.08);
+    color: var(--denim);
+  }
+
+  .dark code {
+    background: rgba(255, 255, 255, 0.1);
+    color: #DCE9F7;
+  }
+
+  /* Layout helpers */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(14px, 2vw, 26px);
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(14px, 1.8vw, 22px);
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(12px, 1.6vw, 20px);
+  }
+
+  .split-40-60 {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: clamp(20px, 3vw, 44px);
+    align-items: center;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--bg-paper);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: clamp(18px, 2vw, 26px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dark .card {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: var(--border-dark);
+  }
+
+  .card.featured {
+    background: var(--denim);
+    border-color: var(--denim);
+    color: #F4F1EA;
+  }
+
+  .card.featured h3,
+  .card.featured p {
+    color: #F4F1EA;
+  }
+
+  .card.featured p {
+    color: rgba(244, 241, 234, 0.84);
+  }
+
+  .card.featured code {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+
+  .card-index {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--stitch);
+  }
+
+  .card-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--denim-soft);
+    color: var(--denim);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  .card.featured .card-icon {
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+  }
+
+  .dark .card-icon {
+    background: rgba(157, 192, 228, 0.14);
+    color: #B7D4F0;
+  }
+
+  /* Cover specific */
+  .cover-wrap {
+    display: grid;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: clamp(24px, 4vw, 60px);
+    align-items: center;
+  }
+
+  .cover-domains {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-paper);
+    color: var(--denim);
+  }
+
+  .dark .pill {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--border-dark);
+    color: #E2ECF7;
+  }
+
+  .pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+
+  .pill.stitch {
+    border-color: rgba(201, 122, 64, 0.45);
+    color: #F1C9A7;
+  }
+
+  .pill.stitch .dot {
+    background: var(--stitch);
+  }
+
+  /* Denim label card on cover */
+  .brand-patch {
+    background: linear-gradient(155deg, #1B3554 0%, #102136 100%);
+    border: 1px solid rgba(201, 122, 64, 0.45);
+    border-radius: 20px;
+    padding: 28px;
+    position: relative;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .brand-patch::after {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border: 1px dashed rgba(201, 122, 64, 0.45);
+    border-radius: 13px;
+    pointer-events: none;
+  }
+
+  .patch-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    padding-bottom: 10px;
+    font-size: 13px;
+  }
+
+  .patch-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .patch-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: #93ACC6;
+    text-transform: uppercase;
+  }
+
+  .patch-val {
+    font-weight: 600;
+    color: #F4F1EA;
+    text-align: right;
+  }
+
+  /* Big Metrics */
+  .metric-card {
+    background: var(--bg-paper);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: clamp(18px, 2vw, 24px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .metric-num {
+    font-family: var(--font-display);
+    font-size: clamp(46px, 5vw, 72px);
+    line-height: 0.95;
+    color: var(--denim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-label {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .metric-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  /* Lists */
+  .clean-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .clean-list li {
+    position: relative;
+    padding-left: 18px;
+    font-size: clamp(13px, 1.05vw, 15px);
+    line-height: 1.48;
+    color: var(--muted);
+  }
+
+  .clean-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--stitch);
+  }
+
+  .dark .clean-list li {
+    color: #C7D4E3;
+  }
+
+  .clean-list li strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .dark .clean-list li strong {
+    color: #FFFFFF;
+  }
+
+  /* Architecture Flow */
+  .arch-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .arch-arrow {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--stitch);
+    letter-spacing: 0.1em;
+  }
+
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .pipe-step {
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid var(--border-dark);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+  }
+
+  .pipe-step.highlight {
+    border-color: rgba(201, 122, 64, 0.7);
+    background: rgba(201, 122, 64, 0.11);
+  }
+
+  .pipe-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #E8B185;
+    font-weight: 600;
+  }
+
+  .pipe-title {
+    font-weight: 600;
+    font-size: 15px;
+    color: #F4F1EA;
+  }
+
+  .pipe-desc {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #B9C8DA;
+  }
+
+  /* Bar visual for tests */
+  .bar-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 150px 1fr 70px;
+    align-items: center;
+    gap: 14px;
+    font-size: 13.5px;
+  }
+
+  .bar-track {
+    height: 14px;
+    background: #E5DFD3;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--denim);
+    transition: width 700ms var(--ease);
+  }
+
+  .bar-fill.mid { background: var(--denim-mid); }
+  .bar-fill.stitch { background: var(--stitch); }
+
+  .bar-val {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--ink);
+    text-align: right;
+  }
+
+  /* Swatches */
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .swatch {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--bg-paper);
+  }
+
+  .swatch-color {
+    height: 48px;
+  }
+
+  .swatch-info {
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .swatch-info strong {
+    display: block;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  /* Role badges */
+  .role-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .role-chip {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 8px;
+    background: var(--denim-soft);
+    color: var(--denim);
+  }
+
+  .role-chip.owner {
+    background: var(--denim);
+    color: #fff;
+  }
+
+  /* Bottom navigation controls */
+  .nav-bar {
+    position: fixed;
+    right: 22px;
+    bottom: 18px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(15, 31, 51, 0.88);
+    backdrop-filter: blur(10px);
+    padding: 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+  }
+
+  .nav-btn {
+    border: none;
+    background: transparent;
+    color: #F4F1EA;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-family: var(--font-mono);
+    transition: background 180ms ease;
+  }
+
+  .nav-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .nav-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .nav-btn.text {
+    width: auto;
+    padding: 0 10px;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+
+  .nav-count {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: #C9D8E8;
+    padding: 0 8px;
+    min-width: 56px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Progress rail */
+  .progress-rail {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: rgba(0, 0, 0, 0.12);
+    z-index: 40;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--denim-mid), var(--stitch));
+    transition: width 360ms var(--ease);
+  }
+
+  /* Overview modal */
+  .overview {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(11, 22, 36, 0.94);
+    backdrop-filter: blur(10px);
+    padding: 36px;
+    display: none;
+    flex-direction: column;
+    gap: 20px;
+    overflow-y: auto;
+  }
+
+  .overview.open {
+    display: flex;
+  }
+
+  .overview-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #F4F1EA;
+  }
+
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+  }
+
+  .ov-item {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 16px;
+    color: #F4F1EA;
+    text-align: left;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: border-color 180ms ease, background 180ms ease;
+  }
+
+  .ov-item:hover,
+  .ov-item.current {
+    border-color: var(--stitch);
+    background: rgba(201, 122, 64, 0.14);
+  }
+
+  .ov-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #E8B185;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .ov-title {
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  /* Compact table */
+  .mini-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+
+  .mini-table th,
+  .mini-table td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mini-table th {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--denim-mid);
+  }
+
+  .mini-table td {
+    color: var(--muted);
+  }
+
+  .mini-table td:first-child {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* Responsive */
+  @media (max-width: 960px) {
+    .cover-wrap,
+    .split-40-60,
+    .grid-4,
+    .pipeline {
+      grid-template-columns: 1fr 1fr;
+    }
+    .grid-3 {
+      grid-template-columns: 1fr 1fr;
+    }
+    .brand-patch {
+      display: none;
+    }
+    .cover-wrap {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 680px) {
+    .slide {
+      padding: 24px 20px 80px;
+    }
+    .grid-2,
+    .grid-3,
+    .grid-4,
+    .split-40-60,
+    .pipeline,
+    .swatches {
+      grid-template-columns: 1fr;
+    }
+    .bar-row {
+      grid-template-columns: 110px 1fr 56px;
+    }
+    .nav-bar {
+      right: 50%;
+      transform: translateX(50%);
+      bottom: 12px;
+    }
+  }
+
+  /* Print to PDF 16:9 landscape */
+  @page {
+    size: 13.333in 7.5in;
+    margin: 0;
+  }
+
+  @media print {
+    html, body {
+      overflow: visible;
+      height: auto;
+      background: #fff;
+    }
+    .deck {
+      height: auto;
+      overflow: visible;
+    }
+    .slide {
+      position: relative !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      width: 13.333in;
+      height: 7.5in;
+      page-break-after: always;
+      break-after: page;
+      overflow: hidden;
+    }
+    .nav-bar, .progress-rail, .overview {
+      display: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+  <!-- SLIDE 1: COVER -->
+  <section class="slide dark active" data-title="Sampul — Anyostore POS">
+    <div class="slide-top">
+      <span class="eyebrow">Product &amp; Engineering Deck</span>
+      <span class="lot-tag">LOT · 2026</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="cover-wrap">
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <h1>Anyostore <em class="accent">POS</em></h1>
+          <p class="lead">
+            Sistem kasir, manajemen gudang multi-cabang, dan katalog grosir/reseller pakaian denim wanita — dibangun untuk kecepatan operasional toko fisik dan akurasi stok lintas kanal.
+          </p>
+          <div class="cover-domains">
+            <span class="pill"><span class="dot"></span>anyostore.id</span>
+            <span class="pill"><span class="dot"></span>grosir.anyostore.id</span>
+            <span class="pill"><span class="dot"></span>reseller.anyostore.id</span>
+            <span class="pill stitch"><span class="dot"></span>shopee.anyostore.id</span>
+          </div>
+        </div>
+
+        <aside class="brand-patch" aria-label="Ringkasan platform">
+          <div class="patch-row">
+            <span class="patch-label">Backend</span>
+            <span class="patch-val">Express (Node 20) · MySQL 8.4</span>
+          </div>
+          <div class="patch-row">
+            <span class="patch-label">Web / PWA</span>
+            <span class="patch-val">Next.js 16 · React 18</span>
+          </div>
+          <div class="patch-row">
+            <span class="patch-label">Mobile</span>
+            <span class="patch-val">Flutter (Android &amp; iOS)</span>
+          </div>
+          <div class="patch-row">
+            <span class="patch-label">Infra</span>
+            <span class="patch-val">Docker · Caddy Auto-HTTPS</span>
+          </div>
+          <div class="patch-row">
+            <span class="patch-label">Cakupan Uji</span>
+            <span class="patch-val">243 file test otomatis</span>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">pos-pakaian · miftahulfauzan/anyostore-pos</span>
+      <span>Gunakan ← → atau klik tombol untuk navigasi · Tekan G untuk daftar slide</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: KONTEKS & MASALAH -->
+  <section class="slide" data-title="Mengapa Anyostore POS Dibangun">
+    <div class="slide-top">
+      <span class="eyebrow">Latar Belakang</span>
+      <span class="lot-tag">02 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Operasional denim grosir butuh <em class="accent">lebih dari</em> kasir biasa.</h2>
+      <p class="lead">
+        Bisnis pakaian denim wanita dengan cabang toko, gudang terpisah, dan pembeli grosir menghadapi masalah nyata yang sering tidak tertangani oleh POS generik.
+      </p>
+
+      <div class="grid-3">
+        <article class="card">
+          <span class="card-index">MASALAH 01</span>
+          <h3>Harga bertingkat &amp; negosiasi</h3>
+          <p>Pelanggan retail, semi grosir, dan grosir seri memiliki aturan harga berbeda serta harga wholesale otomatis. Kesalahan hitung manual menggerus margin setiap hari.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">MASALAH 02</span>
+          <h3>Stok terpecah lintas cabang</h3>
+          <p>Toko dan gudang punya peran berbeda. Transfer, barang reject, opname, serta pesanan online mudah membuat selisih jika stok ditulis di banyak tempat sekaligus.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">MASALAH 03</span>
+          <h3>Koneksi tidak selalu stabil</h3>
+          <p>Saat ramai di toko fisik atau gudang, jaringan putus tidak boleh menghentikan transaksi kasir, pencatatan biaya, atau cetak struk thermal Bluetooth.</p>
+        </article>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Masalah Bisnis → Solusi Terpadu</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: EKOSISTEM PRODUK -->
+  <section class="slide" data-title="Ekosistem 3 Kanal Terhubung">
+    <div class="slide-top">
+      <span class="eyebrow">Arsitektur Produk</span>
+      <span class="lot-tag">03 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Satu inti data, <em class="accent">tiga kanal</em> yang saling sinkron.</h2>
+
+      <div class="arch-stack">
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-icon">PUB</span>
+            <h3>Katalog Publik</h3>
+            <p>Beranda pilihan denim, katalog <strong>Grosir</strong> (order via WhatsApp multi-admin), portal <strong>Reseller</strong> (akun, reservasi stok, lacak pesanan), serta <strong>Shopee Growth Advisor</strong> terpisah.</p>
+          </article>
+          <article class="card featured">
+            <span class="card-icon">WEB</span>
+            <h3>Web &amp; PWA Staf</h3>
+            <p>Next.js 16 App Router untuk operasional harian: kasir POS, produk &amp; media, stok/gudang, opname, keuangan, komisi, laporan pajak, dan setelan cabang.</p>
+          </article>
+          <article class="card">
+            <span class="card-icon">APP</span>
+            <h3>Mobile Offline-First</h3>
+            <p>Aplikasi Flutter Android &amp; iOS untuk kasir &amp; admin gudang: keranjang cepat, antrean offline <code>sqflite</code>, scan barcode, dan cetak struk/label thermal BLE.</p>
+          </article>
+        </div>
+
+        <div class="arch-arrow">▼ &nbsp; REST API · Cookie HttpOnly / Bearer JWT · Idempotency UUID &nbsp; ▼</div>
+
+        <div class="grid-2">
+          <article class="card" style="flex-direction:row;align-items:center;gap:16px;">
+            <span class="card-icon" style="flex-shrink:0;">API</span>
+            <div>
+              <h3>Core Backend — Express (Node 20)</h3>
+              <p>26 modul router untuk transaksi, inventori, keuangan, pajak, komisi, reseller, printer, dan backup. Media fleksibel di disk atau database.</p>
+            </div>
+          </article>
+          <article class="card" style="flex-direction:row;align-items:center;gap:16px;">
+            <span class="card-icon" style="flex-shrink:0;">DB</span>
+            <div>
+              <h3>MySQL 8.4 — Transaksi &amp; Integritas</h3>
+              <p>77 migrasi ter-hash SHA-256 (<code>_migrations</code>), penomoran invoice atomik (<code>FOR UPDATE</code>), serta audit log perubahan harga &amp; stok.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Ekosistem Produk</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: SKALA SISTEM -->
+  <section class="slide" data-title="Fakta & Skala Kodebase">
+    <div class="slide-top">
+      <span class="eyebrow">Snapshot Repositori</span>
+      <span class="lot-tag">04 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Dirancang untuk produksi, <em class="accent">bukan</em> sekadar prototipe.</h2>
+
+      <div class="grid-4">
+        <div class="metric-card">
+          <span class="metric-num">26</span>
+          <span class="metric-label">Modul Route API</span>
+          <span class="metric-sub"><code>backend/src/routes/*.js</code></span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-num">77</span>
+          <span class="metric-label">Migrasi SQL</span>
+          <span class="metric-sub">Berlapis &amp; ber-hash SHA-256</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-num">243</span>
+          <span class="metric-label">File Uji Otomatis</span>
+          <span class="metric-sub">Backend · Frontend · Flutter</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-num">5</span>
+          <span class="metric-label">Peran RBAC</span>
+          <span class="metric-sub">Owner, Manager, Admin, Kasir, Gudang</span>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px 20px;">
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>Area Modul</th>
+              <th>Cakupan Utama</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Penjualan &amp; Kasir</td>
+              <td><code>transactions</code>, <code>returns</code>, <code>cash-drawer</code>, <code>promotions</code>, <code>customers</code>, <code>printer</code></td>
+            </tr>
+            <tr>
+              <td>Produk &amp; Gudang</td>
+              <td><code>products</code>, <code>inventory</code>, <code>inventory-control</code>, <code>purchase-orders</code>, <code>suppliers</code></td>
+            </tr>
+            <tr>
+              <td>Keuangan &amp; Laporan</td>
+              <td><code>finance</code>, <code>reports</code>, <code>tax</code>, <code>commissions</code>, <code>dashboard</code>, <code>activity-logs</code></td>
+            </tr>
+            <tr>
+              <td>Kanal &amp; Integrasi</td>
+              <td><code>public</code>, <code>reseller</code>, <code>reseller-admin</code>, <code>link-page</code>, <code>tiktok</code>, <code>olsera-import</code>, <code>backup</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Data faktual diambil langsung dari repositori aktif</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: ATURAN BISNIS INTI -->
+  <section class="slide" data-title="Aturan Bisnis Inti">
+    <div class="slide-top">
+      <span class="eyebrow">Single Source of Truth</span>
+      <span class="lot-tag">05 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Empat aturan inti yang menjaga <em class="accent">angka selalu cocok</em>.</h2>
+      <p class="lead">
+        Logika bisnis sensitif dilarang diduplikasi di UI. Semua klien (Web &amp; Mobile) memanggil satu sumber kebenaran di server.
+      </p>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="card-index">01 · HARGA</span>
+          <h3><code>backend/src/pricing.js</code></h3>
+          <p>Satu-satunya logika tier harga (reguler, semi grosir, grosir seri) dan harga wholesale. Dipakai identik saat preview keranjang maupun checkout final — harga varian kosong otomatis mengikuti harga produk.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">02 · STOK LEVEL PRODUK</span>
+          <h3><code>backend/src/stock.js</code></h3>
+          <p><code>adjustStock()</code> menjadi satu-satunya jalur tulis stok ke <code>warehouse_stocks</code>, <code>products.stock</code>, dan <code>stock_mutations</code>. Varian murni pembeda gambar/warna sehingga stok tidak pernah terpecah.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">03 · UANG, TANGGAL &amp; STATUS</span>
+          <h3><code>money.js</code> · <code>local-date.js</code> · <code>sales-status.js</code></h3>
+          <p>Pembulatan uang tunggal, tanggal bisnis eksplisit zona WIB (bukan UTC), serta konstanta status penjualan terpusat. Retur &amp; refund memakai <code>closing-math.js</code> agar tidak pernah dikurangi ganda.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">04 · PARITAS STRUK</span>
+          <h3><code>backend/src/receipt-lines.js</code></h3>
+          <p>Penyusun baris struk tunggal yang identik antara web <code>/receipt/[id]</code> dan Dart <code>receipt_layout.dart</code>. Dijaga fixture golden agar urutan item, nomor urut, dan <code>Total Qty</code> selalu presisi.</p>
+        </article>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Disiplin Domain Logic</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: MULTI-CABANG & GUDANG -->
+  <section class="slide" data-title="Operasional Multi-Cabang & Gudang">
+    <div class="slide-top">
+      <span class="eyebrow">Inventori &amp; Cabang</span>
+      <span class="lot-tag">06 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="split-40-60">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <h2>Kontrol penuh dari <em class="accent">gudang pusat</em> ke setiap toko.</h2>
+          <p>
+            Setiap cabang memiliki katalog mandiri dan tipe operasional yang tegas: <strong>toko</strong> (dengan kasir POS) atau <strong>gudang</strong> (fokus stok tanpa POS).
+          </p>
+          <ul class="clean-list">
+            <li><strong>Clone katalog aman:</strong> SKU cabang memakai prefix <code>B{id}-</code> dan foto disalin ke path baru via <code>copyMediaFile</code> (cek ref-count sebelum hapus).</li>
+            <li><strong>Dashboard terpisah:</strong> Dashboard penjualan dan Dashboard Stok dipisah agar tim gudang tidak terdistraksi metrik kasir.</li>
+            <li><strong>Media presisi 1:1:</strong> Foto produk di-crop JPEG 1200×1200 dengan transform persen WYSIWYG lintas ukuran layar.</li>
+          </ul>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <span class="card-index">MUTASI</span>
+            <h3>Masuk / Keluar Batch</h3>
+            <p>Nomor batch otomatis <code>BATCH-YYYYMMDD-NNN</code> lengkap dengan pilihan saluran keluar (WA, Shopee, TikTok, Reseller, Toko).</p>
+          </article>
+          <article class="card">
+            <span class="card-index">TRANSFER</span>
+            <h3>Antar Gudang &amp; Cabang</h3>
+            <p>Transfer stok otomatis membuat produk di tujuan bila belum ada, dilengkapi riwayat &amp; dukungan pembatalan aman.</p>
+          </article>
+          <article class="card">
+            <span class="card-index">OPNAME</span>
+            <h3>Snapshot &amp; Revision</h3>
+            <p>Stok opname menyimpan snapshot stok saat mulai agar konflik perubahan terdeteksi sebelum selisih disimpan.</p>
+          </article>
+          <article class="card">
+            <span class="card-index">LOKASI</span>
+            <h3>Posisi Rak per Gudang</h3>
+            <p>Kolom <code>rack_position</code> membantu tim gudang menemukan lokasi fisik barang denim dengan cepat dan cetak label barcode.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Manajemen Multi-Cabang &amp; Gudang</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: KANAL PENJUALAN -->
+  <section class="slide" data-title="Kanal Penjualan: POS, Grosir & Reseller">
+    <div class="slide-top">
+      <span class="eyebrow">Alur Transaksi</span>
+      <span class="lot-tag">07 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Tiga cara berjualan dalam <em class="accent">satu mesin</em> yang sama.</h2>
+
+      <div class="grid-3">
+        <article class="card">
+          <span class="card-index">KANAL 01</span>
+          <h3>Kasir POS (Toko Fisik)</h3>
+          <ul class="clean-list">
+            <li>Checkout idempoten dengan UUID (<code>client_transaction_id</code>).</li>
+            <li>Penomoran invoice atomik <code>INV-YYYYMMDD-B{id}-0001</code>.</li>
+            <li>Tahan &amp; lanjutkan transaksi (Hold / Resume draft).</li>
+            <li>Retur sebagian/penuh auto-approve, terhubung ke laci kas.</li>
+            <li>Komisi staf otomatis per pcs sesuai tier pelanggan.</li>
+          </ul>
+        </article>
+
+        <article class="card featured">
+          <span class="card-index" style="color:#F3C69F;">KANAL 02</span>
+          <h3>Katalog Grosir Publik</h3>
+          <ul class="clean-list" style="color:#E9F0F7;">
+            <li style="color:#E9F0F7;"><strong style="color:#fff;">Sumber dinamis:</strong> Owner mengatur cabang sumber katalog dari Setelan Toko.</li>
+            <li style="color:#E9F0F7;"><strong style="color:#fff;">Tanpa distraksi:</strong> Langsung koleksi 1:1 di bawah header, pencarian, kategori &amp; urutkan cepat.</li>
+            <li style="color:#E9F0F7;"><strong style="color:#fff;">Multi-WA admin:</strong> Tombol WhatsApp dinamis untuk closing pesanan partai besar.</li>
+            <li style="color:#E9F0F7;"><strong style="color:#fff;">Aturan jelas:</strong> Info minimum order grosir dan rekening resmi tampil rapi.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="card-index">KANAL 03</span>
+          <h3>Portal Reseller Terintegrasi</h3>
+          <ul class="clean-list">
+            <li>Akun pembeli terpisah (<code>buyer_session</code>) + multi alamat.</li>
+            <li>Pesanan guest maupun member dengan nomor <code>RS-YYYYMMDD-B{id}-NNNN</code>.</li>
+            <li>Status publik via token 32 hex tanpa wajib login.</li>
+            <li>Reservasi stok berbatas waktu sesuai setelan toko.</li>
+            <li>Konversi ke transaksi POS hanya setelah <code>payment_status = paid</code>.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>POS · Grosir · Reseller</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: MOBILE OFFLINE-FIRST -->
+  <section class="slide" data-title="Aplikasi Mobile Offline-First">
+    <div class="slide-top">
+      <span class="eyebrow">Flutter Android &amp; iOS</span>
+      <span class="lot-tag">08 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Tetap berjalan saat sinyal <em class="accent">hilang di lantai toko</em>.</h2>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="card-index">OFFLINE ENGINE</span>
+          <h3>Antrean &amp; Cache Lokal (<code>sqflite</code>)</h3>
+          <ul class="clean-list">
+            <li>Transaksi offline memakai nomor sementara <code>OFF-{branch}-{ts}</code> dan tetap muncul berpenanda kuning di Riwayat.</li>
+            <li>Pencatatan pengeluaran &amp; pemasukan tetap jalan offline (<code>offline_expenses</code>) dengan kategori otomatis <code>Umum</code>.</li>
+            <li>Cache menyeluruh untuk Riwayat, Laporan, Keuangan, dan detail varian produk agar halaman tetap terbuka tanpa internet.</li>
+            <li>Auto-sync otomatis begitu konektivitas pulih + indikator titik kuning tunggal yang tidak mengganggu layar.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="card-index">OPERASIONAL HARIAN</span>
+          <h3>Dirancang untuk Kecepatan Tangan</h3>
+          <ul class="clean-list">
+            <li><strong>Printer Thermal BLE:</strong> Simpan printer per cabang — cetak struk 58/80mm, penutupan kas, dan label rak 40×30 tanpa scan ulang.</li>
+            <li><strong>Barcode &amp; Notifikasi:</strong> Scanner kamera langsung ke pencarian invoice/produk; pengingat lokal stok rendah &amp; jadwal opname bulanan.</li>
+            <li><strong>Mode Gelap &amp; Ganti Akun:</strong> Tema Terang/Gelap/Sistem, skala teks 85–130%, dan kartu hero Stok Produk dengan donut status.</li>
+            <li><strong>Performa ringan:</strong> Kartu tanpa blur berat di device lama, cache gambar dibatasi 160 gambar / 48 MiB, debounce cari 180 ms.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Mobile Experience · Android &amp; iOS</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 9: KEAMANAN & SESI -->
+  <section class="slide" data-title="Keamanan, Sesi & Integritas Data">
+    <div class="slide-top">
+      <span class="eyebrow">Keamanan &amp; Audit</span>
+      <span class="lot-tag">09 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Keamanan pragmatis tanpa <em class="accent">menghambat kasir</em>.</h2>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="card-index">AUTENTIKASI &amp; SESI</span>
+          <h3>Cookie <code>HttpOnly</code> + Ganti Akun Aman</h3>
+          <ul class="clean-list">
+            <li>Login mendukung password maupun <strong>PIN cepat</strong> dengan JWT disimpan di cookie <code>HttpOnly</code> + <code>SameSite=Strict</code> (bukan <code>localStorage</code>).</li>
+            <li>Mendukung hingga <strong>8 akun tersimpan per browser</strong> dengan family sesi terpisah — opsi <em>Keluar saja</em> atau <em>Keluar &amp; hapus akun</em>.</li>
+            <li>Sesi panjang tanpa auto-logout mengganggu; pencabutan token dikontrol langsung lewat tombol Keluar &amp; hash SHA-256 di DB.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="card-index">PROTEKSI &amp; RBAC</span>
+          <h3>Kontrol Akses &amp; Audit Menyeluruh</h3>
+          <div class="role-row">
+            <span class="role-chip owner">owner</span>
+            <span class="role-chip">manager</span>
+            <span class="role-chip">admin</span>
+            <span class="role-chip">kasir</span>
+            <span class="role-chip">gudang</span>
+          </div>
+          <ul class="clean-list" style="margin-top:6px;">
+            <li><strong>Isolasi cabang:</strong> Role non-owner terkunci ke cabangnya; gudang terpisah dari laporan penjualan.</li>
+            <li><strong>Rate limiting &amp; Helmet:</strong> 600 req/menit global dan 20 percobaan/15 menit pada endpoint login.</li>
+            <li><strong>Audit &amp; migrasi ketat:</strong> Perubahan harga &amp; opname dicatat di <code>activity_logs</code>; hash SHA-256 migrasi menolak edit file lama.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Security · RBAC · Data Integrity</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: DEPLOY & CI/CD -->
+  <section class="slide dark" data-title="Arsitektur Produksi & CI/CD">
+    <div class="slide-top">
+      <span class="eyebrow">DevOps &amp; Infrastruktur</span>
+      <span class="lot-tag">10 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <h2>Deploy berbasis <em class="accent">exact SHA</em> yang dapat diverifikasi.</h2>
+      <p class="lead">
+        Berjalan di Tencent Cloud Lighthouse (Ubuntu + Docker Compose) di balik Caddy auto-HTTPS. Aplikasi hanya terikat ke loopback host untuk permukaan serang minimal.
+      </p>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <span class="pipe-num">STEP 01</span>
+          <span class="pipe-title">Push ke <code>main</code></span>
+          <span class="pipe-desc">Memicu CI web paralel dengan workflow mobile (hanya jika <code>mobile/**</code> berubah).</span>
+        </div>
+        <div class="pipe-step">
+          <span class="pipe-num">STEP 02</span>
+          <span class="pipe-title">CI Verification</span>
+          <span class="pipe-desc">Test backend, suite MySQL 8.4 sungguhan, audit, regression test, dan <code>next build</code>.</span>
+        </div>
+        <div class="pipe-step highlight">
+          <span class="pipe-num">STEP 03</span>
+          <span class="pipe-title">Release Lock &amp; SHA</span>
+          <span class="pipe-desc"><code>release.sh</code> verifikasi 40-char SHA, checkout detached, jalankan migrasi one-off.</span>
+        </div>
+        <div class="pipe-step">
+          <span class="pipe-num">STEP 04</span>
+          <span class="pipe-title">Build &amp; Recreate</span>
+          <span class="pipe-desc">Image OCI bertag SHA dengan BuildKit cache; update backend, frontend &amp; Shopee dashboard.</span>
+        </div>
+        <div class="pipe-step">
+          <span class="pipe-num">STEP 05</span>
+          <span class="pipe-title">Health &amp; Caddy</span>
+          <span class="pipe-desc">Validasi konfigurasi Caddy, auto-HTTPS Let’s Encrypt, lalu cek <code>/api/health</code> &amp; <code>/version</code>.</span>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top:6px;">
+        <div class="card" style="padding:14px 18px;">
+          <span class="patch-label">127.0.0.1:3001</span>
+          <span class="patch-val" style="text-align:left;">anyostore-backend-live</span>
+        </div>
+        <div class="card" style="padding:14px 18px;">
+          <span class="patch-label">127.0.0.1:3000</span>
+          <span class="patch-val" style="text-align:left;">anyostore-frontend-live</span>
+        </div>
+        <div class="card" style="padding:14px 18px;">
+          <span class="patch-label">127.0.0.1:4173</span>
+          <span class="patch-val" style="text-align:left;">anyostore-shopee-dashboard-live</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>GitHub Actions · Docker Compose · Caddy HTTPS</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 11: KUALITAS & SISTEM DESAIN -->
+  <section class="slide" data-title="Sistem Desain & Cakupan Pengujian">
+    <div class="slide-top">
+      <span class="eyebrow">Craft &amp; Quality</span>
+      <span class="lot-tag">11 / 12</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="split-40-60">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <h2>Estetika tenang, <em class="accent">teruji otomatis</em>.</h2>
+          <p>
+            Seluruh aksi utama memakai satu warna denim yang konsisten lintas halaman dan perangkat, dengan token tipografi mobile-first serta mode animasi <code>full / reduced / off</code> tanpa library berat.
+          </p>
+
+          <div class="swatches">
+            <div class="swatch">
+              <div class="swatch-color" style="background:#1E3A5F;"></div>
+              <div class="swatch-info"><strong>Denim</strong>#1E3A5F</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background:#2E5D8F;"></div>
+              <div class="swatch-info"><strong>Denim Dark</strong>#2E5D8F</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background:#F4F1EA;"></div>
+              <div class="swatch-info"><strong>Canvas</strong>#F4F1EA</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background:#C97A40;"></div>
+              <div class="swatch-info"><strong>Stitch</strong>#C97A40</div>
+            </div>
+          </div>
+
+          <p style="font-size:13px;">
+            Header mobile otomatis merapat menjadi menu ⋯ (&le;820px), filter periode satu baris chip, dan aman dari safe-area status bar iOS PWA.
+          </p>
+        </div>
+
+        <article class="card" style="gap:18px;">
+          <div>
+            <span class="card-index">REGRESSION &amp; UNIT TESTS</span>
+            <h3 style="margin-top:4px;">243 file pengujian otomatis menjaga stabilitas</h3>
+          </div>
+
+          <div class="bar-group">
+            <div class="bar-row">
+              <span><strong>Frontend Web</strong></span>
+              <div class="bar-track"><div class="bar-fill" style="width:100%;"></div></div>
+              <span class="bar-val">95 test</span>
+            </div>
+            <div class="bar-row">
+              <span><strong>Backend API</strong></span>
+              <div class="bar-track"><div class="bar-fill mid" style="width:87%;"></div></div>
+              <span class="bar-val">83 test</span>
+            </div>
+            <div class="bar-row">
+              <span><strong>Mobile Flutter</strong></span>
+              <div class="bar-track"><div class="bar-fill stitch" style="width:68%;"></div></div>
+              <span class="bar-val">65 test</span>
+            </div>
+          </div>
+
+          <ul class="clean-list">
+            <li><strong>Integrasi MySQL 8.4:</strong> CI menjalankan <code>schema.sql</code> + seluruh migrasi pada database sungguhan.</li>
+            <li><strong>Fixture Golden Struk:</strong> Memastikan output JS backend dan Dart mobile identik byte-per-byte.</li>
+            <li><strong>Skrip Audit Server:</strong> <code>reconcile-stock.js</code> dan <code>audit-payments.js</code> siap memeriksa konsistensi data kapan saja.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS</span>
+      <span>Design System &amp; Quality Assurance</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 12: PENUTUP -->
+  <section class="slide dark" data-title="Penutup">
+    <div class="slide-top">
+      <span class="eyebrow">Penutup</span>
+      <span class="lot-tag">12 / 12</span>
+    </div>
+
+    <div class="slide-body" style="align-items:center;text-align:center;">
+      <h1 style="max-width:14ch;">Satu kebenaran data, <em class="accent">dari rak</em> hingga struk.</h1>
+      <p class="lead" style="text-align:center;max-width:58ch;">
+        Anyostore POS menyatukan kasir toko fisik, disiplin gudang multi-cabang, katalog grosir &amp; reseller, serta keandalan offline-first dalam satu ekosistem yang ringan dan siap berkembang.
+      </p>
+
+      <div class="cover-domains" style="justify-content:center;margin-top:8px;">
+        <span class="pill"><span class="dot"></span>anyostore.id</span>
+        <span class="pill"><span class="dot"></span>grosir.anyostore.id</span>
+        <span class="pill"><span class="dot"></span>reseller.anyostore.id</span>
+      </div>
+
+      <div class="card" style="margin-top:16px;padding:16px 24px;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:22px;font-family:var(--font-mono);font-size:12px;color:#C9D8E8;">
+        <span>← / → · Pindah slide</span>
+        <span>G · Daftar semua slide</span>
+        <span>F · Layar penuh</span>
+        <span>P · Cetak / Simpan PDF</span>
+      </div>
+    </div>
+
+    <div class="slide-foot">
+      <span class="foot-brand">Anyostore POS · pos-pakaian</span>
+      <span>Terima kasih</span>
+    </div>
+  </section>
+
+</div>
+
+<!-- Progress rail -->
+<div class="progress-rail"><div class="progress-fill" id="progressFill"></div></div>
+
+<!-- Floating navigation -->
+<div class="nav-bar" aria-label="Kontrol presentasi">
+  <button class="nav-btn" id="prevBtn" title="Slide sebelumnya (←)" aria-label="Slide sebelumnya">&larr;</button>
+  <span class="nav-count" id="slideCount">1 / 12</span>
+  <button class="nav-btn" id="nextBtn" title="Slide berikutnya (→)" aria-label="Slide berikutnya">&rarr;</button>
+  <button class="nav-btn text" id="gridBtn" title="Daftar slide (G)" aria-label="Daftar slide">GRID</button>
+  <button class="nav-btn text" id="printBtn" title="Cetak atau simpan PDF (P)" aria-label="Cetak PDF">PDF</button>
+  <button class="nav-btn text" id="fsBtn" title="Layar penuh (F)" aria-label="Layar penuh">FULL</button>
+</div>
+
+<!-- Overview grid -->
+<div class="overview" id="overview" role="dialog" aria-modal="true" aria-label="Daftar semua slide">
+  <div class="overview-head">
+    <h3 style="color:#F4F1EA;font-family:var(--font-display);font-size:28px;font-weight:400;">Daftar Slide</h3>
+    <button class="nav-btn text" id="closeOverview" style="border:1px solid rgba(255,255,255,0.2);padding:6px 14px;">TUTUP (ESC)</button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+  (function () {
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const total = slides.length;
+    let current = 0;
+
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const slideCount = document.getElementById('slideCount');
+    const progressFill = document.getElementById('progressFill');
+    const overview = document.getElementById('overview');
+    const overviewGrid = document.getElementById('overviewGrid');
+    const gridBtn = document.getElementById('gridBtn');
+    const closeOverview = document.getElementById('closeOverview');
+    const fsBtn = document.getElementById('fsBtn');
+    const printBtn = document.getElementById('printBtn');
+
+    function buildOverview() {
+      overviewGrid.innerHTML = '';
+      slides.forEach((s, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'ov-item' + (i === current ? ' current' : '');
+        btn.innerHTML = `<span class="ov-num">${String(i + 1).padStart(2, '0')} / ${total}</span><span class="ov-title">${s.dataset.title || 'Slide ' + (i + 1)}</span>`;
+        btn.addEventListener('click', () => {
+          goTo(i);
+          toggleOverview(false);
+        });
+        overviewGrid.appendChild(btn);
+      });
+    }
+
+    function goTo(index) {
+      const next = Math.max(0, Math.min(total - 1, index));
+      if (next === current && slides[next].classList.contains('active')) return;
+      slides.forEach((s, i) => {
+        s.classList.remove('active', 'prev');
+        if (i < next) s.classList.add('prev');
+      });
+      current = next;
+      slides[current].classList.add('active');
+      slides[current].scrollTop = 0;
+      slideCount.textContent = `${current + 1} / ${total}`;
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === total - 1;
+      progressFill.style.width = `${((current + 1) / total) * 100}%`;
+      try {
+        history.replaceState(null, '', `#${current + 1}`);
+      } catch (_) {}
+      if (overview.classList.contains('open')) buildOverview();
+    }
+
+    function toggleOverview(force) {
+      const willOpen = typeof force === 'boolean' ? force : !overview.classList.contains('open');
+      if (willOpen) buildOverview();
+      overview.classList.toggle('open', willOpen);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    prevBtn.addEventListener('click', () => goTo(current - 1));
+    nextBtn.addEventListener('click', () => goTo(current + 1));
+    gridBtn.addEventListener('click', () => toggleOverview());
+    closeOverview.addEventListener('click', () => toggleOverview(false));
+    fsBtn.addEventListener('click', toggleFullscreen);
+    printBtn.addEventListener('click', () => window.print());
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && overview.classList.contains('open')) {
+        toggleOverview(false);
+        return;
+      }
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        goTo(current + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        goTo(current - 1);
+      } else if (e.key === 'Home') {
+        goTo(0);
+      } else if (e.key === 'End') {
+        goTo(total - 1);
+      } else if (e.key.toLowerCase() === 'g') {
+        toggleOverview();
+      } else if (e.key.toLowerCase() === 'f') {
+        toggleFullscreen();
+      } else if (e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        window.print();
+      }
+    });
+
+    // Touch swipe navigation
+    let touchX = null;
+    document.addEventListener('touchstart', (e) => {
+      if (overview.classList.contains('open')) return;
+      touchX = e.changedTouches[0].clientX;
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (touchX === null) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 55) {
+        goTo(dx < 0 ? current + 1 : current - 1);
+      }
+      touchX = null;
+    }, { passive: true });
+
+    // Initial hash support
+    const initial = parseInt(location.hash.replace('#', ''), 10);
+    if (!Number.isNaN(initial) && initial >= 1 && initial <= total) {
+      goTo(initial - 1);
+    } else {
+      goTo(0);
+    }
+  })();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { createDataStore } from '../src/data-store.js';
 import {
   buildRecommendations,
+  buildStoreAudit,
   inventoryAlerts,
   parseKeywordCsv,
   recommendCampaigns,
@@ -15,7 +16,7 @@ import {
   scoreProduct,
   trendLabel,
 } from '../src/recommendations.js';
-import { buildAuthUrl, createSignature } from '../src/shopee-api.js';
+import { aggregateMetrics, buildAuthUrl, createSignature, extractStock, fetchStoreOverview } from '../src/shopee-api.js';
 import { loadTokenState, saveTokenState } from '../src/token-store.js';
 
 test('scoreProduct dan buildRecommendations mengurutkan prioritas dari tertinggi', () => {
@@ -205,4 +206,111 @@ test('data-store menormalisasi HPP, iklan, opex, dan snapshot secara atomik', as
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('extractStock membaca stok summary, seller_stock, model_stock_total, dan legacy stock_info', () => {
+  assert.equal(extractStock({ stock_info_v2: { summary_info: { total_available_stock: 15 } } }), 15);
+  assert.equal(extractStock({ stock_info_v2: { summary_info: { total_available_stock: 0 }, seller_stock: [{ stock: 4 }, { stock: 6 }] } }), 10);
+  assert.equal(extractStock({ stock_info_v2: { summary_info: { total_available_stock: 0 }, shopee_stock: [{ available_stock: 7 }] } }), 7);
+  assert.equal(extractStock({ has_model_stock_fetched: true, model_stock_total: 23, stock_info_v2: { summary_info: { total_available_stock: 0 } } }), 23);
+  assert.equal(extractStock({ stock_info: [{ current_stock: 3 }, { normal_stock: 5 }] }), 8);
+  assert.equal(extractStock({}), 0);
+});
+
+test('fetchStoreOverview menarik stok model varian dan menyelaraskan potongan dengan escrow', async () => {
+  const client = {
+    async getItemList() {
+      return { response: { item: [{ item_id: 10 }], has_next_page: false } };
+    },
+    async getItemBaseInfo() {
+      return {
+        response: {
+          item_list: [
+            { item_id: 10, item_name: 'Kemeja Denim Wanita Oversize', has_model: true, stock_info_v2: { summary_info: { total_available_stock: 0 } } },
+          ],
+        },
+      };
+    },
+    async getModelList() {
+      return {
+        response: {
+          model: [
+            { stock_info_v2: { seller_stock: [{ stock: 8 }] } },
+            { stock_info_v2: { seller_stock: [{ stock: 12 }] } },
+          ],
+        },
+      };
+    },
+    async getOrderList({ timeFrom }) {
+      const isCurrent = timeFrom >= 1700100000;
+      return { response: { order_list: [{ order_sn: isCurrent ? 'ORD-CUR' : 'ORD-PREV' }], more: false } };
+    },
+    async getOrderDetail(list) {
+      if (list[0] === 'ORD-CUR') {
+        return { response: { order_list: [{ order_sn: 'ORD-CUR', order_status: 'COMPLETED', create_time: 1700100100, total_amount: 100000, item_list: [{ item_id: 10, model_quantity_purchased: 1, model_discounted_price: 100000 }] }] } };
+      }
+      return { response: { order_list: [{ order_sn: 'ORD-PREV', order_status: 'COMPLETED', create_time: 1700000100, total_amount: 80000, item_list: [{ item_id: 10, model_quantity_purchased: 1, model_discounted_price: 80000 }] }] } };
+    },
+    async getEscrowDetail() {
+      return {
+        response: {
+          order_income: {
+            order_selling_price: 100000,
+            buyer_total_amount: 85000,
+            escrow_amount: 88000,
+            commission_fee: 8000,
+            service_fee: 4000,
+            voucher_from_seller: 15000,
+          },
+        },
+      };
+    },
+  };
+
+  const overview = await fetchStoreOverview(client, { fromSec: 1700100000, toSec: 1700186400 });
+  assert.equal(overview.products[0].stock, 20);
+  assert.equal(overview.finance.grossRevenue, 100000);
+  assert.equal(overview.finance.escrowTotal, 88000);
+  assert.equal(overview.finance.totalFees, 12000);
+  assert.equal(overview.finance.grossRevenue - overview.finance.totalFees, overview.finance.escrowTotal);
+  assert.equal(overview.finance.grossChangePct, 25);
+  assert.equal(overview.finance.escrowMissingCount, 0);
+});
+
+test('aggregateMetrics menghitung escrowMissingCount ketika escrow tidak tersedia', () => {
+  const res = aggregateMetrics({
+    orders: [{ order_sn: 'NO-ESCROW', order_status: 'READY_TO_SHIP', create_time: 1700100100, total_amount: 50000, item_list: [] }],
+    escrowBySn: new Map(),
+  });
+  assert.equal(res.finance.escrowMissingCount, 1);
+  assert.equal(res.finance.grossRevenue, 50000);
+  assert.equal(res.finance.escrowTotal, 50000);
+});
+
+test('buildStoreAudit menilai kesehatan toko dan mengurutkan masalah prioritas', () => {
+  const unhealthy = buildStoreAudit({
+    products: [
+      { id: '1', name: 'A', title: 'Kaos', stock: 0, posStock: null, orders7d: 2, ordersPrevious7d: 5, hppUnit: 0 },
+      { id: '2', name: 'B', title: 'Kemeja Denim Wanita', stock: 10, posStock: 4, orders7d: 0, ordersPrevious7d: 0, hppUnit: 0 },
+    ],
+    finance: { adSpend: 0, opexTotal: 0, escrowMissingCount: 1, adsStatus: 'Belum ada iklan' },
+    orderSummary: { urgentShip: 2, toReturn: 1 },
+  });
+  assert.equal(unhealthy.grade, 'Kritis');
+  assert.ok(unhealthy.score < 55);
+  assert.ok(unhealthy.issues.some((i) => i.code === 'empty_stock'));
+  assert.ok(unhealthy.issues.some((i) => i.code === 'oversell_risk'));
+  assert.ok(unhealthy.issues.some((i) => i.code === 'missing_hpp'));
+  assert.ok(unhealthy.issues.some((i) => i.code === 'urgent_ship'));
+  assert.ok(unhealthy.issues.some((i) => i.code === 'escrow_incomplete'));
+  assert.equal(unhealthy.issues[0].severity, 'Tinggi');
+
+  const healthy = buildStoreAudit({
+    products: [{ id: '1', name: 'Kemeja Denim Wanita', title: 'Kemeja Denim Wanita Oversize', stock: 15, posStock: 15, orders7d: 5, ordersPrevious7d: 4, hppUnit: 40000 }],
+    finance: { adSpend: 50000, opexTotal: 25000, escrowMissingCount: 0, adsStatus: 'Sehat', roas: 5, bepRoas: 2 },
+    orderSummary: { urgentShip: 0, toReturn: 0 },
+  });
+  assert.equal(healthy.score, 100);
+  assert.equal(healthy.grade, 'Baik');
+  assert.equal(healthy.issues.length, 0);
 });

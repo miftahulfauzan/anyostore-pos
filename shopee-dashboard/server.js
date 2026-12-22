@@ -8,6 +8,7 @@ import { buildAuthUrl, createSignature, createShopeeClient, fetchActiveAdsCampai
 import { createDataStore } from './src/data-store.js';
 import { createSessionAuth } from './src/session-auth.js';
 import { loadTokenState, saveTokenState } from './src/token-store.js';
+import { buildStoreAudit } from './src/recommendations.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -200,7 +201,9 @@ function parsePeriodRange(url) {
     }
   }
   const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days') || 7) || 7));
-  return { fromSec: nowSec - days * 24 * 60 * 60, toSec: nowSec };
+  const todayWib = new Date(nowSec * 1000 + 7 * 3600_000).toISOString().slice(0, 10);
+  const startOfTodaySec = Math.floor(new Date(`${todayWib}T00:00:00+07:00`).getTime() / 1000);
+  return { fromSec: startOfTodaySec - (days - 1) * 24 * 60 * 60, toSec: nowSec };
 }
 
 function mergeOverviews(overviews, period) {
@@ -210,15 +213,15 @@ function mergeOverviews(overviews, period) {
   const orderSummary = { all: 0, unpaid: 0, toShip: 0, shipped: 0, completed: 0, cancelled: 0, toReturn: 0, urgentShip: 0 };
   const finance = {
     grossRevenue: 0, prevGrossRevenue: 0, grossChangePct: null, ordersChangePct: null,
-    escrowTotal: 0, commissionFee: 0, serviceFee: 0,
-    sellerVoucher: 0, otherFee: 0, totalFees: 0, totalHpp: 0, opexTotal: 0,
+    escrowTotal: 0, escrowMissingCount: 0, commissionFee: 0, serviceFee: 0,
+    sellerVoucher: 0, otherFee: 0, feeBreakdownTotal: 0, totalFees: 0, totalHpp: 0, opexTotal: 0,
     adSpend: 0, adGmv: 0, roas: 0, bepRoas: 0, acos: 0, adsStatus: 'Belum ada iklan', netProfit: 0, netMarginPct: 0,
   };
   for (const ov of overviews) {
     products.push(...(ov.products || []));
     orders.push(...(ov.orders || []));
     for (const key of Object.keys(orderSummary)) orderSummary[key] += Number(ov.orderSummary?.[key] || 0);
-    for (const key of ['grossRevenue', 'prevGrossRevenue', 'escrowTotal', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'totalFees', 'totalHpp', 'opexTotal', 'adSpend', 'adGmv', 'netProfit']) {
+    for (const key of ['grossRevenue', 'prevGrossRevenue', 'escrowTotal', 'escrowMissingCount', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'feeBreakdownTotal', 'totalFees', 'totalHpp', 'opexTotal', 'adSpend', 'adGmv', 'netProfit']) {
       finance[key] += Number(ov.finance?.[key] || 0);
     }
     for (const day of ov.dailyTrend || []) {
@@ -906,16 +909,25 @@ async function routeApi(req, res, url) {
     }
     if (!overviews.length) return json(res, 401, { error: 'Toko belum terhubung.' });
     const result = overviews.length === 1 ? overviews[0] : mergeOverviews(overviews, overviews[0].period);
+    const audit = buildStoreAudit({
+      products: result.products || [],
+      finance: result.finance || {},
+      orderSummary: result.orderSummary || {},
+    });
     if (!isOwner) {
       return json(res, 200, {
         ...result,
         finance: null,
+        audit: {
+          ...audit,
+          issues: audit.issues.filter((item) => item.area !== 'Keuangan'),
+        },
         dailyTrend: [],
         products: (result.products || []).map(({ hppUnit, hppTotal, estProfit, margin, marginPct, revenue, ...rest }) => rest),
         orders: (result.orders || []).map(({ hpp, escrowAmount, fees, ...rest }) => rest),
       });
     }
-    return json(res, 200, result);
+    return json(res, 200, { ...result, audit });
   }
   if (url.pathname === '/api/ads/overview') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -1534,8 +1546,14 @@ async function sendDailyTelegramReport({ force = false } = {}) {
   const [hppMap, adsEntries, posStockData, opex] = await Promise.all([
     dataStore.loadHpp(), dataStore.loadAds(), dataStore.loadPosStock(), dataStore.loadOpex(),
   ]);
-  const fromSec = Math.floor(new Date(`${todayWib}T00:00:00+07:00`).getTime() / 1000);
-  const toSec = Math.floor(Date.now() / 1000);
+  const isMorningReport = cfg.dailyHourWib < 12;
+  const reportDateWib = isMorningReport
+    ? new Date(nowWib.getTime() - 24 * 3600_000).toISOString().slice(0, 10)
+    : todayWib;
+  const fromSec = Math.floor(new Date(`${reportDateWib}T00:00:00+07:00`).getTime() / 1000);
+  const toSec = isMorningReport
+    ? Math.floor(new Date(`${reportDateWib}T23:59:59+07:00`).getTime() / 1000)
+    : Math.floor(Date.now() / 1000);
   const overviews = [];
   for (const id of allIds) {
     const shop = await ensureValidToken(id);
@@ -1548,21 +1566,37 @@ async function sendDailyTelegramReport({ force = false } = {}) {
   if (!overviews.length) return { ok: false, error: 'Gagal memuat data toko.' };
   const summary = overviews.length === 1 ? overviews[0] : mergeOverviews(overviews, overviews[0].period);
   const f = summary.finance || {};
-  const emptyStock = (summary.products || []).filter((p) => p.stock <= 0).length;
-  const oversellRisk = (summary.products || []).filter((p) => p.posStock !== null && p.posStock !== undefined && p.stock > p.posStock).length;
+  const audit = buildStoreAudit({
+    products: summary.products || [],
+    finance: f,
+    orderSummary: summary.orderSummary || {},
+  });
+  const emptyStock = audit.stats.emptyStockCount;
+  const oversellRisk = audit.stats.oversellRiskCount;
   const fmt = (v) => `Rp${Number(v || 0).toLocaleString('id-ID')}`;
   const adsLine = String(f.adsStatus || '').startsWith('Boncos')
     ? `⚠️ Iklan: ${f.adsStatus} (ROAS ${f.roas || 0}x < BEP ${f.bepRoas || 0}x)`
     : `Iklan: ${f.adsStatus || 'Belum ada iklan'} (ROAS ${f.roas || 0}x | BEP ${f.bepRoas || 0}x)`;
+  const issueLines = audit.issues.length
+    ? audit.issues.slice(0, 5).map((item, idx) => `${idx + 1}. [${item.severity}] ${item.title} — ${item.action}`)
+    : ['✅ Tidak ada masalah besar terdeteksi hari ini.'];
+  const headerLabel = isMorningReport
+    ? `☀️ Laporan Pagi Shopee (Data ${reportDateWib})`
+    : `Laporan Harian Shopee (${reportDateWib})`;
   const text = [
-    `Laporan Harian Shopee (${todayWib})`,
+    headerLabel,
+    `Skor Kesehatan Toko: ${audit.score}/100 (${audit.grade})`,
+    '',
     `Order: ${summary.orderSummary?.all || 0} (Selesai: ${summary.orderSummary?.completed || 0}, Mendesak <24j: ${summary.orderSummary?.urgentShip || 0}, Retur: ${summary.orderSummary?.toReturn || 0})`,
     `Omzet Kotor: ${fmt(f.grossRevenue)}`,
-    `Escrow Bersih: ${fmt(f.escrowTotal)} (Potongan: ${fmt(f.totalFees)})`,
+    `Escrow Bersih: ${fmt(f.escrowTotal)} (Potongan: ${fmt(f.totalFees)}${f.escrowMissingCount ? `, ${f.escrowMissingCount} belum final` : ''})`,
     `HPP: ${fmt(f.totalHpp)} | Opex: ${fmt(f.opexTotal)} | Iklan: ${fmt(f.adSpend)}`,
     adsLine,
     `Laba Bersih: ${fmt(f.netProfit)} (${f.netMarginPct || 0}%)`,
     `Stok Kosong: ${emptyStock} | Rawan Oversell (Shopee > POS): ${oversellRisk}`,
+    '',
+    'Yang Kurang & Perlu Diperbaiki:',
+    ...issueLines,
   ].join('\n');
 
   const sent = await sendTelegramMessage(cfg, text);
