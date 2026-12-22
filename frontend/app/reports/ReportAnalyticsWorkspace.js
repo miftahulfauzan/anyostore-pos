@@ -195,13 +195,13 @@ function ProductView({ data, isOwner }) {
   );
 }
 
-function SalesSummary({ report, onExport }) {
+function SalesSummary({ report, periodLabel, onExport }) {
   const summary = report?.summary || {};
   return (
     <section className="analytics-report-hero-card" aria-label="Ringkasan penjualan">
       <div className="analytics-report-hero-top">
         <div className="analytics-report-hero-main">
-          <span>Total penjualan</span>
+          <span>{periodLabel ? `Total penjualan · ${periodLabel}` : "Total penjualan"}</span>
           <strong>{fmtRp(summary.gross_sales ?? summary.revenue)}</strong>
         </div>
         <button className="analytics-report-export" type="button" onClick={onExport} title="Unduh CSV penjualan" aria-label="Unduh CSV penjualan">
@@ -482,7 +482,7 @@ function SupplierView({ data }) {
   );
 }
 
-export default function ReportAnalyticsWorkspace({ report, user, activeBranchId, period, apiUrl, store, storeName, logo, selectedView, onSelectedViewChange, salesContent, closingContent }) {
+export default function ReportAnalyticsWorkspace({ report, user, activeBranchId, period, periodLabel, apiUrl, store, storeName, logo, selectedView, onSelectedViewChange, salesContent, closingContent }) {
   const selected = selectedView || "sales";
   const [payloads, setPayloads] = useState({});
   const [loading, setLoading] = useState(false);
@@ -574,7 +574,7 @@ export default function ReportAnalyticsWorkspace({ report, user, activeBranchId,
         </button>)}
       </nav>
       {selected === "sales" ? <>
-        <SalesSummary report={report} onExport={exportRows} />
+        <SalesSummary report={report} periodLabel={periodLabel} onExport={exportRows} />
         {salesContent}
       </> : selected === "closing" ? <>
         <ReportHeading view={selected} hideExport>Ringkasan penjualan, retur, pengeluaran, pemasukan, dan total kas yang diharapkan pada tanggal laporan.</ReportHeading>

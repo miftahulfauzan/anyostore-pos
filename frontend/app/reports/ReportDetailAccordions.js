@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   BarChart3,
   ChevronDown,
+  ChevronRight,
   FileDown,
   PackageSearch,
   Printer,
@@ -177,12 +178,12 @@ function DetailGroup({ groupKey, title, description, icon: Icon, tone, count, ex
         title={description}
       >
         <span className="report-detail-accordion-accent" aria-hidden="true" />
-        <span className="report-detail-accordion-icon"><Icon aria-hidden="true" size={18} /></span>
         <span className="report-detail-accordion-copy">
           <strong>{title}</strong>
+          {description ? <small>{description}</small> : null}
         </span>
         <span className="report-detail-accordion-meta">{count}</span>
-        <ChevronDown aria-hidden="true" className="report-detail-accordion-chevron" size={18} />
+        <ChevronRight aria-hidden="true" className="report-detail-accordion-chevron" size={17} />
       </button>
       {expanded && (
         <div id={panelId} className="report-detail-accordion-body">
@@ -199,7 +200,7 @@ function countRows(...lists) {
 }
 
 export default function ReportDetailAccordions({ report, user, activeBranchId }) {
-  const [expanded, setExpanded] = useState('transactions');
+  const [expanded, setExpanded] = useState(null);
   const [printTarget, setPrintTarget] = useState(null);
   const summary = report?.summary || {};
   const isOwnerAll = user?.role === 'owner' && activeBranchId === 'all';
@@ -236,11 +237,15 @@ export default function ReportDetailAccordions({ report, user, activeBranchId })
   const hourlySales = report?.hourly_sales || [];
   const branchComparison = report?.branch_comparison || [];
   const priceTiers = report?.price_tiers || [];
+  const txCount = Number(summary.transactions || 0);
+  const grossSales = Number(summary.gross_sales ?? summary.revenue ?? 0);
+  const avgTx = txCount > 0 ? Math.round(grossSales / txCount) : 0;
+  const soldQty = Number(summary.products_sold || 0);
   const groups = [
     {
       key: 'transactions',
       title: 'Transaksi',
-      description: 'Penjualan, diskon, pembatalan, dan invoice.',
+      description: txCount > 0 ? `${txCount.toLocaleString('id-ID')} nota · rata-rata ${rp(avgTx)}` : 'Belum ada transaksi pada periode ini',
       icon: ReceiptText,
       tone: 'denim',
       count: `${countRows(transactions, cancellations)} transaksi`,
@@ -248,15 +253,23 @@ export default function ReportDetailAccordions({ report, user, activeBranchId })
     {
       key: 'performance',
       title: 'Performa penjualan',
-      description: 'Penjualan per kasir dan pelanggan terbaik.',
+      description: 'Pergerakan omzet & kasir',
       icon: Users,
       tone: 'blue',
       count: `${countRows(cashiers, customers)} data`,
     },
     {
+      key: 'products',
+      title: 'Produk terjual',
+      description: soldQty > 0 ? `${soldQty.toLocaleString('id-ID')} pcs keluar pada periode ini` : 'Belum ada produk terjual',
+      icon: ShoppingBag,
+      tone: 'teal',
+      count: `${countRows(products)} produk`,
+    },
+    {
       key: 'analysis',
       title: 'Analisis periode',
-      description: 'Tren harian, jam pencatatan, cabang, dan stok.',
+      description: 'Perbandingan & tren',
       icon: BarChart3,
       tone: 'orange',
       count: `${countRows(dailySales, hourlySales, branchComparison)} grafik`,
@@ -354,9 +367,15 @@ export default function ReportDetailAccordions({ report, user, activeBranchId })
         </DetailGroup>
       );
     }
+    if (group.key === 'products') {
+      return (
+        <DetailGroup {...groupProps}>
+          <ProductDetailList rows={products} openAll={groupProps.printActive} />
+        </DetailGroup>
+      );
+    }
     return (
       <DetailGroup {...groupProps}>
-        <ProductDetailList rows={products} openAll={groupProps.printActive} />
         <DetailTable
           title="Penjualan berdasarkan kategori"
           subtitle="Kategori mengikuti katalog produk saat ini."
@@ -432,12 +451,7 @@ export default function ReportDetailAccordions({ report, user, activeBranchId })
   return (
     <section className={`report-detail-accordions${printTarget ? ' has-print-target report-detail-print-target' : ''}`} data-print-target={printTarget || ''}>
       <div className="report-details-heading">
-        <div>
-          <span className="report-detail-eyebrow"><ShoppingBag aria-hidden="true" size={16} /> RINCIAN PERIODE</span>
-          <h2>Rincian penjualan</h2>
-          <p>Transaksi, performa penjualan, produk terjual, dan analisis periode.</p>
-        </div>
-        <Users aria-hidden="true" className="report-detail-heading-icon" size={28} />
+        <span className="report-detail-eyebrow">RINCIAN PERIODE</span>
       </div>
       <div className="report-detail-groups">
         {groups.map(renderGroup)}
