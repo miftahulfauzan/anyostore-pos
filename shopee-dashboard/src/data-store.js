@@ -33,6 +33,10 @@ export function createDataStore(dataDir) {
   const opexPath = join(dataDir, 'opex.json');
   const unpaidFollowupPath = join(dataDir, 'unpaid-followups.json');
   const healthSnapshotsPath = join(dataDir, 'health-snapshots.json');
+  const auditLogPath = join(dataDir, 'audit-log.json');
+  const campaignEditsPath = join(dataDir, 'campaign-edits.json');
+  const followupTemplatesPath = join(dataDir, 'followup-templates.json');
+  const faqPath = join(dataDir, 'faq-autoreply.json');
   const notifyPath = join(dataDir, 'notifications.json');
 
   return {
@@ -89,6 +93,77 @@ export function createDataStore(dataDir) {
         .slice(-120);
       await writeJsonAtomic(healthSnapshotsPath, { items: sanitized, updatedAt: Date.now() });
       return sanitized;
+    },
+
+    async loadAuditLog() {
+      const data = await readJsonFile(auditLogPath, { items: [] });
+      return Array.isArray(data?.items) ? data.items : [];
+    },
+
+    async appendAuditLog(entry) {
+      const items = await this.loadAuditLog();
+      items.push({
+        at: Date.now(),
+        actor: String(entry?.actor || 'system').slice(0, 64),
+        action: String(entry?.action || '').slice(0, 80),
+        target: String(entry?.target || '').slice(0, 160),
+        detail: entry?.detail && typeof entry.detail === 'object' ? entry.detail : {},
+      });
+      const trimmed = items.slice(-500);
+      await writeJsonAtomic(auditLogPath, { items: trimmed, updatedAt: Date.now() });
+      return trimmed;
+    },
+
+    async loadCampaignEdits() {
+      const data = await readJsonFile(campaignEditsPath, { records: {} });
+      return data && typeof data.records === 'object' && !Array.isArray(data.records) ? data.records : {};
+    },
+
+    async saveCampaignEdits(records) {
+      await writeJsonAtomic(campaignEditsPath, { records: records || {}, updatedAt: Date.now() });
+      return records || {};
+    },
+
+    async loadFollowupTemplates() {
+      const data = await readJsonFile(followupTemplatesPath, { attempt1: '', attempt2: '' });
+      return {
+        attempt1: String(data?.attempt1 || ''),
+        attempt2: String(data?.attempt2 || ''),
+      };
+    },
+
+    async saveFollowupTemplates({ attempt1, attempt2 }) {
+      const saved = {
+        attempt1: String(attempt1 || '').slice(0, 1000),
+        attempt2: String(attempt2 || '').slice(0, 1000),
+      };
+      await writeJsonAtomic(followupTemplatesPath, { ...saved, updatedAt: Date.now() });
+      return saved;
+    },
+
+    async loadFaqAutoReply() {
+      const data = await readJsonFile(faqPath, { rules: [], lastRunAt: 0, repliedIds: [] });
+      return {
+        rules: Array.isArray(data?.rules) ? data.rules : [],
+        lastRunAt: Number(data?.lastRunAt || 0),
+        repliedIds: Array.isArray(data?.repliedIds) ? data.repliedIds : [],
+      };
+    },
+
+    async saveFaqAutoReply(state) {
+      const rules = (Array.isArray(state?.rules) ? state.rules : []).map((rule) => ({
+        id: String(rule.id || '').slice(0, 60),
+        keyword: String(rule.keyword || '').trim().slice(0, 120),
+        reply: String(rule.reply || '').trim().slice(0, 1000),
+        enabled: rule.enabled !== false,
+      })).filter((rule) => rule.id && rule.keyword && rule.reply);
+      const saved = {
+        rules,
+        lastRunAt: Math.max(0, Number(state?.lastRunAt || 0)),
+        repliedIds: (Array.isArray(state?.repliedIds) ? state.repliedIds : []).map(String).slice(-500),
+      };
+      await writeJsonAtomic(faqPath, { ...saved, updatedAt: Date.now() });
+      return saved;
     },
 
     async loadPosStock() {

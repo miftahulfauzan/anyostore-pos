@@ -75,3 +75,16 @@ test('evaluateUnpaidFollowup mengirim setelah 30 menit dan menghormati batas', (
   assert.equal(paid.action, 'skip');
   assert.equal(paid.reason, 'not_unpaid');
 });
+
+test('buildReminderMessage memakai template kustom dan placeholder', async () => {
+  const { applyTemplate } = await import('../src/unpaid-followup.js');
+  const msg = buildReminderMessage({
+    orderSn: '261222TEST01',
+    totalAmount: 150000,
+    itemName: 'Kemeja Denim',
+    attempt: 1,
+    templates: { attempt1: 'Halo {order_sn} total {total} item {item}', attempt2: '' },
+  });
+  assert.equal(msg, 'Halo 261222TEST01 total Rp150.000 item Kemeja Denim');
+  assert.equal(applyTemplate('{order_sn}', { orderSn: 'ABC' }), 'ABC');
+});

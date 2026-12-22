@@ -25,9 +25,20 @@ export function firstItemName(order) {
   return String(item?.item_name || item?.model_name || '').trim();
 }
 
-export function buildReminderMessage({ orderSn, totalAmount, itemName, attempt = 1 }) {
+export function applyTemplate(template, { orderSn, totalAmount, itemName }) {
+  return String(template || '')
+    .replaceAll('{order_sn}', String(orderSn || ''))
+    .replaceAll('{total}', formatRupiah(totalAmount))
+    .replaceAll('{item}', String(itemName || '').slice(0, 80).trim());
+}
+
+export function buildReminderMessage({ orderSn, totalAmount, itemName, attempt = 1, templates }) {
   const shortItem = itemName ? String(itemName).slice(0, 60).trim() : '';
   const total = formatRupiah(totalAmount);
+  const custom = Number(attempt) <= 1 ? templates?.attempt1 : templates?.attempt2;
+  if (custom && String(custom).trim()) {
+    return applyTemplate(custom, { orderSn, totalAmount, itemName: shortItem });
+  }
   const itemPart = shortItem ? ` untuk ${shortItem}` : '';
   if (Number(attempt) <= 1) {
     return `Halo Kak 👋 Terima kasih sudah checkout${itemPart} di Anyostore. Pesanan Kakak *${orderSn}* (total ${total}) belum tercatat lunas. Kalau ada kendala pembayaran atau mau ganti varian/ongkir, kabari ya Kak. Kalau sudah bayar, abaikan pesan ini. Terima kasih 🙏`;
@@ -40,6 +51,7 @@ export function evaluateUnpaidFollowup({
   record,
   nowMs,
   dryRun = false,
+  templates,
   maxAttempts = FOLLOWUP_MAX_ATTEMPTS,
   minAgeMinutes = FOLLOWUP_MIN_AGE_MINUTES,
   minGapMs = FOLLOWUP_MIN_GAP_MS,
@@ -62,6 +74,7 @@ export function evaluateUnpaidFollowup({
     totalAmount: order?.total_amount,
     itemName: firstItemName(order),
     attempt,
+    templates,
   });
   return { action: dryRun ? 'preview' : 'send', orderSn, buyerUserId, attempt, message };
 }
