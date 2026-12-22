@@ -43,7 +43,7 @@ const TOOLS = [
   },
   {
     name: 'shopee_ads_edit_campaign',
-    description: 'Ubah campaign Shopee Ads (GMV Max): pause, resume, start, change_budget, change_roas_target, atau change_duration.',
+    description: 'Ubah campaign Shopee Ads: pause, resume, start, change_budget, change_roas_target, atau change_duration (default manual product ads; gunakan mode="gms" untuk Shop GMV Max).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -53,6 +53,7 @@ const TOOLS = [
           enum: ['pause', 'resume', 'start', 'change_budget', 'change_roas_target', 'change_duration'],
           description: 'Aksi perubahan campaign.',
         },
+        mode: { type: 'string', enum: ['manual', 'gms'], description: 'Opsional: default manual (edit_manual_product_ads), gunakan gms untuk edit_gms_product_campaign.' },
         daily_budget: { type: 'number', description: 'Wajib untuk change_budget (> 0).' },
         roas_target: { type: 'number', description: 'Wajib untuk change_roas_target (> 0).' },
         start_date: { type: 'string', description: 'Wajib untuk change_duration (DD-MM-YYYY).' },
@@ -60,6 +61,112 @@ const TOOLS = [
         reference_id: { type: 'string', description: 'Opsional idempotency key.' },
       },
       required: ['campaign_id', 'edit_action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_chat_conversations',
+    description: 'Ambil daftar percakapan Seller Chat Shopee (filter all/unread/pinned).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        direction: { type: 'string', enum: ['latest', 'older'] },
+        type: { type: 'string', enum: ['all', 'pinned', 'unread'] },
+        page_size: { type: 'integer' },
+        next_timestamp_nano: { type: 'string' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_chat_messages',
+    description: 'Ambil riwayat pesan dalam satu percakapan Seller Chat Shopee.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        conversation_id: { type: 'string' },
+        offset: { type: 'string' },
+        page_size: { type: 'integer' },
+      },
+      required: ['conversation_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_chat_send_message',
+    description: 'Kirim balasan teks ke pembeli di Seller Chat Shopee.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        to_id: { type: 'integer', description: 'Buyer user ID tujuan.' },
+        text: { type: 'string', description: 'Isi balasan teks (maks 1000 karakter).' },
+      },
+      required: ['to_id', 'text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_chat_read',
+    description: 'Tandai percakapan Seller Chat sudah dibaca.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        conversation_id: { type: 'string' },
+        last_read_message_id: { type: 'string' },
+      },
+      required: ['conversation_id', 'last_read_message_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_flash_sale_list',
+    description: 'Ambil daftar Flash Sale Toko Saya (type: 0=all, 1=upcoming, 2=ongoing, 3=expired).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        type: { type: 'integer' },
+        offset: { type: 'integer' },
+        limit: { type: 'integer' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_flash_sale_items',
+    description: 'Ambil daftar produk/variasi dalam satu slot Flash Sale Toko Saya.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        flash_sale_id: { type: 'integer' },
+        offset: { type: 'integer' },
+        limit: { type: 'integer' },
+      },
+      required: ['flash_sale_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_follow_prize_list',
+    description: 'Ambil daftar Voucher Ikuti Toko (Follow Prize).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['all', 'upcoming', 'ongoing', 'expired'] },
+        page_no: { type: 'integer' },
+        page_size: { type: 'integer' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shopee_follow_prize_detail',
+    description: 'Ambil detail satu Voucher Ikuti Toko (Follow Prize).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        campaign_id: { type: 'integer' },
+      },
+      required: ['campaign_id'],
       additionalProperties: false,
     },
   },
@@ -146,6 +253,52 @@ export function createDashboardClient({ baseUrl = BASE_URL, username = USERNAME,
       }
       if (name === 'shopee_ads_edit_campaign') {
         return request('/api/ads/campaign/edit', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_chat_conversations') {
+        const params = new URLSearchParams();
+        if (args.direction) params.set('direction', String(args.direction));
+        if (args.type) params.set('type', String(args.type));
+        if (args.page_size) params.set('page_size', String(args.page_size));
+        if (args.next_timestamp_nano) params.set('next_timestamp_nano', String(args.next_timestamp_nano));
+        const qs = params.toString();
+        return request(`/api/chat/conversations${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_chat_messages') {
+        const params = new URLSearchParams({ conversation_id: String(args.conversation_id) });
+        if (args.offset) params.set('offset', String(args.offset));
+        if (args.page_size) params.set('page_size', String(args.page_size));
+        return request(`/api/chat/messages?${params.toString()}`);
+      }
+      if (name === 'shopee_chat_send_message') {
+        return request('/api/chat/send', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_chat_read') {
+        return request('/api/chat/read', { method: 'POST', body: args });
+      }
+      if (name === 'shopee_flash_sale_list') {
+        const params = new URLSearchParams();
+        if (args.type !== undefined) params.set('type', String(args.type));
+        if (args.offset !== undefined) params.set('offset', String(args.offset));
+        if (args.limit !== undefined) params.set('limit', String(args.limit));
+        const qs = params.toString();
+        return request(`/api/flash-sale/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_flash_sale_items') {
+        const params = new URLSearchParams({ flash_sale_id: String(args.flash_sale_id) });
+        if (args.offset !== undefined) params.set('offset', String(args.offset));
+        if (args.limit !== undefined) params.set('limit', String(args.limit));
+        return request(`/api/flash-sale/items?${params.toString()}`);
+      }
+      if (name === 'shopee_follow_prize_list') {
+        const params = new URLSearchParams();
+        if (args.status) params.set('status', String(args.status));
+        if (args.page_no !== undefined) params.set('page_no', String(args.page_no));
+        if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
+        const qs = params.toString();
+        return request(`/api/follow-prize/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_follow_prize_detail') {
+        return request(`/api/follow-prize/detail?campaign_id=${encodeURIComponent(String(args.campaign_id))}`);
       }
       throw new Error(`Tool tidak dikenal: ${name}`);
     },

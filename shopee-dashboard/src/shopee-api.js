@@ -124,16 +124,106 @@ export function createShopeeClient(config = {}) {
       const body = {
         campaign_id: Number(campaignId),
         edit_action: editAction,
+        reference_id: referenceId ? String(referenceId) : crypto.randomUUID(),
       };
       if (dailyBudget !== undefined) body.daily_budget = Number(dailyBudget);
       if (roasTarget !== undefined) body.roas_target = Number(roasTarget);
       if (startDate !== undefined) body.start_date = startDate;
       if (endDate !== undefined) body.end_date = endDate;
-      if (referenceId) body.reference_id = String(referenceId);
       return requestJson('/api/v2/ads/edit_gms_product_campaign', {
         method: 'POST',
         query: signedQuery('/api/v2/ads/edit_gms_product_campaign'),
         body,
+      });
+    },
+    async editManualProductAds({ campaignId, editAction, dailyBudget, roasTarget, startDate, endDate, referenceId }) {
+      const body = {
+        campaign_id: Number(campaignId),
+        edit_action: editAction,
+        reference_id: referenceId ? String(referenceId) : crypto.randomUUID(),
+      };
+      if (dailyBudget !== undefined) body.budget = Number(dailyBudget);
+      if (roasTarget !== undefined) body.roas_target = Number(roasTarget);
+      if (startDate !== undefined) body.start_date = startDate;
+      if (endDate !== undefined) body.end_date = endDate;
+      return requestJson('/api/v2/ads/edit_manual_product_ads', {
+        method: 'POST',
+        query: signedQuery('/api/v2/ads/edit_manual_product_ads'),
+        body,
+      });
+    },
+    async getChatConversations({ direction = 'latest', type = 'all', pageSize = 25, nextTimestampNano } = {}) {
+      return requestJson('/api/v2/sellerchat/get_conversation_list', {
+        query: signedQuery('/api/v2/sellerchat/get_conversation_list', {
+          direction,
+          type,
+          page_size: pageSize,
+          ...(nextTimestampNano ? { next_timestamp_nano: nextTimestampNano } : {}),
+        }),
+      });
+    },
+    async getChatMessages({ conversationId, offset = '', pageSize = 25 } = {}) {
+      return requestJson('/api/v2/sellerchat/get_message', {
+        query: signedQuery('/api/v2/sellerchat/get_message', {
+          conversation_id: String(conversationId),
+          offset,
+          page_size: pageSize,
+        }),
+      });
+    },
+    async sendChatMessage({ toId, text }) {
+      return requestJson('/api/v2/sellerchat/send_message', {
+        method: 'POST',
+        query: signedQuery('/api/v2/sellerchat/send_message'),
+        body: {
+          to_id: Number(toId),
+          message_type: 'text',
+          content: { text: String(text) },
+        },
+      });
+    },
+    async readChatConversation({ conversationId, lastReadMessageId }) {
+      return requestJson('/api/v2/sellerchat/read_conversation', {
+        method: 'POST',
+        query: signedQuery('/api/v2/sellerchat/read_conversation'),
+        body: {
+          conversation_id: String(conversationId),
+          last_read_message_id: String(lastReadMessageId),
+        },
+      });
+    },
+    async getShopFlashSaleList({ type = 0, offset = 0, limit = 20 } = {}) {
+      return requestJson('/api/v2/shop_flash_sale/get_shop_flash_sale_list', {
+        query: signedQuery('/api/v2/shop_flash_sale/get_shop_flash_sale_list', {
+          type: Number(type),
+          offset: Number(offset),
+          limit: Number(limit),
+        }),
+      });
+    },
+    async getShopFlashSaleItems({ flashSaleId, offset = 0, limit = 50 }) {
+      return requestJson('/api/v2/shop_flash_sale/get_shop_flash_sale_items', {
+        query: signedQuery('/api/v2/shop_flash_sale/get_shop_flash_sale_items', {
+          flash_sale_id: Number(flashSaleId),
+          offset: Number(offset),
+          limit: Number(limit),
+        }),
+      });
+    },
+    async getFollowPrizeList({ status = 'all', pageNo = 1, pageSize = 20 } = {}) {
+      return requestJson('/api/v2/follow_prize/get_follow_prize_list', {
+        query: signedQuery('/api/v2/follow_prize/get_follow_prize_list', {
+          status,
+          page_no: Number(pageNo),
+          page_size: Number(pageSize),
+        }),
+      });
+    },
+    async getFollowPrizeDetail({ campaignId }) {
+      return requestJson('/api/v2/follow_prize/get_follow_prize_detail', {
+        query: signedQuery('/api/v2/follow_prize/get_follow_prize_detail', {
+          campaign_id: Number(campaignId),
+        }),
       });
     },
     async getModelList(itemId) {
@@ -642,6 +732,9 @@ export function validateAdsEditPayload(body = {}) {
   }
   if (body.reference_id !== undefined && body.reference_id !== '') {
     result.referenceId = String(body.reference_id).slice(0, 64);
+  }
+  if (body.mode === 'gms' || body.mode === 'manual') {
+    result.mode = body.mode;
   }
   return result;
 }
