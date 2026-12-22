@@ -66,11 +66,14 @@
   box-shadow: none;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
-.finance-segmented button.is-active {
-  background: #fff;
+.finance-segmented button:hover {
   color: var(--action-bg, #1e3a5f);
+}
+.finance-segmented button.is-active {
+  background: var(--action-bg, #1e3a5f);
+  color: #fff;
   font-weight: 700;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .12);
 }
 .finance-entry-panel {
   display: grid;
@@ -233,8 +236,8 @@
   color: #94a3b8;
 }
 .dark .finance-segmented button.is-active {
-  background: #0f172a;
-  color: #9fc2e8;
+  background: #2e5d8f;
+  color: #fff;
 }
 .dark .finance-hero-card,
 .dark .finance-grouped-card {
