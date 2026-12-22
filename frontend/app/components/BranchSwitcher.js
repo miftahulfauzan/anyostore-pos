@@ -23,7 +23,7 @@ function branchLogoUrl(branch) {
 export default function BranchSwitcher() {
   const pathname = usePathname();
   const storesOnly = pathname === '/pos';
-  const { user, activeBranchId, requestActiveBranchChange } = useAppSession();
+  const { user, activeBranchId, setActiveBranchName, requestActiveBranchChange } = useAppSession();
   const [allBranches, setAllBranches] = useState([]);
   const [open, setOpen] = useState(false);
   const [panelStyle, setPanelStyle] = useState(null);
@@ -106,6 +106,12 @@ export default function BranchSwitcher() {
   const selectedLogo = branchLogoUrl(selected);
   const currentLabel = activeBranchId === 'all' ? 'Semua Toko/Gudang' : selected ? branchLabel(selected) : 'Memuat toko…';
 
+  useEffect(() => {
+    if (user?.role !== 'owner') return;
+    if (activeBranchId === 'all') setActiveBranchName('Semua Toko');
+    else setActiveBranchName(selected?.name || '');
+  }, [activeBranchId, selected?.name, setActiveBranchName, user?.role]);
+
   function markLogoFailed(url) {
     if (!url) return;
     setFailedLogos((current) => (current[url] ? current : { ...current, [url]: true }));
@@ -138,7 +144,7 @@ export default function BranchSwitcher() {
           <strong className="branch-switcher-name">{activeBranchId === 'all' ? 'Semua Toko' : selected?.name || currentLabel}</strong>
           {selected?.address ? <small className="branch-switcher-address">{selected.address}</small> : null}
         </span>
-        <ChevronDown aria-hidden="true" size={15} />
+        <ChevronDown aria-hidden="true" size={15} className="branch-switcher-chevron" />
       </button>
       {open && typeof document !== 'undefined' && createPortal(<>
         <button type="button" className="branch-switcher-backdrop" aria-label="Tutup pilihan toko" onClick={() => setOpen(false)} />

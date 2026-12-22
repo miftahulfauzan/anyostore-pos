@@ -21,6 +21,7 @@ export default function AppStateProvider({ children }) {
   const [preferences, setPreferences] = useState({ collapsed: false, theme: 'light', brandTheme: '' });
   const [session, setSession] = useState({ user: null, resolved: false });
   const [activeBranchId, setActiveBranchId] = useState('');
+  const [activeBranchName, setActiveBranchName] = useState('');
   const [openGroups, setOpenGroups] = useState({});
   const generation = useRef(0);
   const loader = useRef(null);
@@ -51,6 +52,7 @@ export default function AppStateProvider({ children }) {
     if (!user) return;
     if (user.role !== 'owner') {
       setActiveBranchId(user.branch_id ? String(user.branch_id) : '');
+      setActiveBranchName(user.branch_name || '');
       return;
     }
     const fallback = user.branch_id ? String(user.branch_id) : 'all';
@@ -189,7 +191,7 @@ export default function AppStateProvider({ children }) {
   }
 
   return <AppStateContext.Provider value={{
-    ...preferences, ...session, activeBranchId, requestActiveBranchChange,
+    ...preferences, ...session, activeBranchId, activeBranchName, setActiveBranchName, requestActiveBranchChange,
     registerUnsavedWork, hasUnsavedWork, ensureSession, clearSession, openGroups, setOpenGroups,
     toggleCollapse: () => updatePreference('collapsed', !preferences.collapsed),
     toggleTheme: () => updatePreference('theme', preferences.theme === 'dark' ? 'light' : 'dark'),

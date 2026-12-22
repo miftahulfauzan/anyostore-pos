@@ -147,10 +147,45 @@ const warehouseNavigation = [
   },
 ];
 
+// Standarisasi kategori eyebrow agar konsisten dengan grup menu sidebar.
+function resolveSectionEyebrow(pathname, fallback) {
+  if (!pathname) return fallback || 'Operasional';
+  if (pathname === '/pos' || pathname === '/dashboard' || pathname.startsWith('/history') || pathname.startsWith('/closing')) {
+    return 'Operasional';
+  }
+  if (pathname.startsWith('/inventory') || pathname.startsWith('/products')) {
+    return 'Inventori';
+  }
+  if (
+    pathname.startsWith('/reports') ||
+    pathname.startsWith('/finance') ||
+    pathname.startsWith('/expenses') ||
+    pathname.startsWith('/reseller-orders') ||
+    pathname.startsWith('/customers') ||
+    pathname.startsWith('/promotions') ||
+    pathname.startsWith('/tiktok') ||
+    pathname.startsWith('/landing-settings')
+  ) {
+    return 'Bisnis';
+  }
+  if (
+    pathname.startsWith('/commissions') ||
+    pathname.startsWith('/users') ||
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/store-settings') ||
+    pathname.startsWith('/profile') ||
+    pathname.startsWith('/account-switcher')
+  ) {
+    return 'Administrasi';
+  }
+  return fallback || 'Operasional';
+}
+
 export default function AppShell({ title, eyebrow, actions, children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, resolved: roleResolved, collapsed, theme, toggleTheme, toggleCollapse, clearSession, hasUnsavedWork, openGroups, setOpenGroups } = useAppSession();
+  const { user, resolved: roleResolved, collapsed, theme, toggleTheme, toggleCollapse, clearSession, hasUnsavedWork, openGroups, setOpenGroups, activeBranchName } = useAppSession();
+  const sectionLabel = resolveSectionEyebrow(pathname, eyebrow);
   const role = user?.role || null;
   const userName = user?.name || '';
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -522,8 +557,15 @@ export default function AppShell({ title, eyebrow, actions, children }) {
             >
               <Menu aria-hidden="true" size={21} />
             </button>
-            <div>
-              <p className="eyebrow">{eyebrow || 'OPERASIONAL TOKO'}</p>
+            <div className="app-header-title-wrap">
+              <p className="eyebrow">
+                <span className="eyebrow-group">{sectionLabel}</span>
+                {activeBranchName ? (
+                  <span className="eyebrow-branch">
+                    {' · '}<strong>{activeBranchName}</strong>
+                  </span>
+                ) : null}
+              </p>
               <h1>{title}</h1>
             </div>
           </div>
