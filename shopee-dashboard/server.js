@@ -1206,6 +1206,237 @@ async function routeApi(req, res, url) {
       return json(res, 502, { error: error.message || 'Gagal memeriksa stok menipis.' });
     }
   }
+  if (url.pathname.startsWith('/api/products/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola produk.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/products/models') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      const itemId = Number(url.searchParams.get('item_id'));
+      if (!Number.isSafeInteger(itemId) || itemId <= 0) return json(res, 400, { error: 'item_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).getModelList(itemId));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil variasi produk.' });
+      }
+    }
+    if (url.pathname === '/api/products/stock') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 16384);
+      const itemId = Number(body.item_id);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Array.isArray(body.stock_list) || !body.stock_list.length) {
+        return json(res, 400, { error: 'item_id dan stock_list wajib diisi.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).updateProductStock({ itemId, stockList: body.stock_list }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal memperbarui stok produk.' });
+      }
+    }
+    if (url.pathname === '/api/products/price') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 16384);
+      const itemId = Number(body.item_id);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Array.isArray(body.price_list) || !body.price_list.length) {
+        return json(res, 400, { error: 'item_id dan price_list wajib diisi.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).updateProductPrice({ itemId, priceList: body.price_list }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal memperbarui harga produk.' });
+      }
+    }
+    if (url.pathname === '/api/products/model/delete') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req);
+      const itemId = Number(body.item_id);
+      const modelId = Number(body.model_id);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Number.isSafeInteger(modelId) || modelId <= 0) {
+        return json(res, 400, { error: 'item_id dan model_id wajib angka bulat positif.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).deleteProductModel({ itemId, modelId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal menghapus variasi produk.' });
+      }
+    }
+    return json(res, 404, { error: 'Endpoint produk tidak ditemukan.' });
+  }
+  if (url.pathname.startsWith('/api/discount/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola Promo Toko.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/discount/list' && req.method === 'GET') {
+      try {
+        return json(res, 200, await clientFor(shop).getDiscountList({
+          discountStatus: url.searchParams.get('discount_status') || 'all',
+          pageNo: Number(url.searchParams.get('page_no') || 1),
+          pageSize: Math.min(100, Math.max(1, Number(url.searchParams.get('page_size') || 20))),
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil daftar Promo Toko.' });
+      }
+    }
+    if (url.pathname === '/api/discount/detail' && req.method === 'GET') {
+      const discountId = Number(url.searchParams.get('discount_id'));
+      if (!Number.isSafeInteger(discountId) || discountId <= 0) return json(res, 400, { error: 'discount_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).getDiscountDetail({ discountId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil detail Promo Toko.' });
+      }
+    }
+    if (url.pathname === '/api/discount/create' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 8192);
+      try {
+        return json(res, 200, await clientFor(shop).addDiscount(body));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal membuat Promo Toko.' });
+      }
+    }
+    if (url.pathname === '/api/discount/items/add' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 65536);
+      const discountId = Number(body.discount_id);
+      if (!Number.isSafeInteger(discountId) || discountId <= 0 || !Array.isArray(body.item_list) || !body.item_list.length) {
+        return json(res, 400, { error: 'discount_id dan item_list wajib diisi.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).addDiscountItem({ discountId, itemList: body.item_list }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal menambahkan produk ke Promo Toko.' });
+      }
+    }
+    if (url.pathname === '/api/discount/end' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req);
+      const discountId = Number(body.discount_id);
+      if (!Number.isSafeInteger(discountId) || discountId <= 0) return json(res, 400, { error: 'discount_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).endDiscount({ discountId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengakhiri Promo Toko.' });
+      }
+    }
+    return json(res, 404, { error: 'Endpoint promo toko tidak ditemukan.' });
+  }
+  if (url.pathname.startsWith('/api/voucher/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola Voucher.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/voucher/list' && req.method === 'GET') {
+      try {
+        return json(res, 200, await clientFor(shop).getVoucherList({
+          status: url.searchParams.get('status') || 'all',
+          pageNo: Number(url.searchParams.get('page_no') || 1),
+          pageSize: Math.min(100, Math.max(1, Number(url.searchParams.get('page_size') || 20))),
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil daftar Voucher.' });
+      }
+    }
+    if (url.pathname === '/api/voucher/detail' && req.method === 'GET') {
+      const voucherId = Number(url.searchParams.get('voucher_id'));
+      if (!Number.isSafeInteger(voucherId) || voucherId <= 0) return json(res, 400, { error: 'voucher_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).getVoucherDetail({ voucherId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil detail Voucher.' });
+      }
+    }
+    if (url.pathname === '/api/voucher/create' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 8192);
+      try {
+        return json(res, 200, await clientFor(shop).addVoucher(body));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal membuat Voucher.' });
+      }
+    }
+    if (url.pathname === '/api/voucher/end' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req);
+      const voucherId = Number(body.voucher_id);
+      if (!Number.isSafeInteger(voucherId) || voucherId <= 0) return json(res, 400, { error: 'voucher_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).endVoucher({ voucherId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengakhiri Voucher.' });
+      }
+    }
+    return json(res, 404, { error: 'Endpoint voucher tidak ditemukan.' });
+  }
+  if (url.pathname.startsWith('/api/bundle/')) {
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola Paket Diskon.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    if (url.pathname === '/api/bundle/list' && req.method === 'GET') {
+      try {
+        return json(res, 200, await clientFor(shop).getBundleDealList({
+          timeStatus: Number(url.searchParams.get('time_status') || 1),
+          pageNo: Number(url.searchParams.get('page_no') || 1),
+          pageSize: Math.min(100, Math.max(1, Number(url.searchParams.get('page_size') || 20))),
+        }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil daftar Paket Diskon.' });
+      }
+    }
+    if (url.pathname === '/api/bundle/detail' && req.method === 'GET') {
+      const bundleDealId = Number(url.searchParams.get('bundle_deal_id'));
+      if (!Number.isSafeInteger(bundleDealId) || bundleDealId <= 0) return json(res, 400, { error: 'bundle_deal_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).getBundleDealDetail({ bundleDealId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengambil detail Paket Diskon.' });
+      }
+    }
+    if (url.pathname === '/api/bundle/create' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 8192);
+      try {
+        return json(res, 200, await clientFor(shop).addBundleDeal(body));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal membuat Paket Diskon.' });
+      }
+    }
+    if (url.pathname === '/api/bundle/items/add' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 65536);
+      const bundleDealId = Number(body.bundle_deal_id);
+      if (!Number.isSafeInteger(bundleDealId) || bundleDealId <= 0 || !Array.isArray(body.item_list) || !body.item_list.length) {
+        return json(res, 400, { error: 'bundle_deal_id dan item_list wajib diisi.' });
+      }
+      try {
+        return json(res, 200, await clientFor(shop).addBundleDealItem({ bundleDealId, itemList: body.item_list }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal menambahkan produk ke Paket Diskon.' });
+      }
+    }
+    if (url.pathname === '/api/bundle/end' && req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req);
+      const bundleDealId = Number(body.bundle_deal_id);
+      if (!Number.isSafeInteger(bundleDealId) || bundleDealId <= 0) return json(res, 400, { error: 'bundle_deal_id wajib angka bulat positif.' });
+      try {
+        return json(res, 200, await clientFor(shop).endBundleDeal({ bundleDealId }));
+      } catch (error) {
+        return json(res, 502, { error: error.message || 'Gagal mengakhiri Paket Diskon.' });
+      }
+    }
+    return json(res, 404, { error: 'Endpoint paket diskon tidak ditemukan.' });
+  }
   return json(res, 404, { error: 'Endpoint tidak ditemukan.' });
 }
 
