@@ -33,7 +33,7 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState({ start: '', end: '' });
   const [draftPeriod, setDraftPeriod] = useState({ start: '', end: '' });
   const [preset, setPreset] = useState("today");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(true);
   const [report, setReport] = useState(null);
   const [reportView, setReportView] = useState("sales");
   const [storeContext, setStoreContext] = useState(null);
@@ -98,11 +98,11 @@ export default function ReportsPage() {
     if (!period.start) setPeriod(getWarehousePeriodRange('today'));
   }, []);
 
-  // Simpan pilihan buka/tutup rentang tanggal kustom; default tertutup karena chip periode selalu tampil di atas.
+  // Samakan dengan Dasbor: kartu periode terbuka secara default, state buka/tutup tetap diingat.
   useEffect(() => {
     const saved = window.localStorage.getItem(PERIOD_FILTER_STORAGE_KEY);
-    if (saved === '1') setFilterOpen(true);
-    else if (saved === '0') setFilterOpen(false);
+    if (saved === '0') setFilterOpen(false);
+    else if (saved === '1') setFilterOpen(true);
   }, []);
 
   function toggleFilter() {
@@ -158,41 +158,44 @@ export default function ReportsPage() {
         </>
       }
     >
-      <div className="report-period-chips-row">
-        <DateRangePresets
-          active={preset}
-          onPick={(key, range) => { setPreset(key); if (range) setPeriod(range); }}
-          label="Pilih periode laporan"
-        />
-        <button
-          type="button"
-          className="period-filter-toggle report-custom-date-toggle"
-          onClick={toggleFilter}
-          aria-expanded={filterOpen}
-          title="Atur rentang tanggal"
-        >
-          <span>{preset === 'custom' ? `${formatBusinessDate(period.start)} – ${formatBusinessDate(period.end)}` : 'Tanggal'}</span>
-          <ChevronDown aria-hidden="true" size={14} className={filterOpen ? "chevron-open" : ""} />
-        </button>
-      </div>
-      {filterOpen ? (
-        <section className="report-filter panel period-filter report-custom-date-panel">
-          <div className="period-filter-body">
-            <div className="report-period-date-fields">
-              <label>
-                Mulai
-                <input type="date" value={draftPeriod.start} onChange={(event) => setDraftPeriod((current) => ({ ...current, start: event.target.value }))} />
-              </label>
-              <span aria-hidden="true">s/d</span>
-              <label>
-                Sampai
-                <input type="date" value={draftPeriod.end} onChange={(event) => setDraftPeriod((current) => ({ ...current, end: event.target.value }))} />
-              </label>
+      <section className="report-filter panel period-filter dashboard-report-toolbar period-toolbar-compact report-period-toolbar">
+        <div className="report-period-controls">
+          <button
+            type="button"
+            className="period-filter-toggle period-filter-toggle-compact"
+            onClick={toggleFilter}
+            aria-expanded={filterOpen}
+          >
+            <span className="period-filter-label">Periode</span>
+            <strong className="period-filter-value">{activePresetLabel}</strong>
+            <span className="period-filter-range">
+              {formatBusinessDate(period.start) || "-"} – {formatBusinessDate(period.end) || "-"}
+            </span>
+            <ChevronDown aria-hidden="true" size={16} className={filterOpen ? "chevron-open" : ""} />
+          </button>
+          {filterOpen ? (
+            <div className="period-filter-body">
+              <DateRangePresets
+                active={preset}
+                onPick={(key, range) => { setPreset(key); if (range) setPeriod(range); }}
+                label="Pilih periode laporan"
+              />
+              <div className="report-period-date-fields">
+                <label>
+                  Mulai
+                  <input type="date" value={draftPeriod.start} onChange={(event) => setDraftPeriod((current) => ({ ...current, start: event.target.value }))} />
+                </label>
+                <span aria-hidden="true">s/d</span>
+                <label>
+                  Sampai
+                  <input type="date" value={draftPeriod.end} onChange={(event) => setDraftPeriod((current) => ({ ...current, end: event.target.value }))} />
+                </label>
+              </div>
+              {loading ? <span className="period-filter-loading" role="status">Memuat…</span> : null}
             </div>
-            {loading ? <span className="period-filter-loading" role="status">Memuat…</span> : null}
-          </div>
-        </section>
-      ) : null}
+          ) : null}
+        </div>
+      </section>
       {!report ? (message ? (
         <section className="panel reports-load-error" role="alert">
           <p>{message}</p>

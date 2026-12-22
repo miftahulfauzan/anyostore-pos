@@ -8740,6 +8740,14 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
    - Baris range tanggal 1 baris 32px: label Dari/Sampai masuk ke dalam field
    - Font input tanggal 11px (override aturan global 16px khusus filter periode)
    ======================================================================== */
+.report-period-controls {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.report-period-toolbar .report-period-date-fields { width: 100%; }
+
 @media (max-width: 820px) {
   .period-toolbar-compact {
     padding: 9px 10px !important;
@@ -8749,7 +8757,8 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   .period-toolbar-compact .warehouse-dashboard-range-controls,
   .period-filter,
   .period-filter .period-filter-body,
-  .period-toolbar-compact .period-filter-body {
+  .period-toolbar-compact .period-filter-body,
+  .report-period-controls {
     gap: 6px !important;
   }
   .app-main .period-filter-toggle,
@@ -8784,8 +8793,11 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   .app-main .mutation-report-periods {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 5px !important;
+    gap: 4px !important;
     padding-bottom: 0 !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
   }
   .app-main .period-chip,
   .app-main .date-range-presets button,
@@ -8793,12 +8805,19 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
   .app-main .warehouse-dashboard-periods button,
   .app-main .stock-dashboard-periods button,
   .app-main .mutation-report-periods button {
+    flex: 0 0 calc((100% - 16px) / 5) !important;
+    width: calc((100% - 16px) / 5) !important;
+    min-width: 0 !important;
     height: 28px !important;
     min-height: 28px !important;
-    padding: 0 10px !important;
+    padding: 0 4px !important;
     font-size: 11px !important;
     font-weight: 700 !important;
     line-height: 1 !important;
+    letter-spacing: -.01em !important;
+    justify-content: center !important;
+    scroll-snap-align: start;
+    box-sizing: border-box !important;
   }
   .app-main .report-custom-date-toggle {
     height: 28px !important;
@@ -8916,10 +8935,19 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     display: contents !important;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 365px) {
   .app-main .dashboard-report-date-filter label > input[type="date"],
   .app-main .warehouse-date-filter label > input[type="date"],
   .app-main .report-period-date-fields label > input[type="date"] {
+    font-size: 10.5px !important;
+  }
+  .app-main .date-range-presets button,
+  .app-main .dashboard-report-periods button,
+  .app-main .warehouse-dashboard-periods button,
+  .app-main .stock-dashboard-periods button,
+  .app-main .mutation-report-periods button,
+  .app-main .period-chip {
+    padding: 0 3px !important;
     font-size: 10.5px !important;
   }
 }
