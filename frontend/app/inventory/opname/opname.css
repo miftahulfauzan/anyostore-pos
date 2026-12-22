@@ -85,6 +85,9 @@
 .opname-review-list small { overflow: hidden; color: var(--muted-foreground); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
 .opname-review-list > div > span:last-child { flex: 0 0 auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .opname-review-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.opname-review-actions > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border-radius: 14px; font-size: var(--fs-sm, 12.5px); font-weight: 700; line-height: 1.2; box-shadow: none; transition: background-color var(--motion-fast, 140ms) var(--ease-standard, ease), border-color var(--motion-fast, 140ms) var(--ease-standard, ease), transform var(--motion-fast, 140ms) var(--ease-standard, ease); }
+.opname-review-actions > .button-link { background: var(--action-bg, #1e3a5f); border: 1px solid var(--action-bg, #1e3a5f); color: #ffffff; }
+.opname-review-actions > .button-link:hover:not(:disabled) { background: var(--action-hover, #16304f); border-color: var(--action-hover, #16304f); }
 .dark .opname-progress,
 .dark .opname-review-dialog { border-color: #334155; background: var(--card); }
 .dark .opname-progress-track { background: #29384d; }

@@ -2,6 +2,7 @@
 import './opname.css';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FileSpreadsheet } from 'lucide-react';
 import AppShell from '../../components/AppShell';
 import SafeImage from '../../components/SafeImage';
@@ -482,31 +483,34 @@ export default function Opname() {
         </div> : <p className={`muted ${styles.locationHint}`}>Pilih toko dan gudang untuk mulai memilih produk opname.</p>}
         {message && <p className="message" role="status">{message}</p>}
       </form>
-      {reviewOpen && <div className="opname-review-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setReviewOpen(false); }}>
-        <section className="opname-review-dialog" role="dialog" aria-modal="true" aria-labelledby="opname-review-title">
-          <div className="opname-review-heading">
-            <div><span className="eyebrow">TINJAU SEBELUM MENYESUAIKAN STOK</span><h2 id="opname-review-title">Konfirmasi stok opname</h2></div>
-            <button type="button" className="secondary opname-review-close" onClick={() => setReviewOpen(false)} disabled={saving} aria-label="Tutup tinjauan">×</button>
-          </div>
-          <p className="muted">Stok di gudang akan langsung disesuaikan setelah disimpan.</p>
-          <div className="opname-review-stats">
-            <div><strong>{reviewSummary.counted}</strong><span>produk dihitung</span></div>
-            <div><strong>{reviewSummary.differences.length}</strong><span>produk berubah</span></div>
-            <div><strong className="positive">+{reviewSummary.surplus}</strong><span>pcs lebih</span></div>
-            <div><strong className="negative">-{reviewSummary.shortage}</strong><span>pcs kurang</span></div>
-          </div>
-          {reviewSummary.differences.length > 0 && <div className="opname-review-list" aria-label="Rincian produk yang disesuaikan">
-            {reviewSummary.differences.map((item) => <div key={`${item.product_id}-${item.variant_id || 0}`}>
-              <span><strong>{item.name}</strong><small>{opnameProductSubLabel(item)}{item.rack_position ? ` · Rak ${item.rack_position}` : ''}</small></span>
-              <span>{item.quantity} → {item.physical_stock} <strong className={item.difference < 0 ? 'negative' : 'positive'}>({item.difference > 0 ? '+' : ''}{item.difference})</strong></span>
-            </div>)}
-          </div>}
-          <div className="opname-review-actions">
-            <button type="button" className="secondary" onClick={() => setReviewOpen(false)} disabled={saving}>Kembali ke hitungan</button>
-            <button type="button" className="button-link" onClick={() => { setReviewOpen(false); save(); }} disabled={saving}>{saving ? 'Menyimpan…' : 'Terapkan & simpan'}</button>
-          </div>
-        </section>
-      </div>}
+      {reviewOpen && typeof document !== 'undefined' && createPortal(
+        <div className="opname-review-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setReviewOpen(false); }}>
+          <section className="opname-review-dialog" role="dialog" aria-modal="true" aria-labelledby="opname-review-title">
+            <div className="opname-review-heading">
+              <div><span className="eyebrow">TINJAU SEBELUM MENYESUAIKAN STOK</span><h2 id="opname-review-title">Konfirmasi stok opname</h2></div>
+              <button type="button" className="secondary opname-review-close" onClick={() => setReviewOpen(false)} disabled={saving} aria-label="Tutup tinjauan">×</button>
+            </div>
+            <p className="muted">Stok di gudang akan langsung disesuaikan setelah disimpan.</p>
+            <div className="opname-review-stats">
+              <div><strong>{reviewSummary.counted}</strong><span>produk dihitung</span></div>
+              <div><strong>{reviewSummary.differences.length}</strong><span>produk berubah</span></div>
+              <div><strong className="positive">+{reviewSummary.surplus}</strong><span>pcs lebih</span></div>
+              <div><strong className="negative">-{reviewSummary.shortage}</strong><span>pcs kurang</span></div>
+            </div>
+            {reviewSummary.differences.length > 0 && <div className="opname-review-list" aria-label="Rincian produk yang disesuaikan">
+              {reviewSummary.differences.map((item) => <div key={`${item.product_id}-${item.variant_id || 0}`}>
+                <span><strong>{item.name}</strong><small>{opnameProductSubLabel(item)}{item.rack_position ? ` · Rak ${item.rack_position}` : ''}</small></span>
+                <span>{item.quantity} → {item.physical_stock} <strong className={item.difference < 0 ? 'negative' : 'positive'}>({item.difference > 0 ? '+' : ''}{item.difference})</strong></span>
+              </div>)}
+            </div>}
+            <div className="opname-review-actions">
+              <button type="button" className="secondary" onClick={() => setReviewOpen(false)} disabled={saving}>Kembali ke hitungan</button>
+              <button type="button" className="button-link" onClick={() => { setReviewOpen(false); save(); }} disabled={saving}>{saving ? 'Menyimpan…' : 'Terapkan & simpan'}</button>
+            </div>
+          </section>
+        </div>,
+        document.body
+      )}
       <section className="panel opname-history">
         <div className="opname-history-heading">
           <div>
