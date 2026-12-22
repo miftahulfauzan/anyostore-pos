@@ -175,8 +175,8 @@ export default function ExpensesPage() {
           <strong className="expense-history-total">{pagination.total} data</strong>
         </div>
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', margin: '.75rem 0' }} role="tablist" aria-label="Jenis keuangan">
-          <button type="button" className={currentType === 'expense' ? '' : 'secondary'} onClick={() => { setCurrentType('expense'); setPage(1); setFilters((current) => ({ ...current, categoryId: '' })); setDraftFilters((current) => ({ ...current, categoryId: '' })); }}>Pengeluaran</button>
-          <button type="button" className={currentType === 'income' ? '' : 'secondary'} onClick={() => { setCurrentType('income'); setPage(1); setFilters((current) => ({ ...current, categoryId: '' })); setDraftFilters((current) => ({ ...current, categoryId: '' })); }}>Pemasukan</button>
+          <button type="button" className={currentType === 'expense' ? undefined : 'secondary'} onClick={() => { setCurrentType('expense'); setPage(1); setFilters((current) => ({ ...current, categoryId: '' })); setDraftFilters((current) => ({ ...current, categoryId: '' })); }}>Pengeluaran</button>
+          <button type="button" className={currentType === 'income' ? undefined : 'secondary'} onClick={() => { setCurrentType('income'); setPage(1); setFilters((current) => ({ ...current, categoryId: '' })); setDraftFilters((current) => ({ ...current, categoryId: '' })); }}>Pemasukan</button>
         </div>
         <DateRangePresets active={period} onPick={pickPeriod} label={`Pilih periode riwayat ${typeLabel}`} />
         <form className="expense-history-filters" onSubmit={(event) => event.preventDefault()}>
