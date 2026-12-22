@@ -8158,108 +8158,157 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 }
 
 /* ========================================================================
-   Notifikasi Frosted Glass Pil (Opsi 3) + Riwayat Notifikasi
+   Notifikasi 3A Soft Bulat + Riwayat Notifikasi
    ======================================================================== */
 @keyframes glassPilEnter {
-  0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  0% { opacity: 0; transform: translateY(10px) scale(0.97); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes glassPilExit {
   0% { opacity: 1; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  100% { opacity: 0; transform: translateY(8px) scale(0.97); }
 }
 
 .notification-layer,
 .notification-layer.is-loading {
   place-items: end end;
-  padding: 20px;
+  padding: 24px;
   background: transparent;
   pointer-events: none;
 }
 .notification-popup {
-  display: inline-flex;
+  display: flex;
   grid-template-columns: none;
   align-items: center;
-  gap: 10px;
-  width: auto;
-  max-width: min(400px, calc(100vw - 32px));
-  min-height: 44px;
-  padding: 6px 10px 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-left-width: 1px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  color: #0f172a;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  max-width: min(420px, calc(100vw - 32px));
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 1.5px solid #a8b8cc;
+  border-left-width: 1.5px;
+  border-radius: 16px;
+  background: #eef2f7;
+  color: #102a43;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16);
   animation: glassPilEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .notification-popup.is-closing {
   animation: glassPilExit 160ms ease-in both;
 }
+.notification-popup.success {
+  border-color: #6ee7b7;
+  background: #ecfdf5;
+  color: #064e3b;
+}
 .notification-popup.error {
-  border-color: rgba(252, 165, 165, 0.9);
+  border-color: #fda4af;
+  background: #fff1f2;
+  color: #881337;
+}
+.notification-popup.info {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e3a8a;
 }
 .notification-popup.loading {
+  border-color: #a8b8cc;
+  background: #eef2f7;
+  color: #102a43;
   padding-right: 16px;
 }
 .notification-icon {
-  width: 30px;
-  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
   flex: 0 0 auto;
   border-radius: 9999px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
 }
-.notification-popup.success .notification-icon { background: rgba(22, 163, 74, 0.14); color: #15803d; }
-.notification-popup.error .notification-icon { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
-.notification-popup.loading .notification-icon { background: rgba(30, 58, 95, 0.12); color: #1e3a5f; }
-.notification-popup.info .notification-icon { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+.notification-popup.success .notification-icon { background: #059669; color: #ffffff; }
+.notification-popup.error .notification-icon { background: #e11d48; color: #ffffff; }
+.notification-popup.loading .notification-icon { background: #1e3a5f; color: #ffffff; }
+.notification-popup.info .notification-icon { background: #2563eb; color: #ffffff; }
+.notification-body {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.notification-popup strong.notification-title {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
 .notification-message {
   min-width: 0;
-  font-size: var(--fs-sm, 12.5px);
-  font-weight: 600;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.38;
+  opacity: 0.9;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  overflow-wrap: anywhere;
 }
 .notification-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
   flex: 0 0 auto;
   padding: 0;
   border: 0;
   border-radius: 9999px;
   background: rgba(15, 23, 42, 0.06);
-  color: #475569;
+  color: inherit;
   cursor: pointer;
 }
 .notification-close:hover {
-  background: rgba(15, 23, 42, 0.14) !important;
-  color: #0f172a !important;
+  background: rgba(15, 23, 42, 0.12) !important;
+  color: inherit !important;
 }
 .dark .notification-popup {
-  border-color: rgba(148, 163, 184, 0.25);
-  background: rgba(24, 33, 53, 0.86);
-  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.35);
+  background: #182538;
+  color: #f1f5f9;
+}
+.dark .notification-popup.success {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: #063b2a;
+  color: #ecfdf5;
 }
 .dark .notification-popup.error {
-  border-color: rgba(248, 113, 113, 0.45);
+  border-color: rgba(251, 113, 133, 0.45);
+  background: #4c1121;
+  color: #fff1f2;
 }
-.dark .notification-popup.success .notification-icon { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-.dark .notification-popup.error .notification-icon { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
-.dark .notification-popup.loading .notification-icon { background: rgba(147, 197, 253, 0.2); color: #93c5fd; }
+.dark .notification-popup.info {
+  border-color: rgba(96, 165, 250, 0.45);
+  background: #132a52;
+  color: #eff6ff;
+}
+.dark .notification-popup.loading {
+  border-color: rgba(148, 163, 184, 0.35);
+  background: #182538;
+  color: #f1f5f9;
+}
+.dark .notification-popup.success .notification-icon { background: #10b981; color: #ffffff; }
+.dark .notification-popup.error .notification-icon { background: #f43f5e; color: #ffffff; }
+.dark .notification-popup.info .notification-icon { background: #3b82f6; color: #ffffff; }
+.dark .notification-popup.loading .notification-icon { background: #2e5d8f; color: #ffffff; }
 .dark .notification-close {
-  background: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
 }
 .dark .notification-close:hover {
-  background: rgba(255, 255, 255, 0.2) !important;
+  background: rgba(255, 255, 255, 0.22) !important;
   color: #ffffff !important;
 }
 
@@ -8270,8 +8319,9 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
     padding: 16px 16px max(16px, env(safe-area-inset-bottom));
   }
   .notification-popup {
+    width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
-    border-radius: 20px;
+    border-radius: 16px;
   }
   .notification-message {
     white-space: normal;

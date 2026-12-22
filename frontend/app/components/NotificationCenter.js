@@ -233,13 +233,17 @@ export default function NotificationCenter() {
   if (!notice) return null;
 
   const Icon = notice.type === 'success' ? CheckCircle2 : notice.type === 'error' ? XCircle : notice.type === 'info' ? Info : LoaderCircle;
+  const title = notice.type === 'success' ? 'Berhasil' : notice.type === 'error' ? 'Gagal' : notice.type === 'info' ? 'Info' : 'Memproses';
 
   return (
     <div className={`notification-layer ${notice.type === 'loading' ? 'is-loading' : ''}`} aria-live={notice.type === 'error' ? 'assertive' : 'polite'}>
       <section className={`notification-popup ${notice.type}${closing ? ' is-closing' : ''}`} role={notice.type === 'error' ? 'alert' : 'status'} aria-atomic="true">
-        <span className="notification-icon" aria-hidden="true"><Icon size={16} /></span>
-        <span className="notification-message">{notice.message}</span>
-        {notice.type !== 'loading' && <button type="button" className="notification-close" onClick={close} aria-label="Tutup notifikasi"><X size={14} /></button>}
+        <span className="notification-icon" aria-hidden="true"><Icon size={20} /></span>
+        <div className="notification-body">
+          <strong className="notification-title">{title}</strong>
+          <span className="notification-message">{notice.message}</span>
+        </div>
+        {notice.type !== 'loading' && <button type="button" className="notification-close" onClick={close} aria-label="Tutup notifikasi"><X size={16} /></button>}
       </section>
     </div>
   );

@@ -50,13 +50,16 @@ test('notification history stores non-loading items, deduplicates, caps at MAX_I
   assert.equal(readNotificationHistory(storage).length, 0);
 });
 
-test('NotificationCenter uses frosted glass pil and AppShell mounts NotificationHistoryButton', () => {
+test('NotificationCenter uses Soft Bulat 3A style and AppShell mounts NotificationHistoryButton', () => {
   const css = readAllCss();
   const shell = fs.readFileSync(path.join(frontendDir, 'app/components/AppShell.js'), 'utf8');
   const center = fs.readFileSync(path.join(frontendDir, 'app/components/NotificationCenter.js'), 'utf8');
 
-  assert.match(css, /\.notification-popup[\s\S]*backdrop-filter:\s*blur\(14px\)/);
+  assert.match(css, /\.notification-popup[\s\S]*border-radius:\s*16px/);
+  assert.match(css, /\.notification-popup\.success[\s\S]*background:\s*#ecfdf5/);
+  assert.match(css, /\.notification-popup\.error[\s\S]*background:\s*#fff1f2/);
   assert.match(css, /@keyframes glassPilEnter/);
+  assert.match(center, /notification-title/);
   assert.match(center, /appendNotificationHistory/);
   assert.match(shell, /<NotificationHistoryButton \/>/);
 });
