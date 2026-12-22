@@ -1510,7 +1510,8 @@ async function routeApi(req, res, url) {
     if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses kesehatan toko.' });
     const allIds = Object.keys(tokenState.shops || {});
     if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
-    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    const requestedHealthShop = url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0];
+    const shop = await ensureValidToken(requestedHealthShop === 'all' ? allIds[0] : requestedHealthShop);
     if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
     try {
       const payload = await clientFor(shop).getShopPerformance();
