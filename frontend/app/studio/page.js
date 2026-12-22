@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Anyo Studio — Social Video Publishing for Creators & Sellers',
+  title: 'Anyo Studio | Social Video Publishing for Creators & Sellers',
   description: 'Upload, organize, and publish promotional videos to your connected TikTok account with Anyo Studio.',
 };
 
@@ -65,7 +65,7 @@ export default function AnyoStudioLanding() {
         <section style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 16, padding: '32px 24px', textAlign: 'center', marginBottom: 64 }}>
           <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Free Public Beta</h2>
           <p style={{ margin: '0 auto 20px', maxWidth: 520, color: '#475569', fontSize: 14 }}>
-            Anyo Studio is open to external creators, online merchants, and small businesses. Sign up in seconds — no credit card required.
+            Anyo Studio is open to external creators, online merchants, and small businesses. Sign up in seconds, no credit card required.
           </p>
           <Link href="/register" style={btnPrimary}>Sign Up Free</Link>
         </section>
