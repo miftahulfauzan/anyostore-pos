@@ -8650,40 +8650,64 @@ html[data-theme="custom"][data-sidebar-style="solid"] .sidebar:not(.sidebar-ware
 }
 
 /* ========================================================================
-   Penyeragaman tipografi & gaya input formulir di semua halaman (mengikuti
-   gaya /finance: label ringkas uppercase, input rapi dengan font seragam).
+   Penyeragaman tipografi & gaya isian formulir di semua halaman mengikuti
+   gaya /finance (baris pemisah tipis + input borderless dengan font seragam).
    ======================================================================== */
-.app-main form label:has(> input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), > select, > textarea):not(.finance-group-row):not(.finance-hero-amount) {
+.app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form):not(.finance-entry-form) {
+  gap: 0;
+}
+.app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form):not(.finance-entry-form) > :is(h2, h3, p.muted) {
+  margin-bottom: 8px;
+}
+.app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form):not(.finance-entry-form) > :is(.form-actions, button[type="submit"], .actions) {
+  margin-top: 16px;
+}
+.app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form) label:has(> input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), > select, > textarea):not(.finance-group-row):not(.finance-hero-amount) {
   display: grid;
-  gap: 5px;
+  gap: 3px;
+  margin: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border, #eef2f6);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #64748b;
+  transition: border-color var(--motion-fast, 140ms) var(--ease-standard, ease);
 }
-.dark .app-main form label:has(> input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), > select, > textarea):not(.finance-group-row):not(.finance-hero-amount) {
+.app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form) label:has(> input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), > select, > textarea):not(.finance-group-row):not(.finance-hero-amount):focus-within {
+  border-bottom-color: var(--action-bg, #1e3a5f);
+}
+.dark .app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form) label:has(> input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), > select, > textarea):not(.finance-group-row):not(.finance-hero-amount) {
+  border-bottom-color: #293548;
   color: #94a3b8 !important;
 }
-.app-main form label:not(.finance-group-row):not(.finance-hero-amount) > :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea) {
+.dark .app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form) label:has(> input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), > select, > textarea):not(.finance-group-row):not(.finance-hero-amount):focus-within {
+  border-bottom-color: #60a5fa;
+}
+.app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form) label:not(.finance-group-row):not(.finance-hero-amount) > :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--foreground, #0f172a);
   font-family: inherit !important;
   font-size: 14px !important;
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
-  border: 1px solid var(--border, #dbe3ee);
-  border-radius: 12px;
-  padding: 10px 14px;
-  background: var(--card, #ffffff);
-  color: var(--foreground, #0f172a);
+  box-shadow: none !important;
+  outline: none;
 }
-.app-main form label:not(.finance-group-row):not(.finance-hero-amount) > :is(input, textarea)::placeholder {
+.app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form) label:not(.finance-group-row):not(.finance-hero-amount) > :is(input, textarea)::placeholder {
   color: #94a3b8;
   font-weight: 400;
 }
-.dark .app-main form label:not(.finance-group-row):not(.finance-hero-amount) > :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea) {
-  background: var(--surface-secondary, #182135);
-  border-color: #334155;
+.dark .app-main form:not(.expense-history-filters):not(.transfer-history-filter):not(.movement-form):not(.compact-form) label:not(.finance-group-row):not(.finance-hero-amount) > :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea) {
   color: #f8fafc;
 }
 @media (max-width: 820px) {
