@@ -793,3 +793,11 @@ html[data-theme="dark"] .review-card p, html[data-theme="dark"] .result-card p {
   .faq-rule input[type="text"] { grid-column: 1 / -1; }
 }
 .link-button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.recommendation-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.recommendation-actions .link-button { font-size: 10.5px; }
+.health-score-panel { margin-bottom: 16px; }
+.product-health-panel .table-wrap { margin-top: 6px; }
+.pos-preview-result { margin-top: 12px; max-height: 280px; overflow: auto; }
+.faq-schedule { align-items: flex-end; margin: 8px 0 12px; padding: 10px 12px; background: var(--canvas); border: 1px solid var(--line); border-radius: 10px; }
+.faq-schedule .field-inline { min-width: 130px; }

@@ -86,16 +86,42 @@ function renderStats() {
 
 function renderRecommendations() {
   const recommendations = buildRecommendations(state.products).slice(0, 4);
-  $('#recommendation-list').innerHTML = recommendations.map((item) => `
+  const listEl = $('#recommendation-list');
+  listEl.innerHTML = recommendations.map((item) => {
+    const product = (state.products || []).find((p) => String(p.id) === String(item.productId));
+    const shopUrl = product && /^\d+$/.test(String(product.id)) && product.shopId
+      ? `https://shopee.co.id/product/${encodeURIComponent(product.shopId)}/${encodeURIComponent(product.id)}`
+      : '';
+    const stockLabel = state.role === 'owner' ? 'Edit stok & harga' : 'Lihat variasi';
+    return `
     <article class="recommendation-row">
       <div class="priority priority-${item.priority.toLowerCase()}">${item.priority}</div>
       <div class="recommendation-copy">
         <strong>${escapeHtml(item.productName)}</strong>
         <span>${escapeHtml(item.reasons[0])}</span>
+        <div class="recommendation-actions">
+          ${product ? `<button type="button" class="link-button" data-rec-stock="${escapeHtml(product.id)}">${stockLabel}</button>` : ''}
+          ${product ? `<button type="button" class="link-button" data-rec-title="${escapeHtml(product.id)}">Optimalkan judul</button>` : ''}
+          ${shopUrl ? `<a class="link-button" href="${escapeHtml(shopUrl)}" target="_blank" rel="noopener">Lihat di Shopee</a>` : ''}
+        </div>
       </div>
       <div class="score"><b>${item.value}</b><small>/100</small></div>
-    </article>
-  `).join('');
+    </article>`;
+  }).join('');
+  listEl.querySelectorAll('[data-rec-stock]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const product = state.products.find((p) => String(p.id) === button.dataset.recStock);
+      if (product) openProductDetailModal(product);
+    });
+  });
+  listEl.querySelectorAll('[data-rec-title]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.selectedProduct = button.dataset.recTitle;
+      renderTitleSuggestions();
+      setActiveView('titles');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
 }
 
 function filteredProducts() {
@@ -275,8 +301,11 @@ function renderFinance() {
     const prevAov = prevOrders && prevOrders > 0 && prevGross > 0 ? prevGross / prevOrders : 0;
     const aovDelta = prevAov > 0 ? (((aov - prevAov) / prevAov) * 100).toFixed(1) : null;
     const fmtDelta = (value) => value === null || value === undefined ? '-' : `${Number(value) >= 0 ? '+' : ''}${Number(value)}%`;
+    const prevNet = fin.prevNetProfit !== undefined && fin.prevNetProfit !== null ? Number(fin.prevNetProfit) : null;
+    const netDelta = fin.netProfitChangePct;
     compareEl.innerHTML = [
       ['Omzet periode lalu', rupiah(prevGross), `Perubahan ${fmtDelta(grossDelta)}`],
+      ['Laba bersih periode lalu', prevNet === null ? '-' : rupiah(prevNet), prevNet === null ? 'Belum ada pembanding' : `Perubahan ${fmtDelta(netDelta)}${fin.prevNetMarginPct !== undefined ? ` · margin ${fin.prevNetMarginPct}%` : ''}`],
       ['Perubahan order', fmtDelta(ordersDelta), `${format(totalOrders)} order periode ini`],
       ['Rata-rata nilai order', rupiah(aov), prevAov ? `Sebelumnya ${rupiah(prevAov)} (${fmtDelta(aovDelta)})` : 'Belum ada pembanding'],
     ].map(([label, value, sub]) => `<div class="metric-chip"><span>${label}</span><strong>${value}</strong><small>${escapeHtml(sub)}</small></div>`).join('');
@@ -715,7 +744,7 @@ $('#ads-file').addEventListener('change', async (event) => {
 
 function downloadCsv(filename, headers, rows) {
   const escapeCsv = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-  const csv = [headers.map(escapeCsv).join(','), ...rows.map((row) => row.map(escapeCsv).join(','))].join('\n');
+  const csv = `\uFEFF${[headers.map(escapeCsv).join(','), ...rows.map((row) => row.map(escapeCsv).join(','))].join('\n')}`;
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -893,6 +922,11 @@ function openPosModal() {
   const feedback = $('#pos-sync-feedback');
   feedback.hidden = true;
   feedback.classList.remove('login-success');
+  const preview = $('#pos-preview-result');
+  if (preview) {
+    preview.hidden = true;
+    preview.innerHTML = '';
+  }
   $('#pos-sync-modal').hidden = false;
   $('#pos-email').focus();
 }
@@ -900,6 +934,11 @@ function openPosModal() {
 function closePosModal() {
   $('#pos-sync-modal').hidden = true;
   $('#pos-password').value = '';
+  const preview = $('#pos-preview-result');
+  if (preview) {
+    preview.hidden = true;
+    preview.innerHTML = '';
+  }
 }
 
 $('#pos-sync-button').addEventListener('click', openPosModal);
@@ -907,6 +946,49 @@ $('#pos-modal-close').addEventListener('click', closePosModal);
 $('#pos-cancel-button').addEventListener('click', closePosModal);
 $('#pos-sync-modal').addEventListener('click', (event) => {
   if (event.target === $('#pos-sync-modal')) closePosModal();
+});
+
+$('#pos-preview-button').addEventListener('click', async () => {
+  const feedback = $('#pos-sync-feedback');
+  const preview = $('#pos-preview-result');
+  const button = $('#pos-preview-button');
+  feedback.hidden = true;
+  feedback.classList.remove('login-success');
+  button.disabled = true;
+  preview.hidden = false;
+  preview.innerHTML = '<p class="empty-state">Mengambil data POS dan membandingkan HPP...</p>';
+  try {
+    const res = await fetch('/api/pos/preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        posUrl: $('#pos-url').value.trim(),
+        email: $('#pos-email').value.trim(),
+        password: $('#pos-password').value,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal mengambil preview HPP POS.');
+    feedback.textContent = `Pratinjau: ${data.scanned} produk POS dipindai, ${data.changed} HPP berbeda, ${data.missing} belum ada di dashboard. Klik "Sinkron sekarang" untuk menerapkan.`;
+    feedback.classList.add('login-success');
+    feedback.hidden = false;
+    const diffs = data.diffs || [];
+    preview.innerHTML = diffs.length
+      ? `<table><thead><tr><th>SKU</th><th>Produk</th><th>HPP POS</th><th>HPP Dashboard</th><th>Selisih</th></tr></thead><tbody>${diffs.map((item) => `<tr>
+          <td>${escapeHtml(item.sku || '-')}</td>
+          <td><strong>${escapeHtml(item.name || '-')}</strong></td>
+          <td>${rupiah(item.cost)}</td>
+          <td>${item.currentHpp === null ? '<em>Belum diisi</em>' : rupiah(item.currentHpp)}</td>
+          <td class="${item.diff > 0 ? 'profit-neg' : 'profit-pos'}">${item.diff > 0 ? '+' : ''}${rupiah(item.diff)}</td>
+        </tr>`).join('')}</tbody></table>${data.truncated ? '<p class="import-status">Ditampilkan 150 selisih terbesar.</p>' : ''}`
+      : '<p class="empty-state">Tidak ada selisih HPP antara POS dan dashboard.</p>';
+  } catch (error) {
+    feedback.textContent = error.message || 'Gagal mengambil preview HPP POS.';
+    feedback.hidden = false;
+    preview.hidden = true;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $('#pos-sync-form').addEventListener('submit', async (event) => {
@@ -1295,11 +1377,24 @@ async function loadFaqRules() {
       return;
     }
     const data = await res.json();
-    state.faqState = { rules: data.rules || [], lastRunAt: data.lastRunAt || 0 };
+    state.faqState = {
+      rules: data.rules || [],
+      lastRunAt: data.lastRunAt || 0,
+      activeStartHour: data.activeStartHour ?? 8,
+      activeEndHour: data.activeEndHour ?? 22,
+      maxRepliesPerBuyerPerDay: data.maxRepliesPerBuyerPerDay ?? 2,
+    };
+    const startEl = $('#faq-start-hour');
+    const endEl = $('#faq-end-hour');
+    const maxEl = $('#faq-max-buyer');
+    if (startEl) startEl.value = state.faqState.activeStartHour;
+    if (endEl) endEl.value = state.faqState.activeEndHour;
+    if (maxEl) maxEl.value = state.faqState.maxRepliesPerBuyerPerDay;
     renderFaqRules();
+    await loadFaqLog();
     if (statusEl) {
       statusEl.textContent = state.faqState.rules.length
-        ? `${state.faqState.rules.length} aturan tersimpan.${data.lastRunAt ? ` Terakhir jalan ${new Date(data.lastRunAt * 1000).toLocaleString('id-ID')}.` : ''}`
+        ? `${state.faqState.rules.length} aturan tersimpan. Jam aktif ${state.faqState.activeStartHour}:00-${state.faqState.activeEndHour}:00 WIB.${data.lastRunAt ? ` Terakhir jalan ${new Date(data.lastRunAt * 1000).toLocaleString('id-ID')}.` : ''}`
         : 'Belum ada aturan auto-reply.';
     }
   } catch {
@@ -1346,19 +1441,70 @@ function renderFaqRules() {
 
 async function persistFaqRules() {
   const statusEl = $('#faq-status');
+  const payload = {
+    rules: state.faqState.rules,
+    activeStartHour: Number($('#faq-start-hour')?.value ?? state.faqState.activeStartHour ?? 8),
+    activeEndHour: Number($('#faq-end-hour')?.value ?? state.faqState.activeEndHour ?? 22),
+    maxRepliesPerBuyerPerDay: Number($('#faq-max-buyer')?.value ?? state.faqState.maxRepliesPerBuyerPerDay ?? 2),
+  };
   try {
     const res = await fetch('/api/chat/faq', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ rules: state.faqState.rules }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Gagal menyimpan aturan.');
-    state.faqState = { rules: data.rules || [], lastRunAt: data.lastRunAt || state.faqState.lastRunAt || 0 };
-    if (statusEl) statusEl.textContent = `${state.faqState.rules.length} aturan auto-reply tersimpan.`;
+    state.faqState = {
+      rules: data.rules || [],
+      lastRunAt: data.lastRunAt || state.faqState.lastRunAt || 0,
+      activeStartHour: data.activeStartHour ?? payload.activeStartHour,
+      activeEndHour: data.activeEndHour ?? payload.activeEndHour,
+      maxRepliesPerBuyerPerDay: data.maxRepliesPerBuyerPerDay ?? payload.maxRepliesPerBuyerPerDay,
+    };
+    if (statusEl) statusEl.textContent = `${state.faqState.rules.length} aturan auto-reply tersimpan. Jam aktif ${state.faqState.activeStartHour}:00-${state.faqState.activeEndHour}:00 WIB, maks ${state.faqState.maxRepliesPerBuyerPerDay}x per pembeli/hari.`;
   } catch (error) {
     if (statusEl) statusEl.textContent = error.message || 'Gagal menyimpan aturan.';
   }
+}
+
+async function loadFaqLog() {
+  const container = $('#faq-log-list');
+  if (!container) return;
+  try {
+    const res = await fetch('/api/chat/faq/log');
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = data.items || [];
+    container.innerHTML = items.length
+      ? `<table><thead><tr><th>Waktu</th><th>Pembeli</th><th>Keyword</th><th>Balasan</th><th>Status</th><th></th></tr></thead><tbody>${items.slice(0, 50).map((item) => `<tr>
+          <td>${escapeHtml(new Date(Number(item.at || 0)).toLocaleString('id-ID'))}</td>
+          <td>${escapeHtml(item.buyer || item.buyerId || '-')}</td>
+          <td>${escapeHtml(item.keyword || '-')}</td>
+          <td>${escapeHtml(String(item.reply || '').slice(0, 70))}</td>
+          <td><span class="result-tag ${item.status === 'sent' ? 'sent' : 'failed'}">${escapeHtml(item.status || '-')}</span></td>
+          <td>${item.keyword ? `<button type="button" class="link-button" data-faq-disable-keyword="${escapeHtml(item.keyword)}">Nonaktifkan keyword</button>` : ''}</td>
+        </tr>`).join('')}</tbody></table>`
+      : '<p class="empty-state">Belum ada riwayat auto-reply.</p>';
+    container.querySelectorAll('[data-faq-disable-keyword]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const keyword = String(button.dataset.faqDisableKeyword || '').toLowerCase();
+        let changed = false;
+        for (const rule of state.faqState.rules || []) {
+          if (String(rule.keyword || '').trim().toLowerCase() === keyword && rule.enabled !== false) {
+            rule.enabled = false;
+            changed = true;
+          }
+        }
+        if (!changed) {
+          $('#faq-status').textContent = 'Aturan dengan keyword tersebut sudah nonaktif atau sudah dihapus.';
+          return;
+        }
+        renderFaqRules();
+        await persistFaqRules();
+      });
+    });
+  } catch { /* riwayat opsional */ }
 }
 
 async function ensureInboxLoaded() {
@@ -1407,6 +1553,10 @@ $('#faq-rule-form').addEventListener('submit', async (event) => {
   await persistFaqRules();
 });
 
+$('#faq-schedule-save').addEventListener('click', async () => {
+  await persistFaqRules();
+});
+
 $('#faq-run-button').addEventListener('click', async () => {
   const statusEl = $('#faq-status');
   const button = $('#faq-run-button');
@@ -1418,6 +1568,7 @@ $('#faq-run-button').addEventListener('click', async () => {
     if (!res.ok) throw new Error(data.error || 'Gagal menjalankan auto-reply.');
     statusEl.textContent = data.note || `${data.checked || 0} percakapan diperiksa, ${data.replied || 0} dibalas otomatis.`;
     if (data.lastRunAt) state.faqState.lastRunAt = data.lastRunAt;
+    await loadFaqLog();
     if (state.currentView === 'inbox') loadChatConversations({ silent: true });
   } catch (error) {
     statusEl.textContent = error.message || 'Gagal menjalankan auto-reply.';
@@ -2094,6 +2245,7 @@ $('#audit-log-button').addEventListener('click', async () => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Gagal memuat audit log.');
     const items = data.items || [];
+    state.auditItems = items;
     container.innerHTML = items.length
       ? `<table><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Target</th></tr></thead><tbody>${items.map((item) => `<tr>
           <td>${escapeHtml(new Date(item.at).toLocaleString('id-ID'))}</td>
@@ -2108,6 +2260,49 @@ $('#audit-log-button').addEventListener('click', async () => {
 });
 $('#audit-modal-close').addEventListener('click', () => { $('#audit-modal').hidden = true; });
 $('#audit-modal').addEventListener('click', (event) => { if (event.target === $('#audit-modal')) $('#audit-modal').hidden = true; });
+
+$('#audit-export-button').addEventListener('click', () => {
+  const items = state.auditItems || [];
+  if (!items.length) {
+    $('#audit-log-list').innerHTML = '<p class="empty-state">Belum ada audit log untuk diexport.</p>';
+    return;
+  }
+  const rows = items.map((item) => [
+    new Date(Number(item.at || 0)).toLocaleString('id-ID'),
+    item.actor || '',
+    item.action || '',
+    item.target || '',
+    item.detail ? JSON.stringify(item.detail) : '',
+  ]);
+  downloadCsv('audit-log-shopee.csv', ['Waktu', 'Pengguna', 'Aksi', 'Target', 'Detail'], rows);
+});
+
+$('#ads-campaign-export-button').addEventListener('click', () => {
+  const campaigns = state.adsCampaigns || [];
+  if (!campaigns.length) {
+    $('#ads-campaign-status').textContent = 'Muat campaign terlebih dahulu sebelum export.';
+    return;
+  }
+  const rows = campaigns.map((c) => {
+    const perf = c.performance || {};
+    const rec = state.adsEditHistory[String(c.campaignId)] || {};
+    return [
+      c.campaignId,
+      c.name || '',
+      c.shopName || '',
+      c.status || '',
+      c.adType || '',
+      c.budget || 0,
+      c.roasTarget ?? '',
+      perf.expense || 0,
+      perf.broadGmv || 0,
+      perf.broadRoas || 0,
+      rec.lastEditAt ? new Date(Number(rec.lastEditAt)).toLocaleString('id-ID') : '',
+      rec.lastAction || '',
+    ];
+  });
+  downloadCsv('campaign-shopee.csv', ['Campaign ID', 'Nama', 'Toko', 'Status', 'Tipe', 'Budget', 'Target ROAS', 'Spend', 'GMV', 'ROAS', 'Terakhir diubah', 'Aksi terakhir'], rows);
+});
 
 $('#export-pdf-button').addEventListener('click', () => { window.print(); });
 
@@ -2141,6 +2336,107 @@ $('#bulk-hpp-button').addEventListener('click', async () => {
     $('#hpp-status').textContent = error.message || 'Gagal menyimpan HPP.';
   }
 });
+
+async function loadProductHealthScores({ refresh = false } = {}) {
+  const statusEl = $('#product-health-status');
+  const container = $('#product-health-table');
+  const button = $('#product-health-refresh-button');
+  const products = (state.products || []).filter((p) => /^\d+$/.test(String(p.id))).slice(0, 80);
+  if (!products.length) {
+    statusEl.textContent = 'Belum ada produk untuk dihitung.';
+    container.innerHTML = '<p class="empty-state">Hubungkan toko terlebih dahulu.</p>';
+    return;
+  }
+  if (button) button.disabled = true;
+  statusEl.textContent = refresh ? 'Menghitung ulang skor & mengambil ulasan terbaru...' : 'Menghitung skor produk...';
+  try {
+    const ids = products.map((p) => p.id).join(',');
+    const shopQuery = state.activeShopId && state.activeShopId !== 'all' ? `&shopId=${encodeURIComponent(state.activeShopId)}` : '';
+    const returnShop = state.activeShopId ? `&shopId=${encodeURIComponent(state.activeShopId)}` : '';
+    const [reviewRes, returnsRes] = await Promise.all([
+      fetch(`/api/products/review-summary?ids=${encodeURIComponent(ids)}${refresh ? '&refresh=1' : ''}${shopQuery}`),
+      fetch(`/api/returns/list?page_size=100${returnShop}`),
+    ]);
+    const reviewData = reviewRes.ok ? await reviewRes.json().catch(() => ({})) : {};
+    const returnsData = returnsRes.ok ? await returnsRes.json().catch(() => ({})) : {};
+    const reviewMap = Object.fromEntries((reviewData.items || []).map((item) => [String(item.id), item]));
+    const returnsByItem = {};
+    const returnList = returnsData?.response?.return || returnsData?.response?.return_list || [];
+    for (const item of returnList) {
+      const entryItems = Array.isArray(item.item) ? item.item : (item.item ? [item.item] : []);
+      for (const entry of entryItems) {
+        const id = String(entry.item_id || entry.itemId || '');
+        if (id) returnsByItem[id] = (returnsByItem[id] || 0) + 1;
+      }
+    }
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+    const rows = products.map((product) => {
+      const review = reviewMap[String(product.id)] || {};
+      const orders = Number(product.orders7d || 0);
+      const prev = Number(product.ordersPrevious7d || 0);
+      const stock = Number(product.stock || 0);
+      const returnCount = returnsByItem[String(product.id)] || 0;
+      const avgRating = Number(review.avgRating || 0);
+      const reviewCount = Number(review.count || 0);
+      let trendScore;
+      if (prev > 0) trendScore = clamp(Math.round((orders / prev) * 60), 0, 100);
+      else trendScore = orders > 0 ? 85 : 45;
+      const ratingScore = reviewCount > 0 ? clamp((avgRating / 5) * 100, 0, 100) : 65;
+      const returnScore = clamp(100 - returnCount * 30, 0, 100);
+      let stockScore = 75;
+      if (stock <= 0) stockScore = 15;
+      else if (stock <= 5) stockScore = 40;
+      else if (orders === 0) stockScore = 50;
+      const score = Math.round(trendScore * 0.3 + ratingScore * 0.25 + returnScore * 0.2 + stockScore * 0.25);
+      let priority = 'Pertahankan';
+      let reason = 'Performa stabil.';
+      if ((reviewCount > 0 && avgRating < 4) || returnCount >= 2) {
+        priority = 'Evaluasi';
+        reason = `${returnCount} retur${reviewCount ? `, rating ${avgRating}/5` : ''}. Cek kualitas/deskripsi.`;
+      } else if (stock <= 5 && orders > 0) {
+        priority = 'Restock';
+        reason = `Stok sisa ${stock}, terjual ${orders} dalam 7 hari.`;
+      } else if (orders === 0 || (prev >= 3 && orders < prev * 0.5)) {
+        priority = 'Promosi';
+        reason = orders === 0 ? '0 order dalam 7 hari.' : `Order turun dari ${prev} ke ${orders}.`;
+      }
+      return { product, score, priority, reason, avgRating, reviewCount, returnCount, orders, prev, stock };
+    });
+    const order = { Evaluasi: 0, Restock: 1, Promosi: 2, Pertahankan: 3 };
+    rows.sort((a, b) => (order[a.priority] - order[b.priority]) || (a.score - b.score));
+    statusEl.textContent = `Skor ${rows.length} produk dihitung${reviewData.fetched ? `, ${reviewData.fetched} ringkasan ulasan diperbarui` : ''}.`;
+    container.innerHTML = `<table><thead><tr><th>Produk</th><th>Skor</th><th>Prioritas</th><th>Rating</th><th>Retur</th><th>Order 7h</th><th>Stok</th><th>Alasan</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr>
+      <td><strong>${escapeHtml(String(row.product.name).slice(0, 70))}</strong></td>
+      <td><strong>${row.score}</strong>/100</td>
+      <td><span class="priority ${row.priority === 'Evaluasi' ? 'priority-tinggi' : row.priority === 'Restock' ? 'priority-sedang' : row.priority === 'Promosi' ? 'priority-sedang' : 'priority-rendah'}">${row.priority}</span></td>
+      <td>${row.reviewCount ? `${row.avgRating} ★ (${row.reviewCount})` : '-'}</td>
+      <td>${row.returnCount}</td>
+      <td>${row.orders} (prev ${row.prev})</td>
+      <td>${row.stock}</td>
+      <td>${escapeHtml(row.reason)}</td>
+      <td><div class="inline-actions"><button type="button" class="link-button" data-health-stock="${escapeHtml(row.product.id)}">Edit stok</button><button type="button" class="link-button" data-health-title="${escapeHtml(row.product.id)}">Judul</button></div></td>
+    </tr>`).join('')}</tbody></table>`;
+    container.querySelectorAll('[data-health-stock]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const product = state.products.find((p) => String(p.id) === btn.dataset.healthStock);
+        if (product) openProductDetailModal(product);
+      });
+    });
+    container.querySelectorAll('[data-health-title]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedProduct = btn.dataset.healthTitle;
+        renderTitleSuggestions();
+        setActiveView('titles');
+      });
+    });
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal menghitung skor produk.';
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+$('#product-health-refresh-button').addEventListener('click', () => loadProductHealthScores({ refresh: true }));
 
 function setActiveView(view) {
   const target = VIEW_META[view] ? view : 'overview';

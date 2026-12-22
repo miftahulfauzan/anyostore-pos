@@ -37,6 +37,8 @@ export function createDataStore(dataDir) {
   const campaignEditsPath = join(dataDir, 'campaign-edits.json');
   const followupTemplatesPath = join(dataDir, 'followup-templates.json');
   const faqPath = join(dataDir, 'faq-autoreply.json');
+  const faqLogPath = join(dataDir, 'faq-auto-reply-log.json');
+  const reviewSummaryPath = join(dataDir, 'review-summary.json');
   const notifyPath = join(dataDir, 'notifications.json');
 
   return {
@@ -143,10 +145,17 @@ export function createDataStore(dataDir) {
 
     async loadFaqAutoReply() {
       const data = await readJsonFile(faqPath, { rules: [], lastRunAt: 0, repliedIds: [] });
+      const clampHour = (value, fallback) => {
+        const num = Number(value);
+        return Number.isFinite(num) && num >= 0 && num <= 23 ? Math.round(num) : fallback;
+      };
       return {
         rules: Array.isArray(data?.rules) ? data.rules : [],
         lastRunAt: Number(data?.lastRunAt || 0),
         repliedIds: Array.isArray(data?.repliedIds) ? data.repliedIds : [],
+        activeStartHour: clampHour(data?.activeStartHour, 8),
+        activeEndHour: clampHour(data?.activeEndHour, 22),
+        maxRepliesPerBuyerPerDay: Math.max(1, Math.min(10, Math.round(Number(data?.maxRepliesPerBuyerPerDay || 2)))),
       };
     },
 
@@ -157,13 +166,53 @@ export function createDataStore(dataDir) {
         reply: String(rule.reply || '').trim().slice(0, 1000),
         enabled: rule.enabled !== false,
       })).filter((rule) => rule.id && rule.keyword && rule.reply);
+      const clampHour = (value, fallback) => {
+        const num = Number(value);
+        return Number.isFinite(num) && num >= 0 && num <= 23 ? Math.round(num) : fallback;
+      };
       const saved = {
         rules,
         lastRunAt: Math.max(0, Number(state?.lastRunAt || 0)),
         repliedIds: (Array.isArray(state?.repliedIds) ? state.repliedIds : []).map(String).slice(-500),
+        activeStartHour: clampHour(state?.activeStartHour, 8),
+        activeEndHour: clampHour(state?.activeEndHour, 22),
+        maxRepliesPerBuyerPerDay: Math.max(1, Math.min(10, Math.round(Number(state?.maxRepliesPerBuyerPerDay || 2)))),
       };
       await writeJsonAtomic(faqPath, { ...saved, updatedAt: Date.now() });
       return saved;
+    },
+
+    async loadFaqLog() {
+      const data = await readJsonFile(faqLogPath, { items: [] });
+      return Array.isArray(data?.items) ? data.items : [];
+    },
+
+    async appendFaqLog(entry) {
+      const items = await this.loadFaqLog();
+      items.push({
+        at: Number(entry?.at || Date.now()),
+        conversationId: String(entry?.conversationId || ''),
+        buyerId: String(entry?.buyerId || ''),
+        buyer: String(entry?.buyer || '').slice(0, 120),
+        messageId: String(entry?.messageId || ''),
+        keyword: String(entry?.keyword || '').slice(0, 120),
+        reply: String(entry?.reply || '').slice(0, 500),
+        status: String(entry?.status || 'sent'),
+        error: String(entry?.error || '').slice(0, 200),
+      });
+      const trimmed = items.slice(-300);
+      await writeJsonAtomic(faqLogPath, { items: trimmed, updatedAt: Date.now() });
+      return trimmed;
+    },
+
+    async loadReviewSummary() {
+      const data = await readJsonFile(reviewSummaryPath, { items: {} });
+      return data && typeof data.items === 'object' && !Array.isArray(data.items) ? data.items : {};
+    },
+
+    async saveReviewSummary(items) {
+      await writeJsonAtomic(reviewSummaryPath, { items: items || {}, updatedAt: Date.now() });
+      return items || {};
     },
 
     async loadPosStock() {

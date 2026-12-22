@@ -298,12 +298,20 @@
               </div>
             </div>
             <p id="faq-status" class="import-status">Memuat aturan auto-reply...</p>
+            <div class="inline-form faq-schedule">
+              <label class="field field-inline"><span>Jam mulai (WIB)</span><input id="faq-start-hour" type="number" min="0" max="23" value="8" /></label>
+              <label class="field field-inline"><span>Jam selesai (WIB)</span><input id="faq-end-hour" type="number" min="1" max="24" value="22" /></label>
+              <label class="field field-inline"><span>Maks balasan / pembeli / hari</span><input id="faq-max-buyer" type="number" min="1" max="10" value="2" /></label>
+              <button id="faq-schedule-save" type="button" class="button button-secondary">Simpan jadwal</button>
+            </div>
             <div id="faq-rules-list" class="faq-rules"></div>
             <form id="faq-rule-form" class="inline-form">
               <label class="field"><span>Keyword</span><input id="faq-keyword" type="text" maxlength="120" placeholder="contoh: ready" required /></label>
               <label class="field field-wide"><span>Balasan</span><input id="faq-reply" type="text" maxlength="1000" placeholder="Tulis balasan otomatis..." required /></label>
               <button type="submit" class="button button-primary">Tambah aturan</button>
             </form>
+            <h3 class="subheading">Riwayat auto-reply terkirim</h3>
+            <div id="faq-log-list" class="table-wrap"><p class="empty-state">Belum ada riwayat.</p></div>
           </section>
         </section>
 
@@ -383,6 +391,7 @@
                 <label class="field field-inline"><span>Akhir</span><input id="ads-camp-end" type="date" aria-label="Tanggal akhir campaign" /></label>
                 <label class="checkbox-row"><input id="ads-camp-all" type="checkbox" /> Termasuk selesai</label>
                 <button id="ads-campaigns-load-button" type="button" class="button button-secondary">Muat campaign</button>
+                <button id="ads-campaign-export-button" type="button" class="button button-ghost">Export CSV</button>
               </div>
             </div>
             <p id="ads-campaign-status" class="import-status">Klik Muat campaign untuk menampilkan daftar campaign iklan.</p>
@@ -479,6 +488,19 @@
               <tbody id="product-table-body"></tbody>
             </table>
           </div>
+        </section>
+
+        <section class="panel health-score-panel" data-views="products">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Kesehatan produk</p>
+              <h2>Skor Prioritas Restock &amp; Promosi</h2>
+              <p class="panel-description">Gabungan ulasan pembeli, retur, tren penjualan, dan stok. Data ulasan di-cache 7 hari.</p>
+            </div>
+            <button id="product-health-refresh-button" type="button" class="button button-secondary">Hitung / refresh skor</button>
+          </div>
+          <p id="product-health-status" class="import-status">Klik Hitung skor untuk melihat prioritas per produk.</p>
+          <div id="product-health-table" class="table-wrap"><p class="empty-state">Belum dihitung.</p></div>
         </section>
 
         <section class="panel trend-panel" data-views="products">
@@ -585,10 +607,12 @@
           <input id="pos-password" name="password" type="password" autocomplete="current-password" required />
           <p id="pos-sync-feedback" class="login-error" role="alert" aria-live="polite" hidden></p>
           <div class="modal-actions">
+            <button id="pos-preview-button" type="button" class="button button-ghost">Preview selisih HPP</button>
             <button id="pos-cancel-button" type="button" class="button button-ghost">Batal</button>
             <button id="pos-save-button" type="submit" class="button button-primary">Sinkron sekarang</button>
           </div>
         </form>
+        <div id="pos-preview-result" class="table-wrap pos-preview-result" hidden></div>
       </section>
     </div>
 
@@ -598,7 +622,10 @@
           <h2 id="audit-modal-title">Audit Log Aksi Dashboard</h2>
           <button id="audit-modal-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
         </div>
-        <p class="import-status">Riwayat 100 aksi tulis terakhir: ubah HPP, campaign, chat, follow-up, dan lainnya.</p>
+        <div class="inline-actions" style="justify-content:space-between;margin-bottom:8px">
+          <p class="import-status">Riwayat 100 aksi tulis terakhir: ubah HPP, campaign, chat, follow-up, dan lainnya.</p>
+          <button id="audit-export-button" type="button" class="button button-ghost button-small">Export CSV</button>
+        </div>
         <div id="audit-log-list" class="table-wrap"><p class="empty-state">Memuat audit log...</p></div>
       </section>
     </div>

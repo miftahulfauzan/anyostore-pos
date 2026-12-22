@@ -217,12 +217,13 @@ function mergeOverviews(overviews, period) {
     escrowTotal: 0, escrowMissingCount: 0, commissionFee: 0, serviceFee: 0,
     sellerVoucher: 0, otherFee: 0, feeBreakdownTotal: 0, totalFees: 0, totalHpp: 0, opexTotal: 0,
     adSpend: 0, adGmv: 0, roas: 0, bepRoas: 0, acos: 0, adsStatus: 'Belum ada iklan', netProfit: 0, netMarginPct: 0,
+    prevEscrowTotal: 0, prevNetProfit: 0, prevNetMarginPct: 0, prevAdSpend: 0, prevTotalHpp: 0, prevOpexTotal: 0, prevOrderCount: 0, netProfitChangePct: null,
   };
   for (const ov of overviews) {
     products.push(...(ov.products || []));
     orders.push(...(ov.orders || []));
     for (const key of Object.keys(orderSummary)) orderSummary[key] += Number(ov.orderSummary?.[key] || 0);
-    for (const key of ['grossRevenue', 'prevGrossRevenue', 'escrowTotal', 'escrowMissingCount', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'feeBreakdownTotal', 'totalFees', 'totalHpp', 'opexTotal', 'adSpend', 'adGmv', 'netProfit']) {
+    for (const key of ['grossRevenue', 'prevGrossRevenue', 'escrowTotal', 'escrowMissingCount', 'commissionFee', 'serviceFee', 'sellerVoucher', 'otherFee', 'feeBreakdownTotal', 'totalFees', 'totalHpp', 'opexTotal', 'adSpend', 'adGmv', 'netProfit', 'prevEscrowTotal', 'prevNetProfit', 'prevAdSpend', 'prevTotalHpp', 'prevOpexTotal', 'prevOrderCount']) {
       finance[key] += Number(ov.finance?.[key] || 0);
     }
     for (const day of ov.dailyTrend || []) {
@@ -234,6 +235,8 @@ function mergeOverviews(overviews, period) {
     }
   }
   finance.netMarginPct = finance.grossRevenue > 0 ? Number(((finance.netProfit / finance.grossRevenue) * 100).toFixed(1)) : 0;
+  finance.prevNetMarginPct = finance.prevGrossRevenue > 0 ? Number(((finance.prevNetProfit / finance.prevGrossRevenue) * 100).toFixed(1)) : 0;
+  finance.netProfitChangePct = finance.prevNetProfit !== 0 ? Number((((finance.netProfit - finance.prevNetProfit) / Math.abs(finance.prevNetProfit)) * 100).toFixed(1)) : null;
   finance.grossChangePct = finance.prevGrossRevenue > 0 ? Number((((finance.grossRevenue - finance.prevGrossRevenue) / finance.prevGrossRevenue) * 100).toFixed(1)) : null;
   const marginBeforeAds = finance.grossRevenue > 0 ? (finance.escrowTotal - finance.totalHpp - finance.opexTotal) / finance.grossRevenue : 0;
   finance.bepRoas = marginBeforeAds > 0 ? Number((1 / marginBeforeAds).toFixed(2)) : 0;
@@ -663,6 +666,79 @@ async function routeApi(req, res, url) {
     if (!result.ok) return json(res, 400, { error: result.error });
     return json(res, 200, { ok: true });
   }
+  if (url.pathname === '/api/pos/preview') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat melihat preview sinkron POS.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req, 4096);
+    const email = String(body.email || '').trim();
+    const password = String(body.password || '');
+    if (!email || !password) return json(res, 400, { error: 'Email/username dan password POS wajib diisi.' });
+    let posOrigin = 'https://anyostore.id';
+    if (body.posUrl) {
+      let parsed;
+      try { parsed = new URL(String(body.posUrl).trim()); }
+      catch { return json(res, 400, { error: 'URL POS tidak valid.' }); }
+      const isLocal = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+      if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) {
+        return json(res, 400, { error: 'URL POS harus menggunakan HTTPS.' });
+      }
+      posOrigin = parsed.origin;
+    }
+    try {
+      const loginRes = await fetch(`${posOrigin}/api/auth/login?mobile=1`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const loginPayload = await loginRes.json().catch(() => ({}));
+      const token = loginPayload?.data?.accessToken;
+      if (!loginRes.ok || !token) return json(res, 401, { error: loginPayload?.message || 'Login ke POS gagal.' });
+      const currentHpp = await dataStore.loadHpp();
+      const diffs = [];
+      let scanned = 0;
+      let missing = 0;
+      for (let page = 1; page <= 20; page++) {
+        const prodRes = await fetch(`${posOrigin}/api/products?limit=500&page=${page}`, {
+          headers: { authorization: `Bearer ${token}` },
+        });
+        const prodPayload = await prodRes.json().catch(() => ({}));
+        if (!prodRes.ok || !Array.isArray(prodPayload?.data)) return json(res, 502, { error: 'Gagal mengambil daftar produk dari POS.' });
+        for (const item of prodPayload.data) {
+          scanned++;
+          const sku = String(item.sku || '').trim();
+          const nameKey = String(item.name || '').trim().toLowerCase();
+          const cost = Math.round(Number(item.cost || 0));
+          if (!Number.isFinite(cost) || cost <= 0) continue;
+          const currentRaw = (sku && currentHpp[sku] !== undefined) ? currentHpp[sku] : (nameKey && currentHpp[nameKey] !== undefined ? currentHpp[nameKey] : null);
+          const current = currentRaw === null ? null : Number(currentRaw);
+          if (current === null) missing++;
+          if (current !== cost) {
+            diffs.push({
+              id: String(item.id || ''),
+              sku,
+              name: String(item.name || '').slice(0, 100),
+              cost,
+              currentHpp: current,
+              diff: current === null ? cost : cost - current,
+            });
+          }
+        }
+        const totalPages = Number(prodPayload?.pagination?.totalPages || 1);
+        if (page >= totalPages || !prodPayload.data.length) break;
+      }
+      diffs.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+      return json(res, 200, {
+        scanned,
+        changed: diffs.length,
+        missing,
+        diffs: diffs.slice(0, 150),
+        truncated: diffs.length > 150,
+      });
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal mengambil preview HPP POS.' });
+    }
+  }
   if (url.pathname === '/api/pos/sync') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
     if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat sinkronisasi POS.' });
@@ -763,6 +839,42 @@ async function routeApi(req, res, url) {
     } catch (error) {
       return json(res, 502, { error: error.message || 'Gagal memeriksa stok menipis.' });
     }
+  }
+  if (url.pathname === '/api/products/review-summary') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses ringkasan ulasan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const requestedReviewShop = url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0];
+    const shop = await ensureValidToken(requestedReviewShop === 'all' ? allIds[0] : requestedReviewShop);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const refresh = url.searchParams.get('refresh') === '1';
+    const ids = String(url.searchParams.get('ids') || '').split(',').map((id) => id.trim()).filter((id) => /^\d+$/.test(id)).slice(0, 80);
+    if (!ids.length) return json(res, 200, { items: [], fetched: 0 });
+    const stored = await dataStore.loadReviewSummary();
+    const now = Date.now();
+    const staleIds = ids.filter((id) => {
+      const entry = stored[id];
+      return refresh || !entry || !entry.fetchedAt || now - Number(entry.fetchedAt) > 7 * 86400000;
+    });
+    let fetched = 0;
+    const shopeeClient = clientFor(shop);
+    for (let i = 0; i < staleIds.length; i += 5) {
+      const batch = staleIds.slice(i, i + 5);
+      const results = await Promise.allSettled(batch.map((id) => shopeeClient.getItemComments(Number(id), { pageSize: 20 })));
+      results.forEach((result, index) => {
+        if (result.status !== 'fulfilled') return;
+        const id = batch[index];
+        const comments = result.value?.response?.item_comment_list || [];
+        const ratings = comments.map((c) => Number(c.rating_star || 0)).filter((n) => n > 0);
+        const avgRating = ratings.length ? Number((ratings.reduce((sum, n) => sum + n, 0) / ratings.length).toFixed(2)) : 0;
+        stored[id] = { avgRating, count: comments.length, fetchedAt: now };
+        fetched++;
+      });
+    }
+    if (fetched > 0) await dataStore.saveReviewSummary(stored);
+    const items = ids.map((id) => ({ id, ...(stored[id] || { avgRating: 0, count: 0, fetchedAt: 0 }) }));
+    return json(res, 200, { items, fetched });
   }
   if (url.pathname === '/api/products/models' || url.pathname === '/api/products/stock' || url.pathname === '/api/products/price' || url.pathname === '/api/products/model/delete') {
     if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengelola produk.' });
@@ -1285,11 +1397,19 @@ async function routeApi(req, res, url) {
           rules: body.rules,
           lastRunAt: nextLastRunAt,
           repliedIds: current.repliedIds,
+          activeStartHour: body.activeStartHour !== undefined ? body.activeStartHour : current.activeStartHour,
+          activeEndHour: body.activeEndHour !== undefined ? body.activeEndHour : current.activeEndHour,
+          maxRepliesPerBuyerPerDay: body.maxRepliesPerBuyerPerDay !== undefined ? body.maxRepliesPerBuyerPerDay : current.maxRepliesPerBuyerPerDay,
         });
-        await writeAudit('faq.save_rules', `${saved.rules.length} aturan`, {});
+        await writeAudit('faq.save_rules', `${saved.rules.length} aturan`, { activeStartHour: saved.activeStartHour, activeEndHour: saved.activeEndHour });
         return json(res, 200, saved);
       }
       return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    }
+    if (url.pathname === '/api/chat/faq/log') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      const items = await dataStore.loadFaqLog();
+      return json(res, 200, { items: items.slice(-100).reverse() });
     }
     if (url.pathname === '/api/chat/faq/run') {
       if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -1297,14 +1417,28 @@ async function routeApi(req, res, url) {
       const state = await dataStore.loadFaqAutoReply();
       const activeRules = state.rules.filter((rule) => rule.enabled && rule.keyword && rule.reply);
       if (!activeRules.length) return json(res, 200, { checked: 0, replied: 0, results: [], note: 'Belum ada aturan FAQ aktif.' });
+      const nowMs = Date.now();
+      const hourWib = jakartaHour(nowMs);
+      if (hourWib < state.activeStartHour || hourWib >= state.activeEndHour) {
+        return json(res, 200, { checked: 0, replied: 0, results: [], note: `Di luar jam kerja auto-reply (${state.activeStartHour}:00-${state.activeEndHour}:00 WIB). Sekarang ${hourWib}:00 WIB.` });
+      }
       const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
       if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
       const shopeeClient = clientFor(shop);
-      const nowSec = Math.floor(Date.now() / 1000);
+      const nowSec = Math.floor(nowMs / 1000);
       const repliedIds = new Set(state.repliedIds);
       const results = [];
       let checked = 0;
       let replied = 0;
+      const todayWib = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+      const logs = await dataStore.loadFaqLog();
+      const perBuyerToday = {};
+      for (const entry of logs) {
+        const entryDate = new Date(Number(entry.at || 0)).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        if (entryDate !== todayWib || entry.status !== 'sent') continue;
+        const key = String(entry.buyerId || entry.conversationId || '');
+        perBuyerToday[key] = (perBuyerToday[key] || 0) + 1;
+      }
       try {
         const convPayload = await shopeeClient.getChatConversations({ direction: 'latest', type: 'unread', pageSize: 50 });
         const conversations = convPayload?.response?.conversations || [];
@@ -1327,25 +1461,42 @@ async function routeApi(req, res, url) {
           const lowered = text.toLowerCase();
           const matched = activeRules.find((rule) => lowered.includes(String(rule.keyword || '').toLowerCase()));
           if (!matched) continue;
+          const buyerKey = String(conv.to_id || conv.conversation_id);
+          if ((perBuyerToday[buyerKey] || 0) >= state.maxRepliesPerBuyerPerDay) {
+            results.push({ conversationId: conv.conversation_id, buyer: conv.to_name || '', keyword: matched.keyword, skipped: 'limit_per_buyer' });
+            continue;
+          }
           try {
             await shopeeClient.sendChatMessage({ toId: conv.to_id, text: matched.reply });
             repliedIds.add(String(latestIncoming.message_id));
+            perBuyerToday[buyerKey] = (perBuyerToday[buyerKey] || 0) + 1;
             replied++;
-            results.push({ conversationId: conv.conversation_id, buyer: conv.to_name || '', keyword: matched.keyword, messageId: latestIncoming.message_id });
+            results.push({ conversationId: conv.conversation_id, buyer: conv.to_name || '', keyword: matched.keyword, messageId: latestIncoming.message_id, status: 'sent' });
+            await dataStore.appendFaqLog({
+              at: Date.now(), conversationId: conv.conversation_id, buyerId: conv.to_id, buyer: conv.to_name || '',
+              messageId: latestIncoming.message_id, keyword: matched.keyword, reply: matched.reply, status: 'sent',
+            });
             try {
               await shopeeClient.readChatConversation({ conversationId: conv.conversation_id, lastReadMessageId: String(latestIncoming.message_id) });
             } catch { /* tandai dibaca opsional */ }
           } catch (error) {
             results.push({ conversationId: conv.conversation_id, buyer: conv.to_name || '', error: error.message || 'Gagal membalas' });
+            await dataStore.appendFaqLog({
+              at: Date.now(), conversationId: conv.conversation_id, buyerId: conv.to_id, buyer: conv.to_name || '',
+              messageId: latestIncoming.message_id, keyword: matched.keyword, reply: matched.reply, status: 'failed', error: error.message || '',
+            });
           }
         }
         const saved = await dataStore.saveFaqAutoReply({
           rules: state.rules,
           lastRunAt: nowSec,
           repliedIds: [...repliedIds],
+          activeStartHour: state.activeStartHour,
+          activeEndHour: state.activeEndHour,
+          maxRepliesPerBuyerPerDay: state.maxRepliesPerBuyerPerDay,
         });
         if (replied > 0) await writeAudit('faq.auto_reply', `${replied} chat`, { replied });
-        return json(res, 200, { checked, replied, results, lastRunAt: saved.lastRunAt });
+        return json(res, 200, { checked, replied, results, lastRunAt: saved.lastRunAt, activeStartHour: saved.activeStartHour, activeEndHour: saved.activeEndHour });
       } catch (error) {
         return json(res, 502, { error: error.message || 'Gagal menjalankan auto-reply FAQ.' });
       }

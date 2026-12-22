@@ -683,10 +683,10 @@ async function fetchOrdersInRange(client, timeFrom, timeTo) {
   return detailed;
 }
 
-async function fetchEscrowMap(client, orders) {
+async function fetchEscrowMap(client, orders, maxCount = 120) {
   const eligible = orders
     .filter((order) => !['UNPAID', 'CANCELLED'].includes(order.order_status))
-    .slice(0, 120);
+    .slice(0, maxCount);
   const escrowBySn = new Map();
   for (const group of chunkArray(eligible, 5)) {
     const settled = await Promise.allSettled(group.map((order) => client.getEscrowDetail(order.order_sn)));
@@ -905,7 +905,10 @@ export async function fetchStoreOverview(client, options = {}) {
     fetchOrdersInRange(client, currentFrom, currentTo),
     fetchOrdersInRange(client, previousFrom, currentFrom),
   ]);
-  const escrowBySn = await fetchEscrowMap(client, orders);
+  const [escrowBySn, prevEscrowBySn] = await Promise.all([
+    fetchEscrowMap(client, orders),
+    fetchEscrowMap(client, previousOrders, 60),
+  ]);
 
   const fromDate = wibDateKey(currentFrom);
   const toDate = wibDateKey(currentTo);
@@ -921,6 +924,31 @@ export async function fetchStoreOverview(client, options = {}) {
     shopId: options.shopId || '',
     shopName: options.shopName || '',
   });
+  try {
+    const prevMetrics = aggregateMetrics({
+      orders: previousOrders,
+      previousOrders: [],
+      escrowBySn: prevEscrowBySn,
+      hppMap: options.hppMap || {},
+      adsEntries: options.adsEntries || [],
+      opex: options.opex || {},
+      fromDate: wibDateKey(previousFrom),
+      toDate: wibDateKey(currentFrom - 1),
+      shopId: options.shopId || '',
+      shopName: options.shopName || '',
+    });
+    metrics.finance.prevGrossRevenue = Math.round(prevMetrics.finance.grossRevenue || 0);
+    metrics.finance.prevEscrowTotal = Math.round(prevMetrics.finance.escrowTotal || 0);
+    metrics.finance.prevNetProfit = Math.round(prevMetrics.finance.netProfit || 0);
+    metrics.finance.prevNetMarginPct = prevMetrics.finance.netMarginPct || 0;
+    metrics.finance.prevAdSpend = Math.round(prevMetrics.finance.adSpend || 0);
+    metrics.finance.prevTotalHpp = Math.round(prevMetrics.finance.totalHpp || 0);
+    metrics.finance.prevOpexTotal = Math.round(prevMetrics.finance.opexTotal || 0);
+    metrics.finance.prevOrderCount = Number(prevMetrics.orderSummary?.all || 0);
+    const prevNet = metrics.finance.prevNetProfit;
+    const currentNet = metrics.finance.netProfit;
+    metrics.finance.netProfitChangePct = prevNet !== 0 ? Number((((currentNet - prevNet) / Math.abs(prevNet)) * 100).toFixed(1)) : null;
+  } catch { /* pembanding periode opsional */ }
 
   return {
     products: normalizeOverview({
