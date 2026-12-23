@@ -900,13 +900,29 @@ async function routeApi(req, res, url) {
         await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: result });
         return json(res, 200, result);
       }
-      const boostPayload = await shopeeClient.boostItem(eligible);
-      const success = boostPayload?.response?.success_list?.item_id_list || [];
-      const failures = boostPayload?.response?.failure_list || [];
-      const result = { ok: true, skipped: false, attempted: eligible, success, failures, boostedAt: Date.now() };
-      await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: result });
-      await writeAudit('product.boost_run', `${success.length} produk`, { attempted: eligible.length, success: success.length });
-      return json(res, 200, result);
+      try {
+        const boostPayload = await shopeeClient.boostItem(eligible);
+        const success = boostPayload?.response?.success_list?.item_id_list || [];
+        const failures = boostPayload?.response?.failure_list || [];
+        const result = { ok: true, skipped: false, attempted: eligible, success, failures, boostedAt: Date.now() };
+        await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: result });
+        if (success.length > 0) await writeAudit('product.boost_run', `${success.length} produk`, { attempted: eligible.length, success: success.length });
+        return json(res, 200, result);
+      } catch (boostError) {
+        const message = String(boostError?.message || '');
+        if (/bump slot limit|slot limit|can not boost/i.test(message)) {
+          const remaining = Object.values(cooldowns).map(Number).filter((n) => n > 0);
+          const nextAvailableSec = remaining.length ? Math.min(...remaining) : 0;
+          const skippedResult = {
+            ok: true, skipped: true,
+            reason: `Slot Naikkan Produk toko sedang penuh (${message}). Coba lagi otomatis saat cooldown habis${nextAvailableSec ? ` (~${Math.ceil(nextAvailableSec / 60)} menit)` : ''}.`,
+            cooldowns, boostedAt: Date.now(),
+          };
+          await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: skippedResult });
+          return json(res, 200, skippedResult);
+        }
+        throw boostError;
+      }
     } catch (error) {
       return json(res, 502, { error: error.message || 'Gagal menjalankan boost produk.' });
     }
