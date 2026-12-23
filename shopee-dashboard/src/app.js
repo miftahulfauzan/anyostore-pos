@@ -56,6 +56,17 @@ const state = {
   returnsLoaded: false,
   faqState: { rules: [], lastRunAt: 0 },
   followupTemplates: { attempt1: '', attempt2: '' },
+  unreadChatCount: 0,
+  tasks: [],
+  promoData: [],
+  promoTab: 'discount',
+  promoLoaded: false,
+  boostConfig: { enabled: false, itemIds: [], lastRunAt: 0, lastResult: null },
+  boostBoosted: [],
+  returnList: [],
+  reviewItems: [],
+  reviewProductName: '',
+  auditItems: [],
 };
 
 const DEFAULT_QUICK_REPLIES = [
@@ -152,11 +163,12 @@ async function openProductDetailModal(product) {
   const canEdit = state.role === 'owner';
   const models = modelsData.models || [];
   const modelsHtml = models.length
-    ? `<table class="model-editor-table"><thead><tr><th>Variasi</th><th>SKU</th><th>Stok</th><th>Harga (Rp)</th></tr></thead><tbody>${models.map((m) => `<tr>
+    ? `<table class="model-editor-table"><thead><tr><th>Variasi</th><th>SKU</th><th>Stok</th><th>Harga (Rp)</th>${canEdit ? '<th>Aksi</th>' : ''}</tr></thead><tbody>${models.map((m) => `<tr>
         <td>${escapeHtml(m.name)}</td>
         <td>${escapeHtml(m.sku || '-')}</td>
         <td>${canEdit ? `<input type="number" min="0" step="1" data-model-stock="${escapeHtml(m.modelId)}" value="${Number(m.stock || 0)}" aria-label="Stok ${escapeHtml(m.name)}" />` : format(m.stock)}</td>
         <td>${canEdit ? `<input type="number" min="0" step="100" data-model-price="${escapeHtml(m.modelId)}" value="${Number(m.price || 0)}" aria-label="Harga ${escapeHtml(m.name)}" />` : rupiah(m.price)}</td>
+        ${canEdit ? `<td><button type="button" class="link-button" data-model-delete="${escapeHtml(m.modelId)}">Hapus</button></td>` : ''}
       </tr>`).join('')}</tbody></table>
       ${canEdit ? `<div class="model-editor-actions"><span id="model-editor-status" class="import-status"></span><button id="model-editor-save" type="button" class="button button-primary button-small">Simpan stok &amp; harga</button></div>` : ''}`
     : '<p class="empty-state">Tidak ada variasi (produk tanpa varian) atau toko belum terhubung.</p>';
@@ -164,6 +176,28 @@ async function openProductDetailModal(product) {
     ? `<ul class="signal-list">${commentsData.comments.slice(0, 10).map((c) => `<li><div><strong>${escapeHtml(c.user)} · ★${c.rating}</strong><small>${escapeHtml(c.comment || '(Tanpa komentar)')}</small></div></li>`).join('')}</ul>`
     : '<p class="empty-state">Belum ada ulasan pembeli.</p>';
   $('#detail-modal-body').innerHTML = `<h3>Variasi (Warna / Ukuran)</h3><div class="table-wrap">${modelsHtml}</div><h3 style="margin-top:16px">Ulasan Terbaru</h3>${commentsHtml}`;
+  document.querySelectorAll('[data-model-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const modelId = Number(button.dataset.modelDelete);
+      if (!window.confirm('Hapus variasi ini dari produk Shopee? Pastikan stoknya kosong/tidak dijual lagi.')) return;
+      button.disabled = true;
+      try {
+        const res = await fetch('/api/products/model/delete', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ item_id: Number(product.id), model_id: modelId, shopId: product.shopId || (state.activeShopId !== 'all' ? state.activeShopId : '') }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal menghapus variasi.');
+        if (state.connected) await loadShopData({ refresh: true });
+        await openProductDetailModal(product);
+      } catch (error) {
+        button.disabled = false;
+        const statusEl = $('#model-editor-status');
+        if (statusEl) statusEl.textContent = error.message || 'Gagal menghapus variasi.';
+      }
+    });
+  });
   const saveBtn = $('#model-editor-save');
   if (saveBtn) {
     saveBtn.addEventListener('click', async () => {
@@ -543,6 +577,7 @@ async function loadConnectionStatus() {
     await loadHppAndAds();
     if (status.connected) {
       refreshUnreadBadge();
+      loadReturns().catch(() => {});
       try {
         await loadShopData();
       } catch (error) {
@@ -591,6 +626,7 @@ function render() {
   renderKeywords();
   renderOperations();
   renderTitleSuggestions();
+  renderTaskCenter();
 }
 
 $('#keyword-file').addEventListener('change', async (event) => {
@@ -1030,6 +1066,8 @@ $('#pos-sync-form').addEventListener('submit', async (event) => {
 
 const VIEW_META = {
   overview: { title: 'Ringkasan Toko', subtitle: 'Pantau performa, laba bersih, stok, dan prioritas tindakan toko Anda.' },
+  tasks: { title: 'Pusat Tugas', subtitle: 'Semua hal yang perlu ditindaklanjuti hari ini dalam satu daftar.' },
+  promos: { title: 'Promo & Voucher', subtitle: 'Kelola Promo Toko, Voucher, Bundle Deal, Flash Sale, dan Follow Prize.' },
   finance: { title: 'Keuangan & Laba', subtitle: 'Omzet kotor, potongan escrow Shopee, HPP, biaya iklan, dan laba bersih.' },
   orders: { title: 'Pesanan & Retur', subtitle: 'Status pesanan, pencairan escrow, dan pemantauan pembatalan/retur.' },
   inbox: { title: 'Chat & Follow-up', subtitle: 'Balas chat pembeli, tandai percakapan terbaca, dan kelola follow-up order belum bayar.' },
@@ -1091,8 +1129,10 @@ async function refreshUnreadBadge() {
     const data = await res.json();
     const convs = data?.response?.conversations || [];
     const total = convs.reduce((sum, c) => sum + Number(c.unread_count || 0), 0);
+    state.unreadChatCount = total;
     badge.textContent = String(total);
     badge.hidden = total <= 0;
+    if (state.currentView === 'tasks') renderTaskCenter();
   } catch { /* badge opsional */ }
 }
 
@@ -2178,8 +2218,10 @@ async function loadReturns() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Gagal memuat retur.');
     const list = data?.response?.return || data?.response?.return_list || [];
+    state.returnList = list;
     state.returnsLoaded = true;
-    if (statusEl) statusEl.textContent = list.length ? `${list.length} kasus retur terbaru.` : 'Belum ada kasus retur.';
+    if (statusEl) statusEl.textContent = list.length ? `${list.length} kasus retur terbaru. Klik nomor retur untuk detail.` : 'Belum ada kasus retur.';
+    if (typeof renderTaskCenter === 'function') renderTaskCenter();
     const formatTime = (value) => {
       const num = Number(value || 0);
       if (!num) return '-';
@@ -2187,13 +2229,16 @@ async function loadReturns() {
       return new Date(ms).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: '2-digit' });
     };
     container.innerHTML = list.length ? `<table><thead><tr><th>No. Retur</th><th>Status</th><th>Alasan</th><th>Pembeli</th><th>Refund</th><th>Tanggal</th></tr></thead><tbody>${list.slice(0, 20).map((item) => `<tr>
-      <td><strong>${escapeHtml(item.return_sn || '-')}</strong>${item.shopName && state.activeShopId === 'all' ? `<small>${escapeHtml(item.shopName)}</small>` : ''}</td>
+      <td><button type="button" class="link-button" data-return-detail="${escapeHtml(item.return_sn || '')}">${escapeHtml(item.return_sn || '-')}</button>${item.shopName && state.activeShopId === 'all' ? `<small>${escapeHtml(item.shopName)}</small>` : ''}</td>
       <td><span class="result-tag">${escapeHtml(item.status || '-')}</span></td>
       <td>${escapeHtml(item.text_reason || item.reason || '-')}</td>
       <td>${escapeHtml(item.user?.username || '-')}</td>
       <td>${rupiah(item.refund_amount)}</td>
       <td>${escapeHtml(formatTime(item.create_time))}</td>
     </tr>`).join('')}</tbody></table>` : '<p class="empty-state">Belum ada data retur.</p>';
+    container.querySelectorAll('[data-return-detail]').forEach((button) => {
+      button.addEventListener('click', () => openReturnDetail(button.dataset.returnDetail));
+    });
   } catch (error) {
     if (statusEl) statusEl.textContent = error.message || 'Gagal memuat retur.';
     if (container) container.innerHTML = '';
@@ -2216,6 +2261,8 @@ async function loadReviews() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Gagal memuat ulasan.');
     const comments = data.comments || [];
+    state.reviewItems = comments;
+    state.reviewProductName = product.name;
     if (statusEl) statusEl.textContent = comments.length ? `${comments.length} ulasan terbaru untuk ${product.name}.` : 'Belum ada ulasan untuk produk ini.';
     if (container) {
       container.innerHTML = comments.length ? comments.slice(0, 15).map((item) => {
@@ -2438,6 +2485,628 @@ async function loadProductHealthScores({ refresh = false } = {}) {
 
 $('#product-health-refresh-button').addEventListener('click', () => loadProductHealthScores({ refresh: true }));
 
+/* Task center */
+function computeTasks() {
+  const tasks = [];
+  const summary = state.orderSummary || {};
+  if (Number(summary.urgentShip || 0) > 0) {
+    tasks.push({
+      severity: 'Tinggi', title: `${summary.urgentShip} pesanan urgent (<24 jam)`,
+      detail: 'Segera proses pickup/kirim hari ini agar tidak kena penalti.',
+      actions: [{ label: 'Buka Pesanan', view: 'orders' }],
+    });
+  }
+  const unpaid = (state.orders || []).filter((o) => o.status === 'UNPAID').length;
+  if (unpaid > 0) {
+    tasks.push({
+      severity: 'Tinggi', title: `${unpaid} order belum bayar`,
+      detail: 'Follow-up pembeli atau biarkan auto follow-up berjalan.',
+      actions: [{ label: 'Pesanan', view: 'orders' }, { label: 'Panel Follow-up', view: 'inbox', scroll: 'followup' }],
+    });
+  }
+  if (Number(state.unreadChatCount || 0) > 0) {
+    tasks.push({
+      severity: 'Sedang', title: `${state.unreadChatCount} chat belum dibaca`,
+      detail: 'Balas chat pembeli untuk menjaga CSAT dan peluang closing.',
+      actions: [{ label: 'Buka Chat', view: 'inbox' }],
+    });
+  }
+  const lowStock = (state.products || []).filter((p) => p.stock > 0 && p.stock <= 5);
+  if (lowStock.length) {
+    tasks.push({
+      severity: 'Sedang', title: `${lowStock.length} produk stok menipis (1-5 pcs)`,
+      detail: lowStock.slice(0, 4).map((p) => String(p.name).slice(0, 30)).join(', '),
+      actions: [{ label: 'Filter Produk', view: 'products', filter: 'low' }],
+    });
+  }
+  if (state.audit?.issues?.length) {
+    tasks.push({
+      severity: 'Tinggi', title: `${state.audit.issues.length} temuan audit toko`,
+      detail: state.audit.issues[0].title,
+      actions: [{ label: 'Lihat Audit', view: 'overview' }],
+    });
+  }
+  if (state.returnList?.length) {
+    tasks.push({
+      severity: 'Sedang', title: `${state.returnList.length} kasus retur/komplain`,
+      detail: 'Cek detail retur untuk tindak lanjut.',
+      actions: [{ label: 'Lihat Retur', view: 'health' }],
+    });
+  }
+  const lowProducts = (state.products || []).filter((p) => p.orders7d > 0 && p.orders7d < p.ordersPrevious7d * 0.5);
+  if (lowProducts.length) {
+    tasks.push({
+      severity: 'Sedang', title: `${lowProducts.length} produk order turun >=50%`,
+      detail: lowProducts.slice(0, 3).map((p) => String(p.name).slice(0, 28)).join(', '),
+      actions: [{ label: 'Skor Produk', view: 'products' }, { label: 'Optimal Judul', view: 'titles' }],
+    });
+  }
+  return tasks;
+}
+
+function renderTaskCenter() {
+  const tasks = computeTasks();
+  state.tasks = tasks;
+  const badge = $('#task-nav-badge');
+  if (badge) {
+    badge.textContent = String(tasks.length);
+    badge.hidden = tasks.length <= 0;
+  }
+  if (state.currentView !== 'tasks') return;
+  const statusEl = $('#task-status');
+  const listEl = $('#task-list');
+  if (!statusEl || !listEl) return;
+  statusEl.textContent = tasks.length ? `${tasks.length} tugas perlu ditindaklanjuti.` : 'Tidak ada tugas mendesak.';
+  listEl.innerHTML = tasks.length ? tasks.map((task, index) => `<article class="task-card">
+    <span class="priority ${task.severity === 'Tinggi' ? 'priority-tinggi' : 'priority-sedang'}">${escapeHtml(task.severity)}</span>
+    <div><strong>${escapeHtml(task.title)}</strong><p>${escapeHtml(task.detail)}</p></div>
+    <div class="inline-actions">${(task.actions || []).map((action, actionIndex) => `<button type="button" class="link-button" data-task-index="${index}" data-task-action="${actionIndex}">${escapeHtml(action.label)}</button>`).join('')}</div>
+  </article>`).join('') : '<p class="empty-state">Semua aman. Tidak ada tugas mendesak saat ini.</p>';
+  listEl.querySelectorAll('[data-task-index]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const task = state.tasks[Number(button.dataset.taskIndex)];
+      const action = task?.actions?.[Number(button.dataset.taskAction)];
+      if (!action) return;
+      if (action.filter === 'low') {
+        state.productFilter = 'low';
+        const filterEl = $('#product-filter');
+        if (filterEl) filterEl.value = 'low';
+        renderProductTable();
+      }
+      setActiveView(action.view);
+      if (action.view === 'products' && action.filter !== 'low') loadBoostProducts();
+      setTimeout(() => {
+        if (action.scroll === 'followup') $('.followup-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (action.view === 'products' && state.currentView === 'products') $('.boost-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    });
+  });
+}
+
+$('#task-refresh-button').addEventListener('click', async () => {
+  await refreshUnreadBadge();
+  renderTaskCenter();
+});
+
+/* Promo & voucher center */
+const PROMO_CONFIG = {
+  discount: {
+    label: 'Promo Toko', listPath: '/api/discount/list', idFields: ['discount_id'], nameFields: ['discount_name', 'name'],
+    endPath: '/api/discount/end', endKey: 'discount_id', detailPath: '/api/discount/detail', detailKey: 'discount_id',
+    listKey: ['discount_list'], queryKey: 'discount_status', queryMap: { all: 'all', ongoing: 'ongoing', upcoming: 'upcoming', expired: 'expired' },
+    createPath: '/api/discount/create',
+    fields: [
+      { name: 'discount_name', label: 'Nama Promo', type: 'text', required: true },
+      { name: 'start_time', label: 'Mulai', type: 'datetime-local', required: true },
+      { name: 'end_time', label: 'Selesai', type: 'datetime-local', required: true },
+    ],
+    itemPath: '/api/discount/items/add', itemKey: 'discount_id', itemPrompt: 'discount_percentage',
+  },
+  voucher: {
+    label: 'Voucher', listPath: '/api/voucher/list', idFields: ['voucher_id'], nameFields: ['voucher_name', 'name'],
+    endPath: '/api/voucher/end', endKey: 'voucher_id', detailPath: '/api/voucher/detail', detailKey: 'voucher_id',
+    listKey: ['voucher_list'], queryKey: 'status', queryMap: { all: 'all', ongoing: 'ongoing', upcoming: 'upcoming', expired: 'expired' },
+    createPath: '/api/voucher/create',
+    fields: [
+      { name: 'voucher_name', label: 'Nama Voucher', type: 'text', required: true },
+      { name: 'voucher_code', label: 'Kode Voucher', type: 'text', required: true },
+      { name: 'start_time', label: 'Mulai', type: 'datetime-local', required: true },
+      { name: 'end_time', label: 'Selesai', type: 'datetime-local', required: true },
+      { name: 'usage_quantity', label: 'Kuota', type: 'number', value: 10 },
+      { name: 'min_spend', label: 'Min. Belanja (Rp)', type: 'number', value: 0 },
+      { name: 'discount_amount', label: 'Potongan (Rp)', type: 'number', value: 10000 },
+      { name: 'reward_type', label: 'Tipe Reward', type: 'number', value: 1 },
+    ],
+  },
+  bundle: {
+    label: 'Bundle Deal', listPath: '/api/bundle/list', idFields: ['bundle_deal_id'], nameFields: ['name', 'bundle_deal_name'],
+    endPath: '/api/bundle/end', endKey: 'bundle_deal_id', detailPath: '/api/bundle/detail', detailKey: 'bundle_deal_id',
+    listKey: ['bundle_deal_list'], queryKey: 'time_status', queryMap: { all: 1, upcoming: 2, ongoing: 3, expired: 4 },
+    createPath: '/api/bundle/create',
+    fields: [
+      { name: 'name', label: 'Nama Bundle', type: 'text', required: true },
+      { name: 'start_time', label: 'Mulai', type: 'datetime-local', required: true },
+      { name: 'end_time', label: 'Selesai', type: 'datetime-local', required: true },
+      { name: 'rule_type', label: 'Tipe Aturan', type: 'number', value: 1 },
+      { name: 'min_amount', label: 'Min. Item', type: 'number', value: 2 },
+    ],
+    itemPath: '/api/bundle/items/add', itemKey: 'bundle_deal_id', itemPrompt: '',
+  },
+  flash: {
+    label: 'Flash Sale', listPath: '/api/flash-sale/list', idFields: ['flash_sale_id'], nameFields: ['flash_sale_name', 'name'],
+    endPath: '', endKey: '',
+    listKey: ['flash_sale_list', 'list'], queryKey: '', queryMap: null,
+    createPath: '/api/flash-sale/create',
+    fields: [
+      { name: 'timeslot_id', label: 'Timeslot ID (ambil dari Seller Centre/slot)', type: 'number', required: true },
+    ],
+    itemPath: '/api/flash-sale/items/add', itemKey: 'flash_sale_id', itemPrompt: 'flash_price',
+  },
+  follow: {
+    label: 'Follow Prize', listPath: '/api/follow-prize/list', idFields: ['campaign_id', 'follow_prize_id'], nameFields: ['follow_prize_name', 'name'],
+    endPath: '', endKey: '', detailPath: '/api/follow-prize/detail', detailKey: 'campaign_id',
+    listKey: ['follow_prize_list', 'campaign_list', 'list'], queryKey: 'status', queryMap: { all: 'all', ongoing: 'ongoing', upcoming: 'upcoming', expired: 'expired' },
+    createPath: '/api/follow-prize/create',
+    fields: [
+      { name: 'follow_prize_name', label: 'Nama Follow Prize', type: 'text', required: true },
+      { name: 'start_time', label: 'Mulai', type: 'datetime-local', required: true },
+      { name: 'end_time', label: 'Selesai', type: 'datetime-local', required: true },
+      { name: 'usage_quantity', label: 'Kuota', type: 'number', value: 10 },
+      { name: 'min_spend', label: 'Min. Belanja (Rp)', type: 'number', value: 0 },
+      { name: 'reward_type', label: 'Tipe Reward', type: 'number', value: 1 },
+      { name: 'discount_amount', label: 'Potongan (Rp)', type: 'number', value: 5000 },
+    ],
+  },
+};
+
+function toUnixFromLocal(value) {
+  if (!value) return undefined;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : undefined;
+}
+
+function formatUnixTime(value) {
+  const num = Number(value || 0);
+  if (!num) return '-';
+  const ms = num > 1e12 ? num : num * 1000;
+  return new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+function extractPromoList(config, payload) {
+  const body = payload?.response || payload || {};
+  for (const key of config.listKey) {
+    if (Array.isArray(body[key])) return body[key];
+  }
+  for (const key of Object.values(body)) {
+    if (Array.isArray(key)) return key;
+  }
+  return [];
+}
+
+function renderPromoForm() {
+  const config = PROMO_CONFIG[state.promoTab];
+  const fieldsEl = $('#promo-create-fields');
+  const summaryEl = $('#promo-create-summary');
+  const box = $('#promo-create-box');
+  if (!fieldsEl) return;
+  if (summaryEl) summaryEl.textContent = `Buat ${config.label} baru`;
+  if (box) box.open = false;
+  fieldsEl.innerHTML = (config.fields || []).map((field) => {
+    if (field.type === 'select') {
+      return `<label class="field"><span>${escapeHtml(field.label)}</span><select data-promo-field="${field.name}">${field.options.map((opt) => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`).join('')}</select></label>`;
+    }
+    return `<label class="field"><span>${escapeHtml(field.label)}</span><input type="${field.type}" data-promo-field="${field.name}" value="${field.value !== undefined ? escapeHtml(field.value) : ''}" ${field.required ? 'required' : ''} /></label>`;
+  }).join('');
+}
+
+async function loadPromoList() {
+  const config = PROMO_CONFIG[state.promoTab];
+  const statusEl = $('#promo-status');
+  const listEl = $('#promo-list');
+  const detailEl = $('#promo-detail');
+  if (detailEl) detailEl.hidden = true;
+  if (statusEl) statusEl.textContent = `Memuat ${config.label}...`;
+  try {
+    const params = new URLSearchParams();
+    const filter = $('#promo-filter')?.value || 'all';
+    if (config.queryKey) {
+      const mapped = config.queryMap ? config.queryMap[filter] : filter;
+      if (mapped !== undefined) params.set(config.queryKey, String(mapped));
+    }
+    if (config.listPath === '/api/flash-sale/list') params.set('type', filter === 'ongoing' ? '2' : filter === 'upcoming' ? '1' : filter === 'expired' ? '3' : '0');
+    if (state.activeShopId && state.activeShopId !== 'all') params.set('shopId', state.activeShopId);
+    const res = await fetch(`${config.listPath}?${params.toString()}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Gagal memuat ${config.label}.`);
+    const list = extractPromoList(config, data);
+    state.promoData = list;
+    state.promoLoaded = true;
+    if (statusEl) statusEl.textContent = `${list.length} ${config.label} ditemukan.`;
+    renderPromoList();
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || `Gagal memuat ${config.label}.`;
+    if (listEl) listEl.innerHTML = `<p class="empty-state">${escapeHtml(error.message || 'Gagal memuat data.')}</p>`;
+  }
+}
+
+function renderPromoList() {
+  const config = PROMO_CONFIG[state.promoTab];
+  const listEl = $('#promo-list');
+  const list = state.promoData || [];
+  if (!listEl) return;
+  if (!list.length) {
+    listEl.innerHTML = '<p class="empty-state">Belum ada data promo.</p>';
+    return;
+  }
+  const rows = list.slice(0, 100);
+  const idOf = (item) => config.idFields.map((key) => item[key]).find((value) => value !== undefined && value !== null);
+  const nameOf = (item) => config.nameFields.map((key) => item[key]).find(Boolean) || '-';
+  listEl.innerHTML = `<table><thead><tr><th>ID</th><th>Nama</th><th>Status</th><th>Mulai</th><th>Selesai</th><th>Aksi</th></tr></thead><tbody>${rows.map((item) => {
+    const id = idOf(item);
+    const status = item.status || item.discount_status || item.voucher_status || item.time_status || item.campaign_status || '-';
+    const start = item.start_time || item.startTime;
+    const end = item.end_time || item.endTime;
+    const detailBtn = config.detailPath ? `<button type="button" class="link-button" data-promo-detail="${escapeHtml(id)}">Detail</button>` : '';
+    const endBtn = config.endPath && id ? `<button type="button" class="link-button" data-promo-end="${escapeHtml(id)}">Akhiri</button>` : '';
+    const itemBtn = config.itemPath && id ? `<button type="button" class="link-button" data-promo-additem="${escapeHtml(id)}">Tambah item</button>` : '';
+    return `<tr>
+      <td>${escapeHtml(id ?? '-')}</td>
+      <td><strong>${escapeHtml(String(nameOf(item)).slice(0, 70))}</strong></td>
+      <td><span class="result-tag">${escapeHtml(String(status))}</span></td>
+      <td>${escapeHtml(formatUnixTime(start))}</td>
+      <td>${escapeHtml(formatUnixTime(end))}</td>
+      <td><div class="promo-item-actions">${detailBtn}${itemBtn}${endBtn}</div></td>
+    </tr>`;
+  }).join('')}</tbody></table>`;
+  listEl.querySelectorAll('[data-promo-detail]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await fetch(`${config.detailPath}?${config.detailKey}=${encodeURIComponent(btn.dataset.promoDetail)}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal memuat detail.');
+        const detailEl = $('#promo-detail');
+        if (detailEl) {
+          detailEl.hidden = false;
+          detailEl.innerHTML = `<pre style="white-space:pre-wrap;font-size:11px;margin:0">${escapeHtml(JSON.stringify(data?.response || data, null, 2).slice(0, 20000))}</pre>`;
+          detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } catch (error) {
+        $('#promo-status').textContent = error.message || 'Gagal memuat detail.';
+      }
+    });
+  });
+  listEl.querySelectorAll('[data-promo-end]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!window.confirm('Akhiri promo ini sekarang?')) return;
+      try {
+        const res = await fetch(config.endPath, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ [config.endKey]: Number(btn.dataset.promoEnd) }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal mengakhiri promo.');
+        $('#promo-status').textContent = 'Promo diakhiri. Memuat ulang...';
+        await loadPromoList();
+      } catch (error) {
+        $('#promo-status').textContent = error.message || 'Gagal mengakhiri promo.';
+      }
+    });
+  });
+  listEl.querySelectorAll('[data-promo-additem]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const itemIdInput = window.prompt('Masukkan Item ID produk:');
+      if (!itemIdInput) return;
+      const itemId = Number(itemIdInput);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0) {
+        $('#promo-status').textContent = 'Item ID tidak valid.';
+        return;
+      }
+      let payload;
+      if (state.promoTab === 'discount') {
+        const pct = Number(window.prompt('Diskon persen (contoh: 10):', '10') || 10);
+        payload = { discount_id: Number(btn.dataset.promoAdditem), item_list: [{ item_id: itemId, model_list: [{ model_id: 0, discount_percentage: pct }] }] };
+      } else if (state.promoTab === 'bundle') {
+        payload = { bundle_deal_id: Number(btn.dataset.promoAdditem), item_list: [{ item_id: itemId, model_quantity: 1 }] };
+      } else if (state.promoTab === 'flash') {
+        const price = Number(window.prompt('Harga flash sale (Rp):', '50000') || 0);
+        payload = { flash_sale_id: Number(btn.dataset.promoAdditem), items: [{ item_id: itemId, purchase_limit: 1, flash_price: price }] };
+      } else {
+        $('#promo-status').textContent = 'Tambah item tidak tersedia untuk jenis promo ini.';
+        return;
+      }
+      try {
+        const res = await fetch(config.itemPath, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal menambahkan item.');
+        $('#promo-status').textContent = 'Item ditambahkan ke promo.';
+      } catch (error) {
+        $('#promo-status').textContent = error.message || 'Gagal menambahkan item.';
+      }
+    });
+  });
+}
+
+document.querySelectorAll('[data-promo-tab]').forEach((button) => {
+  button.addEventListener('click', async () => {
+    document.querySelectorAll('[data-promo-tab]').forEach((b) => b.classList.remove('active'));
+    button.classList.add('active');
+    state.promoTab = button.dataset.promoTab;
+    state.promoData = [];
+    $('#promo-detail').hidden = true;
+    renderPromoForm();
+    await loadPromoList();
+  });
+});
+$('#promo-load-button').addEventListener('click', loadPromoList);
+$('#promo-export-button').addEventListener('click', () => {
+  const list = state.promoData || [];
+  if (!list.length) return;
+  const keys = Object.keys(list[0]).filter((key) => typeof list[0][key] !== 'object').slice(0, 12);
+  const rows = list.map((item) => keys.map((key) => item[key]));
+  downloadCsv(`promo-${state.promoTab}.csv`, keys, rows);
+});
+$('#promo-create-button').addEventListener('click', async () => {
+  const config = PROMO_CONFIG[state.promoTab];
+  const statusEl = $('#promo-create-status');
+  const payload = {};
+  document.querySelectorAll('[data-promo-field]').forEach((input) => {
+    const field = (config.fields || []).find((f) => f.name === input.dataset.promoField);
+    if (!input.value) return;
+    if (field?.type === 'datetime-local') payload[input.dataset.promoField] = toUnixFromLocal(input.value);
+    else if (field?.type === 'number') payload[input.dataset.promoField] = Number(input.value);
+    else payload[input.dataset.promoField] = input.value.trim();
+  });
+  if (statusEl) statusEl.textContent = `Membuat ${config.label}...`;
+  try {
+    const res = await fetch(config.createPath, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal membuat promo.');
+    if (statusEl) statusEl.textContent = `${config.label} berhasil dibuat.`;
+    await loadPromoList();
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal membuat promo.';
+  }
+});
+
+/* Product boost */
+async function loadBoostProducts() {
+  const statusEl = $('#boost-status');
+  const listEl = $('#boost-product-list');
+  if (!listEl) return;
+  const products = (state.products || []).filter((p) => /^\d+$/.test(String(p.id)));
+  try {
+    const [configRes, statusRes] = await Promise.all([
+      fetch('/api/products/boost/config'),
+      fetch('/api/products/boost/status'),
+    ]);
+    if (configRes.ok) state.boostConfig = await configRes.json();
+    if (statusRes.ok) {
+      const statusData = await statusRes.json();
+      state.boostBoosted = statusData?.response?.item_list || [];
+      if (statusData.config) state.boostConfig = statusData.config;
+    }
+  } catch { /* config opsional */ }
+  const selected = new Set((state.boostConfig.itemIds || []).map(String));
+  listEl.innerHTML = products.length ? products.map((p) => `<label class="boost-product-option">
+    <input type="checkbox" value="${escapeHtml(p.id)}" data-boost-item ${selected.has(String(p.id)) ? 'checked' : ''} />
+    <span>${escapeHtml(String(p.name).slice(0, 55))} <small>(stok ${p.stock}, order ${p.orders7d || 0})</small></span>
+  </label>`).join('') : '<p class="empty-state">Belum ada produk.</p>';
+  listEl.querySelectorAll('[data-boost-item]').forEach((checkbox) => {
+    checkbox.addEventListener('change', () => {
+      const checked = listEl.querySelectorAll('[data-boost-item]:checked');
+      if (checked.length > 5) {
+        checkbox.checked = false;
+        if (statusEl) statusEl.textContent = 'Maksimal 5 produk untuk Naikkan Produk.';
+      }
+    });
+  });
+  if (statusEl) {
+    const last = state.boostConfig.lastRunAt ? new Date(state.boostConfig.lastRunAt).toLocaleString('id-ID') : 'belum pernah';
+    statusEl.textContent = `${products.length} produk tersedia. ${selected.size} dipilih. Boost terakhir: ${last}.`;
+  }
+  renderBoostStatusTable();
+}
+
+function renderBoostStatusTable() {
+  const container = $('#boost-result');
+  if (!container) return;
+  const boosted = state.boostBoosted || [];
+  const byId = Object.fromEntries((state.products || []).map((p) => [String(p.id), p]));
+  if (!boosted.length) {
+    container.innerHTML = state.boostConfig.lastResult
+      ? `<p class="empty-state">Boost terakhir: ${escapeHtml(new Date(state.boostConfig.lastRunAt || Date.now()).toLocaleString('id-ID'))}. Sukses ${state.boostConfig.lastResult.success?.length || 0}, gagal ${state.boostConfig.lastResult.failures?.length || 0}.</p>`
+      : '';
+    return;
+  }
+  container.innerHTML = `<table><thead><tr><th>Produk</th><th>Sisa Cooldown</th></tr></thead><tbody>${boosted.map((item) => {
+    const product = byId[String(item.item_id)];
+    const sec = Number(item.cool_down_second || 0);
+    const label = sec > 0 ? `${Math.ceil(sec / 60)} menit` : 'Siap di-boost';
+    return `<tr><td><strong>${escapeHtml(product ? String(product.name).slice(0, 70) : `Item ${item.item_id}`)}</strong></td><td>${escapeHtml(label)}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+$('#boost-save-button').addEventListener('click', async () => {
+  const statusEl = $('#boost-status');
+  const ids = [...document.querySelectorAll('[data-boost-item]:checked')].map((el) => Number(el.value)).filter(Boolean).slice(0, 5);
+  try {
+    const res = await fetch('/api/products/boost/config', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: ids.length > 0, itemIds: ids }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal menyimpan pilihan boost.');
+    state.boostConfig = data;
+    statusEl.textContent = ids.length ? `Pilihan boost disimpan: ${ids.length} produk.` : 'Boost otomatis dinonaktifkan.';
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal menyimpan pilihan boost.';
+  }
+});
+
+$('#boost-run-button').addEventListener('click', async () => {
+  const statusEl = $('#boost-status');
+  const button = $('#boost-run-button');
+  button.disabled = true;
+  statusEl.textContent = 'Menjalankan Naikkan Produk...';
+  try {
+    const res = await fetch('/api/products/boost/run', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal menjalankan boost.');
+    if (data.skipped) {
+      statusEl.textContent = data.reason || 'Semua produk masih cooldown.';
+    } else {
+      statusEl.textContent = `Boost dijalankan: ${data.success?.length || 0} sukses, ${data.failures?.length || 0} gagal.`;
+      for (const failure of data.failures || []) {
+        statusEl.textContent += ` ${failure.item_id}: ${failure.failed_reason || 'gagal'}.`;
+      }
+    }
+    await loadBoostProducts();
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal menjalankan boost.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('#boost-status-button').addEventListener('click', async () => {
+  const statusEl = $('#boost-status');
+  statusEl.textContent = 'Mengambil status boost...';
+  try {
+    const res = await fetch('/api/products/boost/status');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal mengambil status boost.');
+    state.boostBoosted = data?.response?.item_list || [];
+    renderBoostStatusTable();
+    statusEl.textContent = `${state.boostBoosted.length} produk sedang/sudah di-boost.`;
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal mengambil status boost.';
+  }
+});
+
+/* Backup & restore */
+$('#backup-button').addEventListener('click', () => {
+  const statusEl = $('#backup-status');
+  statusEl.textContent = '';
+  $('#backup-file').value = '';
+  $('#backup-modal').hidden = false;
+});
+$('#backup-modal-close').addEventListener('click', () => { $('#backup-modal').hidden = true; });
+$('#backup-modal').addEventListener('click', (event) => { if (event.target === $('#backup-modal')) $('#backup-modal').hidden = true; });
+$('#backup-export-button').addEventListener('click', async () => {
+  const statusEl = $('#backup-status');
+  statusEl.textContent = 'Menyiapkan backup...';
+  try {
+    const res = await fetch('/api/backup/export');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal export backup.');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `anyostore-shopee-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    statusEl.textContent = 'Backup JSON diunduh.';
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal export backup.';
+  }
+});
+$('#backup-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  const statusEl = $('#backup-status');
+  if (!file) return;
+  statusEl.textContent = 'Membaca file backup...';
+  try {
+    const parsed = JSON.parse(await file.text());
+    const data = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    if (!window.confirm('Import data backup ini akan menimpa data dashboard yang sesuai. Lanjutkan?')) return;
+    const res = await fetch('/api/backup/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data }),
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Gagal import backup.');
+    statusEl.textContent = `Import berhasil: ${(result.imported || []).join(', ') || 'tidak ada bagian'}.`;
+    await loadHppAndAds();
+    if (state.connected) await loadShopData({ refresh: true });
+  } catch (error) {
+    statusEl.textContent = error.message || 'File backup tidak valid.';
+  }
+});
+
+/* Return detail modal */
+async function openReturnDetail(returnSn) {
+  const modal = $('#return-detail-modal');
+  const body = $('#return-detail-body');
+  $('#return-detail-title').textContent = `Detail Retur ${returnSn}`;
+  modal.hidden = false;
+  body.innerHTML = '<p class="empty-state">Memuat detail retur...</p>';
+  try {
+    const res = await fetch(`/api/returns/detail?return_sn=${encodeURIComponent(returnSn)}${state.activeShopId && state.activeShopId !== 'all' ? `&shopId=${encodeURIComponent(state.activeShopId)}` : ''}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat detail retur.');
+    const detail = data?.response || data;
+    const fields = [
+      ['Status', detail.status], ['Alasan', detail.text_reason || detail.reason],
+      ['Refund', detail.refund_amount], ['Pembeli', detail.user?.username],
+      ['Dibuat', formatUnixTime(detail.create_time)], ['Update', formatUnixTime(detail.update_time)],
+    ];
+    const items = detail.item || [];
+    body.innerHTML = `<div class="return-detail-grid">${fields.map(([label, value]) => `<div><strong>${escapeHtml(label)}</strong>${escapeHtml(value ?? '-')}</div>`).join('')}</div>
+      <pre style="white-space:pre-wrap;font-size:11px;margin:6px 0 0">${escapeHtml(JSON.stringify(items, null, 2).slice(0, 20000))}</pre>`;
+  } catch (error) {
+    body.innerHTML = `<p class="empty-state">${escapeHtml(error.message || 'Gagal memuat detail retur.')}</p>`;
+  }
+}
+$('#return-detail-close').addEventListener('click', () => { $('#return-detail-modal').hidden = true; });
+$('#return-detail-modal').addEventListener('click', (event) => { if (event.target === $('#return-detail-modal')) $('#return-detail-modal').hidden = true; });
+
+/* Extra exports */
+$('#export-orders-button').addEventListener('click', () => {
+  const orders = state.orders || [];
+  const headers = ['No. Pesanan', 'Status', 'Batas Kirim', 'Item', 'Total Bayar', 'Escrow', 'Potongan', 'HPP', 'Toko'];
+  const rows = orders.map((o) => [o.orderSn, o.status, o.shipByDate ? new Date(o.shipByDate * 1000).toLocaleString('id-ID') : '', o.itemCount || 0, o.totalAmount || 0, o.escrowAmount || 0, o.fees || 0, o.hpp || 0, o.shopName || '']);
+  downloadCsv('pesanan-shopee.csv', headers, rows);
+});
+$('#export-returns-button').addEventListener('click', () => {
+  const list = state.returnList || [];
+  const headers = ['No. Retur', 'Status', 'Alasan', 'Pembeli', 'Refund', 'Tanggal', 'Toko'];
+  const rows = list.map((item) => [item.return_sn, item.status, item.text_reason || item.reason || '', item.user?.username || '', item.refund_amount || 0, formatUnixTime(item.create_time), item.shopName || '']);
+  downloadCsv('retur-shopee.csv', headers, rows);
+});
+$('#export-reviews-button').addEventListener('click', () => {
+  const list = state.reviewItems || [];
+  const headers = ['Produk', 'Pembeli', 'Rating', 'Komentar', 'Tanggal'];
+  const rows = list.map((item) => [state.reviewProductName || '', item.user || '', item.rating || 0, item.comment || '', formatUnixTime(item.createTime)]);
+  downloadCsv('ulasan-produk-shopee.csv', headers, rows);
+});
+$('#export-ads-button').addEventListener('click', () => {
+  const headers = ['Tanggal', 'Biaya Iklan', 'GMV Iklan'];
+  const rows = (state.adsEntries || []).map((ad) => [ad.date, ad.spend, ad.gmv]);
+  downloadCsv('iklan-harian-shopee.csv', headers, rows);
+});
+$('#export-affiliate-button').addEventListener('click', () => {
+  const headers = ['Tanggal', 'Affiliate', 'Order', 'GMV', 'Komisi'];
+  const rows = (state.affiliateEntries || []).map((item) => [item.date, item.name, item.orders, item.gmv, item.commission]);
+  downloadCsv('affiliate-shopee.csv', headers, rows);
+});
+$('#export-video-button').addEventListener('click', () => {
+  const headers = ['Tanggal', 'Judul', 'Views', 'Likes', 'Order', 'GMV'];
+  const rows = (state.videoEntries || []).map((item) => [item.date, item.title, item.views, item.likes || 0, item.orders, item.gmv]);
+  downloadCsv('video-shopee.csv', headers, rows);
+});
+
 function setActiveView(view) {
   const target = VIEW_META[view] ? view : 'overview';
   document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
@@ -2451,9 +3120,15 @@ function setActiveView(view) {
   $('#page-subtitle').textContent = VIEW_META[target].subtitle;
   state.currentView = target;
   if (!state.connected) return;
+  if (target === 'tasks') renderTaskCenter();
   if (target === 'inbox') ensureInboxLoaded();
+  if (target === 'promos' && state.role === 'owner') {
+    renderPromoForm();
+    loadPromoList();
+  }
   if (target === 'ads' && !state.adsCampaignsLoaded) loadAdsCampaigns();
   if (target === 'health') ensureHealthLoaded();
+  if (target === 'products') loadBoostProducts();
 }
 
 $('#theme-toggle-button').addEventListener('click', () => {

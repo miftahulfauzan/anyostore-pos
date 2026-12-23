@@ -301,6 +301,18 @@ export function createShopeeClient(config = {}) {
         }),
       });
     },
+    async getBoostedList() {
+      return requestJson('/api/v2/product/get_boosted_list', {
+        query: signedQuery('/api/v2/product/get_boosted_list'),
+      });
+    },
+    async boostItem(itemIdList) {
+      return requestJson('/api/v2/product/boost_item', {
+        method: 'POST',
+        query: signedQuery('/api/v2/product/boost_item'),
+        body: { item_id_list: (itemIdList || []).slice(0, 5).map(Number) },
+      });
+    },
     async updateProductStock({ itemId, stockList }) {
       return requestJson('/api/v2/product/update_stock', {
         method: 'POST',

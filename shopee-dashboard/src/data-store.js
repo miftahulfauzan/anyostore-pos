@@ -39,6 +39,7 @@ export function createDataStore(dataDir) {
   const faqPath = join(dataDir, 'faq-autoreply.json');
   const faqLogPath = join(dataDir, 'faq-auto-reply-log.json');
   const reviewSummaryPath = join(dataDir, 'review-summary.json');
+  const boostPath = join(dataDir, 'product-boost.json');
   const notifyPath = join(dataDir, 'notifications.json');
 
   return {
@@ -203,6 +204,28 @@ export function createDataStore(dataDir) {
       const trimmed = items.slice(-300);
       await writeJsonAtomic(faqLogPath, { items: trimmed, updatedAt: Date.now() });
       return trimmed;
+    },
+
+    async loadBoostConfig() {
+      const data = await readJsonFile(boostPath, { enabled: false, itemIds: [], lastRunAt: 0, lastResult: null });
+      return {
+        enabled: Boolean(data?.enabled),
+        itemIds: (Array.isArray(data?.itemIds) ? data.itemIds : []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 5),
+        lastRunAt: Number(data?.lastRunAt || 0),
+        lastResult: data?.lastResult && typeof data.lastResult === 'object' ? data.lastResult : null,
+      };
+    },
+
+    async saveBoostConfig(config) {
+      const itemIds = (Array.isArray(config?.itemIds) ? config.itemIds : []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+      const saved = {
+        enabled: Boolean(config?.enabled),
+        itemIds: [...new Set(itemIds)].slice(0, 5),
+        lastRunAt: Math.max(0, Number(config?.lastRunAt || 0)),
+        lastResult: config?.lastResult && typeof config.lastResult === 'object' ? config.lastResult : null,
+      };
+      await writeJsonAtomic(boostPath, { ...saved, updatedAt: Date.now() });
+      return saved;
     },
 
     async loadReviewSummary() {

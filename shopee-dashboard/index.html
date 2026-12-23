@@ -37,10 +37,12 @@
         <nav class="sidebar-nav" aria-label="Navigasi utama">
           <p class="nav-group-label">Ringkasan</p>
           <a class="nav-item active" href="#overview" data-view="overview">Ringkasan</a>
+          <a class="nav-item" href="#tasks" data-view="tasks">Pusat Tugas <span class="nav-badge" id="task-nav-badge" hidden>0</span></a>
           <a class="nav-item owner-only" href="#finance" data-view="finance">Keuangan &amp; Laba</a>
           <p class="nav-group-label">Operasional</p>
           <a class="nav-item" href="#orders" data-view="orders">Pesanan &amp; Retur</a>
           <a class="nav-item" href="#inbox" data-view="inbox">Chat &amp; Follow-up <span class="nav-badge" id="chat-nav-badge" hidden>0</span></a>
+          <a class="nav-item owner-only" href="#promos" data-view="promos">Promo &amp; Voucher</a>
           <a class="nav-item owner-only" href="#ads" data-view="ads">Iklan &amp; ROAS</a>
           <a class="nav-item owner-only" href="#health" data-view="health">Kesehatan &amp; Ulasan</a>
           <a class="nav-item owner-only" href="#affiliate" data-view="affiliate">Shopee Affiliate</a>
@@ -54,6 +56,7 @@
           <button id="users-button" type="button" class="nav-action owner-only">Kelola pengguna</button>
           <button id="notify-button" type="button" class="nav-action owner-only">Notifikasi Telegram</button>
           <button id="audit-log-button" type="button" class="nav-action owner-only">Audit log</button>
+          <button id="backup-button" type="button" class="nav-action owner-only">Backup data</button>
           <button id="theme-toggle-button" type="button" class="nav-action">Mode gelap</button>
           <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
           <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
@@ -155,6 +158,55 @@
           </div>
         </section>
 
+        <section id="tasks" class="section-block" data-views="tasks">
+          <div class="panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Pusat tugas</p>
+                <h2>Yang Perlu Ditindaklanjuti Hari Ini</h2>
+                <p class="panel-description">Gabungan order urgent, order belum bayar, chat belum dibaca, stok menipis, temuan audit, retur, dan sinkronisasi POS.</p>
+              </div>
+              <button id="task-refresh-button" type="button" class="button button-secondary">Muat ulang tugas</button>
+            </div>
+            <p id="task-status" class="import-status">Menyusun daftar tugas...</p>
+            <div id="task-list" class="task-list"></div>
+          </div>
+        </section>
+
+        <section id="promos" class="section-block owner-only" data-views="promos">
+          <div class="panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">Promosi</p><h2>Promo Toko, Voucher, Bundle, Flash Sale &amp; Follow Prize</h2></div>
+            </div>
+            <div class="segmented promo-tabs" role="tablist" aria-label="Jenis promo">
+              <button type="button" class="segment active" data-promo-tab="discount">Promo Toko</button>
+              <button type="button" class="segment" data-promo-tab="voucher">Voucher</button>
+              <button type="button" class="segment" data-promo-tab="bundle">Bundle Deal</button>
+              <button type="button" class="segment" data-promo-tab="flash">Flash Sale</button>
+              <button type="button" class="segment" data-promo-tab="follow">Follow Prize</button>
+            </div>
+            <p id="promo-status" class="import-status">Pilih jenis promo lalu klik Muat.</p>
+            <div class="inline-actions" style="margin-bottom:10px">
+              <select id="promo-filter" class="select-input" aria-label="Filter status promo">
+                <option value="all">Semua status</option>
+                <option value="ongoing">Berjalan</option>
+                <option value="upcoming">Akan datang</option>
+                <option value="expired">Berakhir</option>
+              </select>
+              <button id="promo-load-button" type="button" class="button button-secondary">Muat daftar</button>
+              <button id="promo-export-button" type="button" class="button button-ghost">Export CSV</button>
+            </div>
+            <details class="promo-create" id="promo-create-box">
+              <summary id="promo-create-summary">Buat promo baru</summary>
+              <div id="promo-create-fields" class="inline-form promo-form"></div>
+              <button id="promo-create-button" type="button" class="button button-primary">Buat</button>
+              <p id="promo-create-status" class="import-status"></p>
+            </details>
+            <div id="promo-list" class="table-wrap"><p class="empty-state">Belum dimuat.</p></div>
+            <div id="promo-detail" class="table-wrap" hidden></div>
+          </div>
+        </section>
+
         <section id="store-audit" class="section-block panel" data-views="overview">
           <div class="panel-heading">
             <div><p class="eyebrow">Audit kesehatan toko</p><h2>Yang kurang &amp; bisa diperbaiki</h2></div>
@@ -193,7 +245,7 @@
           <div class="panel">
             <div class="panel-heading">
               <div><p class="eyebrow">Operasional</p><h2>Pesanan &amp; Retur</h2></div>
-              <div class="order-badges" id="order-status-badges"></div>
+              <div class="inline-actions"><div class="order-badges" id="order-status-badges"></div><button id="export-orders-button" type="button" class="button button-ghost button-small">Export CSV</button></div>
             </div>
             <div class="table-toolbar">
               <input id="order-search" type="search" class="search-input" placeholder="Cari No. Pesanan..." aria-label="Cari pesanan" />
@@ -334,7 +386,10 @@
             <section class="panel">
               <div class="panel-heading">
                 <div><p class="eyebrow">Retur &amp; komplain</p><h2>Daftar Retur Terbaru</h2></div>
-                <button id="returns-load-button" type="button" class="button button-ghost button-small">Muat retur</button>
+                <div class="inline-actions">
+                  <button id="returns-load-button" type="button" class="button button-ghost button-small">Muat retur</button>
+                  <button id="export-returns-button" type="button" class="button button-ghost button-small">Export CSV</button>
+                </div>
               </div>
               <p id="returns-status" class="import-status">Muat daftar retur dari Shopee.</p>
               <div id="returns-table" class="table-wrap"></div>
@@ -345,6 +400,7 @@
                 <div class="inline-actions">
                   <select id="review-product-select" class="select-input" aria-label="Pilih produk untuk ulasan"></select>
                   <button id="reviews-load-button" type="button" class="button button-ghost button-small">Muat ulasan</button>
+                  <button id="export-reviews-button" type="button" class="button button-ghost button-small">Export CSV</button>
                 </div>
               </div>
               <p id="reviews-status" class="import-status">Pilih produk lalu klik Muat ulasan.</p>
@@ -360,6 +416,7 @@
               <div class="inline-actions">
                 <button id="sync-ads-button" type="button" class="button button-secondary">Tarik dari Shopee Ads</button>
                 <label class="button button-ghost" for="ads-file">Import CSV Iklan<input id="ads-file" type="file" accept=".csv,text/csv" hidden /></label>
+                <button id="export-ads-button" type="button" class="button button-ghost">Export CSV</button>
               </div>
             </div>
             <div class="finance-grid ads-summary-grid">
@@ -407,6 +464,7 @@
               <div class="inline-actions">
                 <button id="sync-affiliate-button" type="button" class="button button-secondary">Tarik dari Shopee</button>
                 <label class="button button-ghost" for="affiliate-file">Import CSV Affiliate<input id="affiliate-file" type="file" accept=".csv,text/csv" hidden /></label>
+                <button id="export-affiliate-button" type="button" class="button button-ghost">Export CSV</button>
               </div>
             </div>
             <div class="finance-grid ads-summary-grid">
@@ -437,6 +495,7 @@
               <div class="inline-actions">
                 <button id="sync-video-button" type="button" class="button button-secondary">Tarik dari Shopee Video</button>
                 <label class="button button-ghost" for="video-file">Import CSV Video<input id="video-file" type="file" accept=".csv,text/csv" hidden /></label>
+                <button id="export-video-button" type="button" class="button button-ghost">Export CSV</button>
               </div>
             </div>
             <div class="finance-grid ads-summary-grid">
@@ -488,6 +547,24 @@
               <tbody id="product-table-body"></tbody>
             </table>
           </div>
+        </section>
+
+        <section class="panel boost-panel" data-views="products">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Naikkan produk</p>
+              <h2>Boost Produk Otomatis 24 Jam</h2>
+              <p class="panel-description">Pilih maksimal 5 produk. Cron tiap 30 menit mengecek cooldown 4 jam dan otomatis menaikkan lagi produk pilihan agar tetap aktif 24 jam.</p>
+            </div>
+            <div class="inline-actions">
+              <button id="boost-save-button" type="button" class="button button-secondary">Simpan pilihan</button>
+              <button id="boost-run-button" type="button" class="button button-primary">Naikkan sekarang</button>
+              <button id="boost-status-button" type="button" class="button button-ghost">Cek status</button>
+            </div>
+          </div>
+          <p id="boost-status" class="import-status">Pilih produk lalu klik Simpan pilihan.</p>
+          <div id="boost-product-list" class="boost-product-list"></div>
+          <div id="boost-result" class="table-wrap"></div>
         </section>
 
         <section class="panel health-score-panel" data-views="products">
@@ -616,6 +693,30 @@
       </section>
     </div>
 
+    <div id="return-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="return-detail-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="return-detail-title">Detail Retur</h2>
+          <button id="return-detail-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
+        </div>
+        <div id="return-detail-body" class="detail-modal-body"><p class="empty-state">Memuat...</p></div>
+      </section>
+    </div>
+    <div id="backup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="backup-modal-title">Backup &amp; Restore Data Dashboard</h2>
+          <button id="backup-modal-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
+        </div>
+        <p class="import-status">Mencakup HPP, opex, data iklan/affiliate/video, stok POS, template follow-up, aturan FAQ, dan konfigurasi boost produk.</p>
+        <div class="inline-actions" style="margin-bottom:12px">
+          <button id="backup-export-button" type="button" class="button button-primary">Download Backup JSON</button>
+        </div>
+        <hr />
+        <label class="field"><span>Restore dari file backup JSON</span><input id="backup-file" type="file" accept="application/json,.json" /></label>
+        <p id="backup-status" class="import-status"></p>
+      </section>
+    </div>
     <div id="audit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="audit-modal-title" hidden>
       <section class="modal-card modal-card-wide">
         <div class="modal-header">

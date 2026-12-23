@@ -728,10 +728,12 @@ async function routeApi(req, res, url) {
         if (page >= totalPages || !prodPayload.data.length) break;
       }
       diffs.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+      const posStockMeta = await dataStore.loadPosStock();
       return json(res, 200, {
         scanned,
         changed: diffs.length,
         missing,
+        lastSyncedAt: posStockMeta.syncedAt || 0,
         diffs: diffs.slice(0, 150),
         truncated: diffs.length > 150,
       });
@@ -838,6 +840,130 @@ async function routeApi(req, res, url) {
       return json(res, 200, { threshold, totalScanned: ids.length, count: items.length, items });
     } catch (error) {
       return json(res, 502, { error: error.message || 'Gagal memeriksa stok menipis.' });
+    }
+  }
+  if (url.pathname === '/api/products/boost/config') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengatur boost produk.' });
+    if (req.method === 'GET') return json(res, 200, await dataStore.loadBoostConfig());
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 4096).catch(() => ({}));
+      const current = await dataStore.loadBoostConfig();
+      const saved = await dataStore.saveBoostConfig({
+        enabled: body.enabled !== undefined ? body.enabled : current.enabled,
+        itemIds: Array.isArray(body.itemIds) ? body.itemIds : current.itemIds,
+        lastRunAt: current.lastRunAt,
+        lastResult: current.lastResult,
+      });
+      await writeAudit('product.boost_config', `${saved.itemIds.length} produk`, { enabled: saved.enabled });
+      return json(res, 200, saved);
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
+  if (url.pathname === '/api/products/boost/status') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat melihat status boost.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const requestedBoostShop = url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0];
+    const shop = await ensureValidToken(requestedBoostShop === 'all' ? allIds[0] : requestedBoostShop);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    try {
+      const [payload, config] = await Promise.all([clientFor(shop).getBoostedList(), dataStore.loadBoostConfig()]);
+      return json(res, 200, { response: payload?.response || {}, config });
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal mengambil status boost produk.' });
+    }
+  }
+  if (url.pathname === '/api/products/boost/run') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat menjalankan boost produk.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const requestedBoostShop = url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0];
+    const shop = await ensureValidToken(requestedBoostShop === 'all' ? allIds[0] : requestedBoostShop);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const config = await dataStore.loadBoostConfig();
+    if (!config.enabled) return json(res, 200, { ok: true, skipped: true, reason: 'Boost otomatis nonaktif. Simpan pilihan produk terlebih dahulu.' });
+    if (!config.itemIds.length) return json(res, 400, { error: 'Pilih minimal 1 produk (maks 5) untuk di-boost terlebih dahulu.' });
+    try {
+      const shopeeClient = clientFor(shop);
+      const boostedPayload = await shopeeClient.getBoostedList();
+      const cooldowns = {};
+      for (const item of boostedPayload?.response?.item_list || []) {
+        cooldowns[String(item.item_id)] = Number(item.cool_down_second || 0);
+      }
+      const eligible = config.itemIds.filter((id) => !(Number(cooldowns[String(id)] || 0) > 0));
+      if (!eligible.length) {
+        const result = { ok: true, skipped: true, reason: 'Semua produk pilihan masih cooldown boost.', cooldowns, boostedAt: Date.now() };
+        await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: result });
+        return json(res, 200, result);
+      }
+      const boostPayload = await shopeeClient.boostItem(eligible);
+      const success = boostPayload?.response?.success_list?.item_id_list || [];
+      const failures = boostPayload?.response?.failure_list || [];
+      const result = { ok: true, skipped: false, attempted: eligible, success, failures, boostedAt: Date.now() };
+      await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: result });
+      await writeAudit('product.boost_run', `${success.length} produk`, { attempted: eligible.length, success: success.length });
+      return json(res, 200, result);
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal menjalankan boost produk.' });
+    }
+  }
+  if (url.pathname === '/api/backup/export') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat export data.' });
+    const [hpp, opex, ads, affiliates, videos, posStock, followupTemplates, faq, boost] = await Promise.all([
+      dataStore.loadHpp(), dataStore.loadOpex(), dataStore.loadAds(), dataStore.loadAffiliates(), dataStore.loadVideos(),
+      dataStore.loadPosStock(), dataStore.loadFollowupTemplates(), dataStore.loadFaqAutoReply(), dataStore.loadBoostConfig(),
+    ]);
+    return json(res, 200, {
+      exportedAt: new Date().toISOString(),
+      version: 1,
+      data: {
+        hpp, opex, ads, affiliates, videos, posStock: posStock.items,
+        followupTemplates,
+        faqRules: faq.rules,
+        faqConfig: { activeStartHour: faq.activeStartHour, activeEndHour: faq.activeEndHour, maxRepliesPerBuyerPerDay: faq.maxRepliesPerBuyerPerDay },
+        boost,
+      },
+    });
+  }
+  if (url.pathname === '/api/backup/import') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat import data.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req, 2 * 1024 * 1024).catch(() => ({}));
+    const data = body?.data && typeof body.data === 'object' ? body.data : {};
+    const imported = [];
+    try {
+      if (data.hpp && typeof data.hpp === 'object') { await dataStore.saveHpp(data.hpp); imported.push('hpp'); }
+      if (data.opex && typeof data.opex === 'object') { await dataStore.saveOpex(data.opex); imported.push('opex'); }
+      if (Array.isArray(data.ads)) { await dataStore.saveAds(data.ads); imported.push('ads'); }
+      if (Array.isArray(data.affiliates)) { await dataStore.saveAffiliates(data.affiliates); imported.push('affiliates'); }
+      if (Array.isArray(data.videos)) { await dataStore.saveVideos(data.videos); imported.push('videos'); }
+      if (data.posStock && typeof data.posStock === 'object') { await dataStore.savePosStock(data.posStock); imported.push('posStock'); }
+      if (data.followupTemplates && typeof data.followupTemplates === 'object') {
+        await dataStore.saveFollowupTemplates(data.followupTemplates); imported.push('followupTemplates');
+      }
+      if (Array.isArray(data.faqRules) || (data.faqConfig && typeof data.faqConfig === 'object')) {
+        const currentFaq = await dataStore.loadFaqAutoReply();
+        await dataStore.saveFaqAutoReply({
+          rules: Array.isArray(data.faqRules) ? data.faqRules : currentFaq.rules,
+          lastRunAt: currentFaq.lastRunAt,
+          repliedIds: currentFaq.repliedIds,
+          activeStartHour: data.faqConfig?.activeStartHour ?? currentFaq.activeStartHour,
+          activeEndHour: data.faqConfig?.activeEndHour ?? currentFaq.activeEndHour,
+          maxRepliesPerBuyerPerDay: data.faqConfig?.maxRepliesPerBuyerPerDay ?? currentFaq.maxRepliesPerBuyerPerDay,
+        });
+        imported.push('faq');
+      }
+      if (data.boost && typeof data.boost === 'object') { await dataStore.saveBoostConfig(data.boost); imported.push('boost'); }
+      await writeAudit('backup.import', `${imported.length} bagian`, { imported });
+      return json(res, 200, { ok: true, imported });
+    } catch (error) {
+      return json(res, 500, { error: error.message || 'Gagal import data.' });
     }
   }
   if (url.pathname === '/api/products/review-summary') {
