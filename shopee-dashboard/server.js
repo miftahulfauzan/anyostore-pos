@@ -386,7 +386,7 @@ async function routeApi(req, res, url) {
       return json(res, 401, { error: 'Username atau password salah.' });
     }
     failedLoginAttempts.delete(clientKey);
-    return json(res, 200, { authenticated: true, username: user.username, role: user.role }, { 'set-cookie': sessionAuth.issueCookie(user.username, user.role) });
+    return json(res, 200, { authenticated: true, username: user.username, role: user.role }, { 'set-cookie': sessionAuth.issueCookie(user.username, user.role, body.remember === true) });
   }
   if (url.pathname === '/api/auth/logout') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -463,7 +463,7 @@ async function routeApi(req, res, url) {
     }
     const result = await sessionAuth.updatePassword(body.currentPassword, body.newPassword, session.username);
     if (!result.ok) return json(res, result.status, { error: result.error });
-    return json(res, 200, { ok: true }, { 'set-cookie': sessionAuth.issueCookie(session.username, session.role) });
+    return json(res, 200, { ok: true }, { 'set-cookie': sessionAuth.issueCookie(session.username, session.role, session.remember === true) });
   }
   if (url.pathname === '/api/status') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });

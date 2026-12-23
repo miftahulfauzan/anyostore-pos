@@ -4232,7 +4232,7 @@ $('#login-form').addEventListener('submit', async (event) => {
     const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, remember: $('#login-remember')?.checked !== false }),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {

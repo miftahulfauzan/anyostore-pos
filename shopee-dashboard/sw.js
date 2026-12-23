@@ -1,8 +1,9 @@
-const CACHE_NAME = 'anyostore-shopee-shell-v1';
+const CACHE_NAME = 'anyostore-shopee-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/src/styles.css',
   '/src/app.js',
+  '/src/tiktok.js',
   '/src/recommendations.js',
   '/manifest.webmanifest',
   '/src/icon.svg',

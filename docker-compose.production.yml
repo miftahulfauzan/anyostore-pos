@@ -143,6 +143,13 @@ services:
       SHOPEE_SESSION_SECRET: ${SHOPEE_SESSION_SECRET:?Set SHOPEE_SESSION_SECRET in .env.production}
       SHOPEE_TOKEN_ENCRYPTION_KEY: ${SHOPEE_TOKEN_ENCRYPTION_KEY:?Set SHOPEE_TOKEN_ENCRYPTION_KEY in .env.production}
       SHOPEE_TOKEN_FILE: /app/data/tokens.enc
+      TIKTOK_SHOP_APP_KEY: ${TIKTOK_SHOP_APP_KEY:-}
+      TIKTOK_SHOP_APP_SECRET: ${TIKTOK_SHOP_APP_SECRET:-}
+      TIKTOK_SHOP_SERVICE_ID: ${TIKTOK_SHOP_SERVICE_ID:-}
+      TIKTOK_SHOP_REDIRECT_URL: ${TIKTOK_SHOP_REDIRECT_URL:-https://shopee.anyostore.id/api/tiktok/auth/callback}
+      TIKTOK_SHOP_AUTHORIZE_BASE: ${TIKTOK_SHOP_AUTHORIZE_BASE:-https://services.tiktokshop.com/open/authorize}
+      TIKTOK_SHOP_TOKEN_ENCRYPTION_KEY: ${TIKTOK_SHOP_TOKEN_ENCRYPTION_KEY:-}
+      TIKTOK_SHOP_TOKEN_FILE: /app/data/tiktok-tokens.enc
     restart: unless-stopped
     ports:
       - "127.0.0.1:4173:4173"

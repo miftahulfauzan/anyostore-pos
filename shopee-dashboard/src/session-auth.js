@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 
 const COOKIE_NAME = 'shopee_dashboard_session';
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
+const REMEMBER_TTL_SECONDS = 90 * 24 * 60 * 60;
 
 function digest(value) {
   return crypto.createHash('sha256').update(String(value)).digest();
@@ -171,11 +172,12 @@ export async function createSessionAuth({ username, password, secret, authFilePa
     return { ok: true, users: listUsers() };
   }
 
-  function issueCookie(sessionUsername = username, role = 'owner') {
+  function issueCookie(sessionUsername = username, role = 'owner', remember = false) {
     const issuedAt = Math.floor(Date.now() / 1000);
-    const payload = Buffer.from(JSON.stringify({ username: sessionUsername, role, issuedAt, expiresAt: issuedAt + SESSION_TTL_SECONDS })).toString('base64url');
+    const ttlSeconds = remember ? REMEMBER_TTL_SECONDS : SESSION_TTL_SECONDS;
+    const payload = Buffer.from(JSON.stringify({ username: sessionUsername, role, remember: Boolean(remember), issuedAt, expiresAt: issuedAt + ttlSeconds })).toString('base64url');
     const value = `${payload}.${signature(payload)}`;
-    return `${COOKIE_NAME}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`;
+    return `${COOKIE_NAME}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${ttlSeconds}`;
   }
 
   function getSession(req) {
@@ -190,14 +192,16 @@ export async function createSessionAuth({ username, password, secret, authFilePa
       const now = Math.floor(Date.now() / 1000);
       if (!Number.isInteger(session.issuedAt) || !Number.isInteger(session.expiresAt)) return null;
       if (session.issuedAt > now + 60 || session.expiresAt <= session.issuedAt || session.expiresAt <= now) return null;
-      if (session.expiresAt - session.issuedAt > SESSION_TTL_SECONDS) return null;
+      const duration = session.expiresAt - session.issuedAt;
+      if (duration > REMEMBER_TTL_SECONDS) return null;
+      const remember = session.remember === true || duration > SESSION_TTL_SECONDS;
       if (session.username === username) {
         if (storedAuth?.updatedAt && session.issuedAt < storedAuth.updatedAt) return null;
-        return { username, role: 'owner' };
+        return { username, role: 'owner', remember };
       }
       const extra = storedAuth?.users?.[session.username];
       if (!extra || (extra.updatedAt && session.issuedAt < extra.updatedAt)) return null;
-      return { username: session.username, role: extra.role === 'owner' ? 'owner' : 'staff' };
+      return { username: session.username, role: extra.role === 'owner' ? 'owner' : 'staff', remember };
     } catch {
       return null;
     }

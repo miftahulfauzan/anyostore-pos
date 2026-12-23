@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Anyostore · Shopee Seller Hub</title>
+    <title>Anyostore · Seller Hub</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/src/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/src/icon.svg" />
@@ -18,15 +18,16 @@
       <section class="login-card" aria-labelledby="login-title">
         <div class="brand brand-login">
           <div class="brand-mark" aria-hidden="true">AN</div>
-          <div><strong>Anyostore</strong><span>Shopee Seller Hub</span></div>
+          <div><strong>Anyostore</strong><span>Seller Hub</span></div>
         </div>
         <h1 id="login-title">Masuk ke dashboard</h1>
-        <p class="login-intro">Gunakan akun admin untuk memantau toko, keuangan, chat, dan follow-up order Shopee.</p>
+        <p class="login-intro">Gunakan akun admin untuk memantau toko Shopee &amp; TikTok Shop, keuangan, chat, dan follow-up order.</p>
         <form id="login-form" class="login-form" method="post" action="/api/auth/login">
           <label for="dashboard-username">Username</label>
           <input id="dashboard-username" name="username" type="text" autocomplete="username" maxlength="128" required />
           <label for="dashboard-password">Password</label>
           <input id="dashboard-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="1024" required />
+          <label class="checkbox-row login-remember"><input id="login-remember" name="remember" type="checkbox" checked /> Tetap masuk di perangkat ini (90 hari)</label>
           <button id="login-button" type="submit" class="button button-primary button-block">Masuk</button>
           <p id="login-error" class="login-error" role="alert" aria-live="polite" hidden></p>
         </form>
@@ -38,7 +39,7 @@
       <aside class="sidebar">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">AN</div>
-          <div><strong>Anyostore</strong><span>Shopee Seller Hub</span></div>
+          <div><strong>Anyostore</strong><span>Seller Hub</span></div>
         </div>
         <nav class="sidebar-nav" aria-label="Navigasi utama">
           <p class="nav-group-label">Ringkasan</p>
