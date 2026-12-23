@@ -842,6 +842,26 @@ async function routeApi(req, res, url) {
       return json(res, 502, { error: error.message || 'Gagal memeriksa stok menipis.' });
     }
   }
+  if (url.pathname === '/api/products/snapshot') {
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengelola snapshot produk.' });
+    if (req.method === 'GET') {
+      const items = await dataStore.loadProductSnapshots();
+      return json(res, 200, { items: items.slice(-30) });
+    }
+    if (req.method === 'POST') {
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 2 * 1024 * 1024).catch(() => ({}));
+      try {
+        const date = String(body.date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }));
+        const saved = await dataStore.saveProductSnapshot({ date, products: body.products });
+        await writeAudit('products.snapshot', date, { products: Array.isArray(body.products) ? body.products.length : 0 });
+        return json(res, 200, { ok: true, date, snapshots: saved.length });
+      } catch (error) {
+        return json(res, 400, { error: error.message || 'Gagal menyimpan snapshot.' });
+      }
+    }
+    return json(res, 405, { error: 'Metode tidak diizinkan.' });
+  }
   if (url.pathname === '/api/products/boost/config') {
     if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengatur boost produk.' });
     if (req.method === 'GET') return json(res, 200, await dataStore.loadBoostConfig());
@@ -852,6 +872,9 @@ async function routeApi(req, res, url) {
       const saved = await dataStore.saveBoostConfig({
         enabled: body.enabled !== undefined ? body.enabled : current.enabled,
         itemIds: Array.isArray(body.itemIds) ? body.itemIds : current.itemIds,
+        autoRotate: body.autoRotate !== undefined ? Boolean(body.autoRotate) : current.autoRotate,
+        candidateIds: Array.isArray(body.candidateIds) ? body.candidateIds : current.candidateIds,
+        rotationIndex: body.rotationIndex !== undefined ? body.rotationIndex : current.rotationIndex,
         lastRunAt: current.lastRunAt,
         lastResult: current.lastResult,
       });
@@ -894,7 +917,23 @@ async function routeApi(req, res, url) {
       for (const item of boostedPayload?.response?.item_list || []) {
         cooldowns[String(item.item_id)] = Number(item.cool_down_second || 0);
       }
-      const eligible = config.itemIds.filter((id) => !(Number(cooldowns[String(id)] || 0) > 0));
+      let plannedIds = config.itemIds;
+      let nextRotationIndex = config.rotationIndex;
+      if (config.autoRotate && config.candidateIds.length) {
+        const candidates = config.candidateIds;
+        const startIdx = candidates.length ? config.rotationIndex % candidates.length : 0;
+        const picked = [];
+        for (let offset = 0; offset < candidates.length && picked.length < 5; offset++) {
+          const id = candidates[(startIdx + offset) % candidates.length];
+          if (Number(cooldowns[String(id)] || 0) > 0) continue;
+          if (!picked.includes(id)) picked.push(id);
+        }
+        if (picked.length) {
+          plannedIds = picked;
+          nextRotationIndex = (startIdx + picked.length) % candidates.length;
+        }
+      }
+      const eligible = plannedIds.filter((id) => !(Number(cooldowns[String(id)] || 0) > 0));
       if (!eligible.length) {
         const result = { ok: true, skipped: true, reason: 'Semua produk pilihan masih cooldown boost.', cooldowns, boostedAt: Date.now() };
         await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: result });
@@ -904,9 +943,15 @@ async function routeApi(req, res, url) {
         const boostPayload = await shopeeClient.boostItem(eligible);
         const success = boostPayload?.response?.success_list?.item_id_list || [];
         const failures = boostPayload?.response?.failure_list || [];
-        const result = { ok: true, skipped: false, attempted: eligible, success, failures, boostedAt: Date.now() };
-        await dataStore.saveBoostConfig({ ...config, lastRunAt: Date.now(), lastResult: result });
-        if (success.length > 0) await writeAudit('product.boost_run', `${success.length} produk`, { attempted: eligible.length, success: success.length });
+        const result = { ok: true, skipped: false, attempted: eligible, success, failures, rotated: config.autoRotate, boostedAt: Date.now() };
+        await dataStore.saveBoostConfig({
+          ...config,
+          itemIds: config.autoRotate && success.length ? eligible : config.itemIds,
+          rotationIndex: config.autoRotate && success.length ? nextRotationIndex : config.rotationIndex,
+          lastRunAt: Date.now(),
+          lastResult: result,
+        });
+        if (success.length > 0) await writeAudit('product.boost_run', `${success.length} produk`, { attempted: eligible.length, success: success.length, rotated: Boolean(config.autoRotate) });
         return json(res, 200, result);
       } catch (boostError) {
         const message = String(boostError?.message || '');
@@ -2050,14 +2095,15 @@ async function routeApi(req, res, url) {
   return json(res, 404, { error: 'Endpoint tidak ditemukan.' });
 }
 
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml' };
 const publicSrcDir = path.resolve(root, 'src');
 const publicIndex = path.resolve(root, 'index.html');
+const publicRootFiles = new Set([publicIndex, path.resolve(root, 'manifest.webmanifest'), path.resolve(root, 'sw.js')]);
 
 function resolvePublicFile(pathname) {
   const requested = pathname === '/' ? '/index.html' : pathname;
   const filePath = path.resolve(root, `.${requested}`);
-  if (filePath === publicIndex) return filePath;
+  if (publicRootFiles.has(filePath)) return filePath;
   if (filePath.startsWith(`${publicSrcDir}${path.sep}`)) return filePath;
   return null;
 }

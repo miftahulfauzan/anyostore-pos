@@ -832,3 +832,41 @@ html[data-theme="dark"] .review-card p, html[data-theme="dark"] .result-card p {
   .task-card { grid-template-columns: 1fr; }
   .return-detail-grid { grid-template-columns: 1fr; }
 }
+
+/* Flash sale slots & quick add */
+.flash-slot-panel { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; background: var(--card); }
+.flash-slots-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.flash-slot-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fbfcfe; }
+.flash-slot-card strong { font-size: 12px; display: block; }
+.flash-slot-card small { display: block; font-size: 10.5px; color: var(--muted); margin: 3px 0 8px; }
+
+/* Smart bundle suggestions */
+.bundle-suggest-panel { margin-top: 16px; }
+.bundle-suggest-list { display: grid; gap: 8px; }
+.bundle-suggest-card { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fbfcfe; }
+.bundle-suggest-card strong { font-size: 12.5px; }
+.bundle-suggest-card p { margin: 3px 0 0; font-size: 11px; color: var(--muted); }
+
+/* Simulator */
+.simulator-panel, .stock-diff-panel { margin-bottom: 16px; }
+.simulator-panel input, .simulator-panel select { width: 100%; }
+.metric-chip small { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+/* Review insights */
+.review-insights { display: grid; gap: 8px; margin-bottom: 10px; }
+.review-insight-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-insight-chip { border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 10.5px; background: var(--canvas); }
+.review-insight-chip.warn { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
+
+/* PWA / mobile polish */
+@supports (padding: env(safe-area-inset-top)) {
+  .main-content { padding-top: max(26px, calc(env(safe-area-inset-top, 0px) + 14px)); }
+  .sidebar { padding-top: max(22px, calc(env(safe-area-inset-top, 0px) + 14px)); }
+  .login-screen { padding-top: max(24px, calc(env(safe-area-inset-top, 0px) + 16px)); }
+}
+@media (max-width: 860px) {
+  input, select, textarea, button { font-size: 16px; }
+  .button-small, .link-button, .chip, .segment { font-size: 13px; }
+  .nav-item, .nav-action { min-height: 40px; }
+  .boost-product-list { max-height: 300px; }
+}

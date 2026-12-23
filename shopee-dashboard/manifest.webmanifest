@@ -1,0 +1,20 @@
+{
+  "name": "Anyostore Shopee Seller Hub",
+  "short_name": "Anyostore Hub",
+  "description": "Dashboard operasional Shopee: penjualan, laba, chat, follow-up, promo, dan iklan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1b2d",
+  "theme_color": "#0f1b2d",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/src/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

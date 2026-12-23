@@ -4,7 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f1b2d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Anyostore · Shopee Seller Hub</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/src/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/src/icon.svg" />
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body>
@@ -57,6 +63,7 @@
           <button id="notify-button" type="button" class="nav-action owner-only">Notifikasi Telegram</button>
           <button id="audit-log-button" type="button" class="nav-action owner-only">Audit log</button>
           <button id="backup-button" type="button" class="nav-action owner-only">Backup data</button>
+          <button id="install-app-button" type="button" class="nav-action" hidden>Install aplikasi</button>
           <button id="theme-toggle-button" type="button" class="nav-action">Mode gelap</button>
           <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
           <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
@@ -202,8 +209,36 @@
               <button id="promo-create-button" type="button" class="button button-primary">Buat</button>
               <p id="promo-create-status" class="import-status"></p>
             </details>
+            <div id="flash-slot-panel" class="flash-slot-panel" hidden>
+              <h3 class="subheading">Slot Flash Sale Tersedia</h3>
+              <div class="inline-form">
+                <label class="field field-inline"><span>Mulai</span><input id="flash-slot-start-date" type="date" /></label>
+                <label class="field field-inline"><span>Sampai</span><input id="flash-slot-end-date" type="date" /></label>
+                <button id="flash-slots-load-button" type="button" class="button button-secondary">Cari slot</button>
+              </div>
+              <p id="flash-slots-status" class="import-status">Klik Cari slot untuk melihat slot waktu Flash Sale yang tersedia.</p>
+              <div id="flash-slots-list" class="flash-slots-list"></div>
+              <div id="flash-quick-add" class="inline-form" hidden>
+                <label class="field"><span>Produk</span><select id="flash-quick-product"></select></label>
+                <label class="field field-inline"><span>Harga flash (Rp)</span><input id="flash-quick-price" type="number" min="0" step="100" /></label>
+                <label class="field field-inline"><span>Limit beli</span><input id="flash-quick-limit" type="number" min="1" value="1" /></label>
+                <button id="flash-quick-add-button" type="button" class="button button-primary">Tambah produk ke Flash Sale</button>
+              </div>
+            </div>
             <div id="promo-list" class="table-wrap"><p class="empty-state">Belum dimuat.</p></div>
             <div id="promo-detail" class="table-wrap" hidden></div>
+          </div>
+          <div class="panel bundle-suggest-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Paket bundling cerdas</p>
+                <h2>Kombinasi Produk Slow-Moving + Terlaris</h2>
+                <p class="panel-description">Rekomendasi pasangan produk untuk dijadikan Bundle Deal. Klik Buat Bundle untuk langsung membuat paket diskon di Shopee.</p>
+              </div>
+              <button id="bundle-suggest-load-button" type="button" class="button button-secondary">Muat rekomendasi</button>
+            </div>
+            <p id="bundle-suggest-status" class="import-status">Klik Muat rekomendasi untuk melihat pasangan bundling.</p>
+            <div id="bundle-suggest-list" class="bundle-suggest-list"></div>
           </div>
         </section>
 
@@ -404,6 +439,7 @@
                 </div>
               </div>
               <p id="reviews-status" class="import-status">Pilih produk lalu klik Muat ulasan.</p>
+              <div id="review-insights" class="review-insights"></div>
               <div id="reviews-list" class="review-list"></div>
             </section>
           </div>
@@ -582,9 +618,50 @@
               <button id="boost-status-button" type="button" class="button button-ghost">Cek status</button>
             </div>
           </div>
+          <div class="inline-actions" style="margin-bottom:8px">
+            <label class="checkbox-row"><input id="boost-auto-rotate" type="checkbox" /> Rotasi otomatis 5 produk terbaik dari Skor Kesehatan Produk</label>
+            <button id="boost-auto-rotate-save" type="button" class="button button-ghost button-small">Aktifkan rotasi skor</button>
+          </div>
           <p id="boost-status" class="import-status">Pilih produk lalu klik Simpan pilihan.</p>
           <div id="boost-product-list" class="boost-product-list"></div>
           <div id="boost-result" class="table-wrap"></div>
+        </section>
+
+        <section class="panel simulator-panel" data-views="products">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Simulasi harga</p>
+              <h2>Kalkulator Harga, Laba &amp; Batas Diskon</h2>
+              <p class="panel-description">Hitung laba bersih per unit, margin, BEP ROAS, dan harga diskon maksimal agar target margin tetap aman.</p>
+            </div>
+            <div class="inline-actions">
+              <select id="sim-product-select" class="select-input" aria-label="Pilih produk untuk simulasi"></select>
+              <button id="sim-fill-button" type="button" class="button button-ghost button-small">Isi dari produk</button>
+            </div>
+          </div>
+          <div class="inline-form">
+            <label class="field"><span>Harga jual (Rp)</span><input id="sim-price" type="number" min="0" step="100" value="150000" /></label>
+            <label class="field"><span>HPP (Rp)</span><input id="sim-hpp" type="number" min="0" step="100" value="90000" /></label>
+            <label class="field field-inline"><span>Fee Shopee (%)</span><input id="sim-fee" type="number" min="0" max="100" step="0.1" value="8" /></label>
+            <label class="field field-inline"><span>Packing (Rp)</span><input id="sim-packing" type="number" min="0" step="100" value="1000" /></label>
+            <label class="field field-inline"><span>Iklan / order (Rp)</span><input id="sim-ad" type="number" min="0" step="100" value="0" /></label>
+            <label class="field field-inline"><span>Target margin (%)</span><input id="sim-target" type="number" min="0" max="100" step="1" value="15" /></label>
+          </div>
+          <div id="sim-result" class="metric-row"></div>
+          <p id="sim-note" class="import-status"></p>
+        </section>
+
+        <section class="panel stock-diff-panel" data-views="products">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Sinkron stok</p>
+              <h2>Selisih Stok Shopee vs POS</h2>
+              <p class="panel-description">Produk dengan stok Shopee lebih besar dari POS berisiko oversell. Sinkronkan POS untuk memperbarui data.</p>
+            </div>
+            <button id="stock-diff-sync-button" type="button" class="button button-secondary">Sinkron POS</button>
+          </div>
+          <p id="stock-diff-status" class="import-status"></p>
+          <div id="stock-diff-table" class="table-wrap"></div>
         </section>
 
         <section class="panel health-score-panel" data-views="products">

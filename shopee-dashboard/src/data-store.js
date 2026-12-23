@@ -40,6 +40,7 @@ export function createDataStore(dataDir) {
   const faqLogPath = join(dataDir, 'faq-auto-reply-log.json');
   const reviewSummaryPath = join(dataDir, 'review-summary.json');
   const boostPath = join(dataDir, 'product-boost.json');
+  const productSnapshotsPath = join(dataDir, 'product-snapshots.json');
   const notifyPath = join(dataDir, 'notifications.json');
 
   return {
@@ -208,24 +209,58 @@ export function createDataStore(dataDir) {
 
     async loadBoostConfig() {
       const data = await readJsonFile(boostPath, { enabled: false, itemIds: [], lastRunAt: 0, lastResult: null });
+      const cleanIds = (list) => (Array.isArray(list) ? list : []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
       return {
         enabled: Boolean(data?.enabled),
-        itemIds: (Array.isArray(data?.itemIds) ? data.itemIds : []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 5),
+        itemIds: [...new Set(cleanIds(data?.itemIds))].slice(0, 5),
+        autoRotate: Boolean(data?.autoRotate),
+        candidateIds: [...new Set(cleanIds(data?.candidateIds))].slice(0, 60),
+        rotationIndex: Math.max(0, Math.round(Number(data?.rotationIndex || 0))),
         lastRunAt: Number(data?.lastRunAt || 0),
         lastResult: data?.lastResult && typeof data.lastResult === 'object' ? data.lastResult : null,
       };
     },
 
     async saveBoostConfig(config) {
-      const itemIds = (Array.isArray(config?.itemIds) ? config.itemIds : []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+      const cleanIds = (list) => (Array.isArray(list) ? list : []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
       const saved = {
         enabled: Boolean(config?.enabled),
-        itemIds: [...new Set(itemIds)].slice(0, 5),
+        itemIds: [...new Set(cleanIds(config?.itemIds))].slice(0, 5),
+        autoRotate: Boolean(config?.autoRotate),
+        candidateIds: [...new Set(cleanIds(config?.candidateIds))].slice(0, 60),
+        rotationIndex: Math.max(0, Math.round(Number(config?.rotationIndex || 0))),
         lastRunAt: Math.max(0, Number(config?.lastRunAt || 0)),
         lastResult: config?.lastResult && typeof config.lastResult === 'object' ? config.lastResult : null,
       };
       await writeJsonAtomic(boostPath, { ...saved, updatedAt: Date.now() });
       return saved;
+    },
+
+    async loadProductSnapshots() {
+      const data = await readJsonFile(productSnapshotsPath, { items: [] });
+      return Array.isArray(data?.items) ? data.items : [];
+    },
+
+    async saveProductSnapshot(snapshot) {
+      const date = String(snapshot?.date || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Tanggal snapshot tidak valid.');
+      const items = await this.loadProductSnapshots();
+      const next = items.filter((item) => item.date !== date);
+      next.push({
+        date,
+        capturedAt: Date.now(),
+        products: (Array.isArray(snapshot.products) ? snapshot.products : []).slice(0, 300).map((p) => ({
+          id: String(p.id || ''),
+          name: String(p.name || '').slice(0, 160),
+          stock: Number(p.stock || 0),
+          posStock: p.posStock === null || p.posStock === undefined ? null : Number(p.posStock),
+          orders7d: Number(p.orders7d || 0),
+          revenue: Number(p.revenue || 0),
+        })),
+      });
+      const trimmed = next.sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
+      await writeJsonAtomic(productSnapshotsPath, { items: trimmed, updatedAt: Date.now() });
+      return trimmed;
     },
 
     async loadReviewSummary() {
