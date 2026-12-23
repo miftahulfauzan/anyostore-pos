@@ -255,6 +255,95 @@ function mergeOverviews(overviews, period) {
   };
 }
 
+async function generateWeeklyReport() {
+  const allIds = Object.keys(tokenState.shops || {});
+  if (!allIds.length) throw new Error('Toko belum terhubung.');
+  const toSec = Math.floor(Date.now() / 1000);
+  const fromSec = toSec - 7 * 24 * 60 * 60;
+  const [hppMap, adsEntries, posStockData, opex] = await Promise.all([
+    dataStore.loadHpp(), dataStore.loadAds(), dataStore.loadPosStock(), dataStore.loadOpex(),
+  ]);
+  const overviews = [];
+  for (const id of allIds) {
+    const shop = await ensureValidToken(id);
+    if (!shop) continue;
+    try {
+      const fresh = await fetchStoreOverview(clientFor(shop), {
+        fromSec, toSec, hppMap, posStockMap: posStockData.items, adsEntries, opex,
+        shopId: shop.shopId, shopName: shop.shopName || `Toko ${shop.shopId}`,
+      });
+      overviews.push(fresh);
+    } catch { /* lanjut toko lain */ }
+  }
+  if (!overviews.length) throw new Error('Tidak dapat mengambil data toko untuk laporan.');
+  const result = overviews.length === 1 ? overviews[0] : mergeOverviews(overviews, overviews[0].period);
+  const audit = buildStoreAudit({ products: result.products || [], finance: result.finance || {}, orderSummary: result.orderSummary || {} });
+  let returnsCount = 0;
+  let unreadChat = 0;
+  try {
+    const shop = await ensureValidToken(allIds[0]);
+    if (shop) {
+      const client = clientFor(shop);
+      const [ret, chat] = await Promise.allSettled([
+        client.getReturnList({ pageNo: 1, pageSize: 100 }),
+        client.getChatConversations({ type: 'unread', pageSize: 50 }),
+      ]);
+      if (ret.status === 'fulfilled') returnsCount = (ret.value?.response?.return || ret.value?.response?.return_list || []).length;
+      if (chat.status === 'fulfilled') unreadChat = (chat.value?.response?.conversations || []).reduce((sum, item) => sum + Number(item.unread_count || 0), 0);
+    }
+  } catch { /* opsional */ }
+  const finance = result.finance || {};
+  const orderSummary = result.orderSummary || {};
+  const topProducts = [...(result.products || [])]
+    .sort((a, b) => (Number(b.revenue || 0) - Number(a.revenue || 0)) || (Number(b.orders7d || 0) - Number(a.orders7d || 0)))
+    .slice(0, 10)
+    .map((p) => ({ name: p.name, orders7d: Number(p.orders7d || 0), revenue: Number(p.revenue || 0), stock: Number(p.stock || 0), hppUnit: Number(p.hppUnit || 0), estProfit: Number(p.estProfit || 0) }));
+  return {
+    generatedAt: new Date().toISOString(),
+    period: result.period,
+    summary: {
+      grossRevenue: finance.grossRevenue || 0,
+      netProfit: finance.netProfit || 0,
+      netMarginPct: finance.netMarginPct || 0,
+      prevNetProfit: finance.prevNetProfit ?? null,
+      netProfitChangePct: finance.netProfitChangePct ?? null,
+      orders: orderSummary.all || 0,
+      completed: orderSummary.completed || 0,
+      cancelled: orderSummary.cancelled || 0,
+      unpaid: orderSummary.unpaid || 0,
+      adSpend: finance.adSpend || 0,
+      adGmv: finance.adGmv || 0,
+      roas: finance.roas || 0,
+      unreadChat,
+      returnsCount,
+    },
+    topProducts,
+    audit: { score: audit.score, grade: audit.grade, issues: (audit.issues || []).slice(0, 5) },
+  };
+}
+
+function formatWeeklyReportText(report) {
+  const s = report.summary || {};
+  const nf = new Intl.NumberFormat('id-ID');
+  const rp = (value) => `Rp${nf.format(Math.round(Number(value) || 0))}`;
+  const lines = [
+    `Laporan Mingguan Shopee (${report.period?.from || '-'} s/d ${report.period?.to || '-'})`,
+    `Omzet kotor: ${rp(s.grossRevenue)}`,
+    `Laba bersih: ${rp(s.netProfit)} (margin ${s.netMarginPct}%)`,
+    `Order: ${s.orders} (selesai ${s.completed}, batal ${s.cancelled}, belum bayar ${s.unpaid})`,
+    `Iklan: biaya ${rp(s.adSpend)}, GMV ${rp(s.adGmv)}, ROAS ${s.roas}x`,
+    `Chat belum dibaca: ${s.unreadChat} | Retur: ${s.returnsCount}`,
+    `Skor audit: ${report.audit?.score}/100 (${report.audit?.grade})`,
+  ];
+  if (report.topProducts?.length) {
+    lines.push('Produk terlaris:');
+    for (const p of report.topProducts.slice(0, 5)) {
+      lines.push(`- ${String(p.name).slice(0, 50)}: ${p.orders7d} order, ${rp(p.revenue)}`);
+    }
+  }
+  return lines.join('\n');
+}
+
 async function routeApi(req, res, url) {
   if (url.pathname === '/api/health') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
@@ -972,6 +1061,33 @@ async function routeApi(req, res, url) {
       return json(res, 502, { error: error.message || 'Gagal menjalankan boost produk.' });
     }
   }
+  if (url.pathname === '/api/reports/weekly') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat melihat laporan mingguan.' });
+    try {
+      return json(res, 200, await generateWeeklyReport());
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal membuat laporan mingguan.' });
+    }
+  }
+  if (url.pathname === '/api/reports/weekly/send') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengirim laporan mingguan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    try {
+      const report = await generateWeeklyReport();
+      const cfg = await dataStore.loadNotifications();
+      if (!cfg.telegramBotToken || !cfg.telegramChatId) {
+        return json(res, 400, { error: 'Telegram belum dikonfigurasi (token/chat ID kosong). Atur di menu Notifikasi Telegram.' });
+      }
+      const sent = await sendTelegramMessage({ ...cfg, enabled: true }, formatWeeklyReportText(report));
+      if (!sent.ok) return json(res, 502, { error: sent.error || 'Gagal mengirim laporan ke Telegram.' });
+      await writeAudit('report.weekly_send', 'Telegram', { period: report.period });
+      return json(res, 200, { ok: true, report });
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal mengirim laporan mingguan.' });
+    }
+  }
   if (url.pathname === '/api/backup/export') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
     if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat export data.' });
@@ -1025,6 +1141,29 @@ async function routeApi(req, res, url) {
       return json(res, 200, { ok: true, imported });
     } catch (error) {
       return json(res, 500, { error: error.message || 'Gagal import data.' });
+    }
+  }
+  if (url.pathname === '/api/products/reply-comment') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat membalas ulasan.' });
+    if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+    const body = await readJsonBody(req, 4096).catch(() => ({}));
+    const commentId = Number(body.comment_id);
+    const comment = String(body.comment || '').trim();
+    if (!Number.isSafeInteger(commentId) || commentId <= 0 || !comment || comment.length > 500) {
+      return json(res, 400, { error: 'comment_id valid dan balasan 1-500 karakter wajib diisi.' });
+    }
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const requestedReplyShop = body.shopId || url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0];
+    const shop = await ensureValidToken(requestedReplyShop === 'all' ? allIds[0] : requestedReplyShop);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    try {
+      const result = await clientFor(shop).replyComment([{ comment_id: commentId, comment }]);
+      await writeAudit('product.reply_comment', `Komentar ${commentId}`, { preview: comment.slice(0, 80) });
+      return json(res, 200, result);
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal membalas ulasan (mungkin butuh izin API reply_comment).' });
     }
   }
   if (url.pathname === '/api/products/review-summary') {
@@ -1151,10 +1290,12 @@ async function routeApi(req, res, url) {
     if (action === 'comments' && req.method === 'GET') {
       const payload = await clientFor(shop).getItemComments(itemId);
       const comments = (payload?.response?.item_comment_list || []).map((c) => ({
+        commentId: c.comment_id ? String(c.comment_id) : '',
         user: c.buyer_username || 'Pembeli',
         rating: Number(c.rating_star || 0),
         comment: c.comment || '',
         createTime: Number(c.create_time || 0),
+        reply: c.comment_reply?.comment || c.reply?.comment || '',
       }));
       return json(res, 200, { comments });
     }
@@ -1567,6 +1708,26 @@ async function routeApi(req, res, url) {
         }));
       } catch (error) {
         return json(res, 502, { error: error.message || 'Gagal menandai chat dibaca.' });
+      }
+    }
+    if (['/api/chat/pin', '/api/chat/unpin', '/api/chat/mute', '/api/chat/unmute'].includes(url.pathname)) {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+      if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
+      const body = await readJsonBody(req, 2048).catch(() => ({}));
+      if (!body.conversation_id) return json(res, 400, { error: 'conversation_id wajib diisi.' });
+      const shop = await ensureValidToken(String(body.shopId || url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]));
+      if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+      const action = url.pathname.split('/').pop();
+      const client = clientFor(shop);
+      try {
+        let result;
+        if (action === 'pin') result = await client.pinConversation({ conversationId: body.conversation_id });
+        else if (action === 'unpin') result = await client.unpinConversation({ conversationId: body.conversation_id });
+        else if (action === 'mute') result = await client.muteConversation({ conversationId: body.conversation_id });
+        else result = await client.unmuteConversation({ conversationId: body.conversation_id });
+        return json(res, 200, result);
+      } catch (error) {
+        return json(res, 502, { error: error.message || `Gagal ${action} percakapan.` });
       }
     }
     if (url.pathname === '/api/chat/faq') {

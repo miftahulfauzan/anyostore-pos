@@ -195,6 +195,41 @@ export function createShopeeClient(config = {}) {
         rawBody,
       });
     },
+    async pinConversation({ conversationId }) {
+      return requestJson('/api/v2/sellerchat/pin_conversation', {
+        method: 'POST',
+        query: signedQuery('/api/v2/sellerchat/pin_conversation'),
+        body: { conversation_id: String(conversationId) },
+      });
+    },
+    async unpinConversation({ conversationId }) {
+      return requestJson('/api/v2/sellerchat/unpin_conversation', {
+        method: 'POST',
+        query: signedQuery('/api/v2/sellerchat/unpin_conversation'),
+        body: { conversation_id: String(conversationId) },
+      });
+    },
+    async muteConversation({ conversationId }) {
+      return requestJson('/api/v2/sellerchat/mute_conversation', {
+        method: 'POST',
+        query: signedQuery('/api/v2/sellerchat/mute_conversation'),
+        body: { conversation_id: String(conversationId) },
+      });
+    },
+    async unmuteConversation({ conversationId }) {
+      return requestJson('/api/v2/sellerchat/unmute_conversation', {
+        method: 'POST',
+        query: signedQuery('/api/v2/sellerchat/unmute_conversation'),
+        body: { conversation_id: String(conversationId) },
+      });
+    },
+    async replyComment(commentList) {
+      return requestJson('/api/v2/product/reply_comment', {
+        method: 'POST',
+        query: signedQuery('/api/v2/product/reply_comment'),
+        body: { comment_list: commentList },
+      });
+    },
     async getShopFlashSaleList({ type = 0, offset = 0, limit = 20 } = {}) {
       return requestJson('/api/v2/shop_flash_sale/get_shop_flash_sale_list', {
         query: signedQuery('/api/v2/shop_flash_sale/get_shop_flash_sale_list', {

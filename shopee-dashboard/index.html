@@ -63,6 +63,7 @@
           <button id="notify-button" type="button" class="nav-action owner-only">Notifikasi Telegram</button>
           <button id="audit-log-button" type="button" class="nav-action owner-only">Audit log</button>
           <button id="backup-button" type="button" class="nav-action owner-only">Backup data</button>
+          <button id="weekly-report-button" type="button" class="nav-action owner-only">Laporan mingguan</button>
           <button id="install-app-button" type="button" class="nav-action" hidden>Install aplikasi</button>
           <button id="theme-toggle-button" type="button" class="nav-action">Mode gelap</button>
           <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
@@ -125,6 +126,14 @@
             <strong id="product-value">-</strong>
             <small>listing aktif</small>
           </article>
+        </section>
+
+        <section id="onboarding-panel" class="panel onboarding-panel" data-views="overview">
+          <div class="panel-heading">
+            <div><p class="eyebrow">Setup dashboard</p><h2>Checklist Onboarding</h2></div>
+            <span id="onboarding-progress" class="count-badge">0/6</span>
+          </div>
+          <div id="onboarding-list" class="onboarding-list"></div>
         </section>
 
         <section id="finance" class="section-block owner-only" data-views="overview finance">
@@ -312,8 +321,10 @@
               <div class="chat-toolbar">
                 <div class="segmented" role="tablist" aria-label="Filter percakapan">
                   <button type="button" class="segment active" data-chat-filter="unread" role="tab">Belum dibaca</button>
+                  <button type="button" class="segment" data-chat-filter="read" role="tab">Terbaca</button>
                   <button type="button" class="segment" data-chat-filter="all" role="tab">Semua</button>
                 </div>
+                <input id="chat-search" type="search" class="search-input" placeholder="Cari nama pembeli..." aria-label="Cari percakapan" />
                 <button id="chat-refresh-button" type="button" class="button button-ghost button-small">Muat ulang</button>
                 <button id="chat-read-all-button" type="button" class="button button-secondary button-small">Tandai semua dibaca</button>
               </div>
@@ -324,7 +335,11 @@
             <section class="panel chat-thread-panel">
               <div class="panel-heading">
                 <div><p class="eyebrow">Percakapan terpilih</p><h2 id="chat-thread-title">Belum ada percakapan</h2></div>
-                <button id="chat-read-button" type="button" class="button button-ghost button-small" hidden>Tandai dibaca</button>
+                <div class="inline-actions">
+                  <button id="chat-pin-button" type="button" class="button button-ghost button-small" hidden>Pin</button>
+                  <button id="chat-mute-button" type="button" class="button button-ghost button-small" hidden>Mute</button>
+                  <button id="chat-read-button" type="button" class="button button-ghost button-small" hidden>Tandai dibaca</button>
+                </div>
               </div>
               <p id="chat-thread-meta" class="import-status">Pilih percakapan di daftar kiri untuk membaca dan membalas.</p>
               <div id="chat-thread-body" class="chat-thread-body">
@@ -490,6 +505,8 @@
             <p id="ads-campaign-status" class="import-status">Klik Muat campaign untuk menampilkan daftar campaign iklan.</p>
             <div id="ads-campaign-summary" class="metric-row"></div>
             <div id="ads-campaign-table" class="table-wrap"></div>
+            <h3 class="subheading">Riwayat perubahan campaign</h3>
+            <div id="ads-campaign-history" class="table-wrap"><p class="empty-state">Belum ada riwayat perubahan.</p></div>
           </div>
           <div class="panel ads-insights-panel">
             <div class="panel-heading">
@@ -509,6 +526,7 @@
               <button id="ads-hourly-load-button" type="button" class="button button-ghost">Performa per jam</button>
             </div>
             <div id="ads-keywords" class="table-wrap"></div>
+            <div id="ads-hourly-chart" class="finance-chart"></div>
             <div id="ads-hourly" class="table-wrap"></div>
           </div>
         </section>
@@ -664,6 +682,24 @@
           <div id="stock-diff-table" class="table-wrap"></div>
         </section>
 
+        <section class="panel snapshot-panel" data-views="products">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Riwayat produk</p>
+              <h2>Grafik Stok &amp; Order Harian</h2>
+              <p class="panel-description">Dari snapshot harian (cron 06.00 &amp; 18.00). Deteksi produk yang stoknya terus turun.</p>
+            </div>
+            <div class="inline-actions">
+              <select id="snapshot-product-select" class="select-input" aria-label="Pilih produk untuk riwayat"></select>
+              <button id="snapshot-refresh-button" type="button" class="button button-ghost button-small">Muat ulang</button>
+            </div>
+          </div>
+          <p id="snapshot-status" class="import-status">Memuat snapshot...</p>
+          <div id="snapshot-decline-list" class="snapshot-alerts"></div>
+          <div id="snapshot-chart" class="finance-chart"></div>
+          <div id="snapshot-table" class="table-wrap"></div>
+        </section>
+
         <section class="panel health-score-panel" data-views="products">
           <div class="panel-heading">
             <div>
@@ -790,6 +826,41 @@
       </section>
     </div>
 
+    <div id="promo-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="promo-detail-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="promo-detail-title">Detail Promo</h2>
+          <button id="promo-detail-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
+        </div>
+        <div id="promo-detail-body" class="detail-modal-body"></div>
+      </section>
+    </div>
+    <div id="ads-payload-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ads-payload-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="ads-payload-title">Payload Campaign Iklan</h2>
+          <button id="ads-payload-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
+        </div>
+        <p class="import-status">Payload siap dipakai untuk membuat campaign di Shopee Ads (API create campaign belum tersedia otomatis).</p>
+        <pre id="ads-payload-body" class="payload-pre"></pre>
+        <div class="modal-actions"><button id="ads-payload-copy" type="button" class="button button-primary">Salin JSON</button></div>
+      </section>
+    </div>
+    <div id="weekly-report-modal" class="modal-backdrop printable" role="dialog" aria-modal="true" aria-labelledby="weekly-report-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="weekly-report-title">Laporan Mingguan Shopee</h2>
+          <button id="weekly-report-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
+        </div>
+        <p id="weekly-report-status" class="import-status">Memuat laporan...</p>
+        <div id="weekly-report-body" class="weekly-report-body"></div>
+        <div class="modal-actions weekly-report-actions">
+          <button id="weekly-report-csv" type="button" class="button button-ghost">Download CSV</button>
+          <button id="weekly-report-print" type="button" class="button button-ghost">Cetak PDF</button>
+          <button id="weekly-report-telegram" type="button" class="button button-primary">Kirim Telegram</button>
+        </div>
+      </section>
+    </div>
     <div id="return-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="return-detail-title" hidden>
       <section class="modal-card modal-card-wide">
         <div class="modal-header">

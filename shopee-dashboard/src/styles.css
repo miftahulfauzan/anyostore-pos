@@ -870,3 +870,32 @@ html[data-theme="dark"] .review-card p, html[data-theme="dark"] .result-card p {
   .nav-item, .nav-action { min-height: 40px; }
   .boost-product-list { max-height: 300px; }
 }
+
+/* Onboarding checklist */
+.onboarding-panel { margin-bottom: 20px; }
+.onboarding-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.onboarding-item { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: #fbfcfe; font-size: 11.5px; }
+.onboarding-item.done { opacity: 0.75; background: var(--ok-soft); border-color: transparent; }
+.onboarding-item input { width: auto; }
+.onboarding-item span { flex: 1; }
+
+/* Snapshot alerts */
+.snapshot-panel { margin-bottom: 16px; }
+.snapshot-alerts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.snapshot-alert-chip { border: 1px solid var(--danger); color: var(--danger); background: var(--danger-soft); border-radius: 99px; padding: 4px 10px; font-size: 10.5px; }
+
+/* Chat toolbar & quick reply categories */
+.chat-toolbar .search-input { flex: 1 1 100%; min-width: 0; }
+.quick-reply-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; }
+.quick-reply-group-label { font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); min-width: 58px; }
+
+/* Payload & weekly report */
+.payload-pre { background: var(--canvas); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 11px; white-space: pre-wrap; overflow: auto; max-height: 360px; margin: 0; }
+.weekly-report-body h3 { font-size: 13px; margin: 14px 0 6px; }
+.weekly-report-body .finance-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 10px; }
+@media print {
+  body.print-report .app-shell, body.print-report .modal-backdrop:not(.printable), body.print-report .global-search { display: none !important; }
+  body.print-report .modal-backdrop.printable { display: grid !important; position: static; background: #fff; padding: 0; }
+  body.print-report .modal-backdrop.printable .modal-card { box-shadow: none; border: 0; max-height: none; width: 100%; max-width: none; }
+  body.print-report .weekly-report-actions, body.print-report .modal-close { display: none !important; }
+}
