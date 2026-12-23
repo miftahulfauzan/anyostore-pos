@@ -49,11 +49,25 @@ export function createShopeeClient(config = {}) {
   const partnerId = String(config.partnerId || requiredEnv('SHOPEE_PARTNER_ID'));
   const partnerKey = config.partnerKey || requiredEnv('SHOPEE_PARTNER_KEY');
   const accessToken = config.accessToken || process.env.SHOPEE_ACCESS_TOKEN;
-  const shopId = String(config.shopId || process.env.SHOPEE_SHOP_ID || '');
+  const shopId = String(config.shopId || (config.authMode === 'user' ? '' : (process.env.SHOPEE_SHOP_ID || '')));
+  const userId = String(config.userId || '');
+  const authMode = config.authMode === 'user' ? 'user' : 'shop';
 
   function signedQuery(path, extra = {}) {
-    if (!accessToken || !shopId) throw new Error('Shopee belum terhubung. Jalankan otorisasi toko terlebih dahulu.');
+    if (!accessToken) throw new Error('Shopee belum terhubung. Jalankan otorisasi terlebih dahulu.');
     const timestamp = Math.floor(Date.now() / 1000);
+    if (authMode === 'user') {
+      if (!userId) throw new Error('user_id Shopee belum tersimpan. Otorisasi ulang toko untuk akses User API.');
+      return {
+        partner_id: partnerId,
+        timestamp,
+        access_token: accessToken,
+        user_id: userId,
+        sign: createSignature({ partnerId, path, timestamp, accessToken, shopId: userId, partnerKey }),
+        ...extra,
+      };
+    }
+    if (!shopId) throw new Error('Shopee belum terhubung. Jalankan otorisasi toko terlebih dahulu.');
     return { partner_id: partnerId, timestamp, access_token: accessToken, shop_id: shopId, sign: createSignature({ partnerId, path, timestamp, accessToken, shopId, partnerKey }), ...extra };
   }
 
@@ -509,23 +523,34 @@ export function createShopeeClient(config = {}) {
         body: { item_id: Number(itemId), item_name: String(itemName || '').trim().slice(0, 120) },
       });
     },
-    async getVideoPerformanceList({ startDate, endDate, pageNo = 1, pageSize = 20 }) {
+    async getVideoPerformanceList({ periodType = 'Last7d', endDate, pageNo = 1, pageSize = 20, orderBy = 'Views', sort = 'desc', caption } = {}) {
       return requestJson('/api/v2/video/get_video_performance_list', {
         query: signedQuery('/api/v2/video/get_video_performance_list', {
-          start_date: startDate,
+          period_type: periodType,
           end_date: endDate,
+          order_by: orderBy,
+          sort,
           page_no: pageNo,
-          page_size: pageSize,
+          page_size: Math.min(20, Math.max(1, Number(pageSize) || 20)),
+          ...(caption ? { caption } : {}),
         }),
       });
     },
-    async getAffiliatePerformance({ startDate, endDate, pageNo = 1, pageSize = 50 }) {
-      return requestJson('/api/v2/ams/get_performance_data', {
-        query: signedQuery('/api/v2/ams/get_performance_data', {
+    async getAmsPerformanceUpdateTime() {
+      return requestJson('/api/v2/ams/get_performance_data_update_time', {
+        query: signedQuery('/api/v2/ams/get_performance_data_update_time', { marker_type: 'AmsMarker' }),
+      });
+    },
+    async getAffiliatePerformance({ periodType = 'Last7d', startDate, endDate, pageNo = 1, pageSize = 20, orderType = 'ConfirmedOrder', channel = 'AllChannel' } = {}) {
+      return requestJson('/api/v2/ams/get_affiliate_performance', {
+        query: signedQuery('/api/v2/ams/get_affiliate_performance', {
+          period_type: periodType,
           start_date: startDate,
           end_date: endDate,
           page_no: pageNo,
-          page_size: pageSize,
+          page_size: Math.min(20, Math.max(1, Number(pageSize) || 20)),
+          order_type: orderType,
+          channel,
         }),
       });
     },

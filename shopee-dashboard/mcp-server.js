@@ -452,7 +452,282 @@ const TOOLS = [
     description: 'Akhiri satu Paket Diskon.',
     inputSchema: { type: 'object', properties: { bundle_deal_id: { type: 'integer' } }, required: ['bundle_deal_id'], additionalProperties: false },
   },
+  {
+    name: 'tiktok_shop_status',
+    description: 'Cek status konfigurasi, koneksi, dan toko TikTok Shop yang terhubung (termasuk link otorisasi).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'tiktok_shops',
+    description: 'Ambil daftar toko TikTok Shop yang sudah diotorisasi beserta shop_id, shop_cipher, region, dan toko aktif.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'tiktok_shop_select',
+    description: 'Pilih toko TikTok Shop aktif yang dipakai untuk panggilan API berikutnya.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        shop_id: { type: 'string', description: 'ID toko TikTok Shop dari tool tiktok_shops.' },
+      },
+      required: ['shop_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_shop_overview',
+    description: 'Ambil ringkasan toko TikTok Shop aktif: daftar order dan produk terbaru (default 7 hari terakhir).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (opsional, default 7 hari lalu, WIB).' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (opsional, default hari ini, WIB).' },
+        page_size: { type: 'integer', description: 'Jumlah order per halaman (1-100).' },
+        product_page_size: { type: 'integer', description: 'Jumlah produk per halaman (1-100).' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_orders_list',
+    description: 'Ambil daftar pesanan TikTok Shop (filter tanggal, status, pagination).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (WIB).' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (WIB).' },
+        status: {
+          type: 'string',
+          description: 'Status order: UNPAID, ON_HOLD, AWAITING_SHIPMENT, PARTIALLY_SHIPPING, AWAITING_COLLECTION, IN_TRANSIT, DELIVERED, COMPLETED, CANCELLED.',
+        },
+        page_size: { type: 'integer', description: 'Jumlah hasil per halaman (1-100).' },
+        page_token: { type: 'string', description: 'Token halaman berikutnya dari respons sebelumnya.' },
+        sort_field: { type: 'string', enum: ['create_time', 'update_time'] },
+        sort_order: { type: 'string', enum: ['ASC', 'DESC'] },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_order_detail',
+    description: 'Ambil detail satu atau beberapa pesanan TikTok Shop (maks 50 ID, pisahkan koma).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order_id: { type: 'string', description: 'ID order TikTok Shop.' },
+        ids: { type: 'string', description: 'Beberapa ID order dipisahkan koma (maks 50).' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_products_list',
+    description: 'Ambil daftar produk TikTok Shop (filter status dan kata kunci).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        keyword: { type: 'string', description: 'Cari berdasarkan judul produk.' },
+        status: {
+          type: 'string',
+          description: 'Status produk: ALL, DRAFT, PENDING, FAILED, ACTIVATE, SELLER_DEACTIVATED, PLATFORM_DEACTIVATED, FREEZE, DELETED, SCHEDULED.',
+        },
+        page_size: { type: 'integer', description: 'Jumlah hasil per halaman (1-100).' },
+        page_token: { type: 'string', description: 'Token halaman berikutnya.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_product_detail',
+    description: 'Ambil detail produk TikTok Shop by product_id (SKU, harga, stok, status).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_id: { type: 'string', description: 'ID produk TikTok Shop.' },
+        locale: { type: 'string', description: 'Opsional locale, mis. id-ID.' },
+      },
+      required: ['product_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_product_update_stock',
+    description: 'Update stok SKU produk TikTok Shop. skus adalah array {id, inventory:[{warehouse_id, quantity}]} sesuai format Update Inventory API.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_id: { type: 'string', description: 'ID produk TikTok Shop.' },
+        skus: {
+          type: 'array',
+          description: 'Array SKU: [{ id: "sku_id", inventory: [{ warehouse_id: "wh_id", quantity: 10 }] }].',
+          items: { type: 'object' },
+        },
+      },
+      required: ['product_id', 'skus'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_product_update_price',
+    description: 'Update harga SKU produk TikTok Shop. skus adalah array {id, price:{amount, currency}} sesuai format Update Price API.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_id: { type: 'string', description: 'ID produk TikTok Shop.' },
+        skus: {
+          type: 'array',
+          description: 'Array SKU: [{ id: "sku_id", price: { amount: "199000", currency: "IDR" } }].',
+          items: { type: 'object' },
+        },
+      },
+      required: ['product_id', 'skus'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_returns_list',
+    description: 'Ambil daftar retur/refund TikTok Shop.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (WIB).' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (WIB).' },
+        status: {
+          type: 'string',
+          description: 'Status retur (boleh dipisah koma): RETURN_OR_REFUND_REQUEST_PENDING, REFUND_OR_RETURN_REQUEST_REJECT, AWAITING_BUYER_SHIP, BUYER_SHIPPED_ITEM, REJECT_RECEIVE_PACKAGE, RETURN_OR_REFUND_REQUEST_SUCCESS, RETURN_OR_REFUND_REQUEST_CANCEL, RETURN_OR_REFUND_REQUEST_COMPLETE, AWAITING_BUYER_RESPONSE.',
+        },
+        page_size: { type: 'integer', description: 'Jumlah hasil per halaman (10-50).' },
+        page_token: { type: 'string', description: 'Token halaman berikutnya.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_finance_statements',
+    description: 'Ambil statement keuangan/settlement TikTok Shop untuk rentang tanggal.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (WIB).' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (WIB).' },
+        payment_status: { type: 'string', enum: ['PENDING', 'PAID', 'FAILED', 'PROCESSING'] },
+        page_size: { type: 'integer', description: 'Jumlah hasil per halaman (1-100).' },
+        page_token: { type: 'string', description: 'Token halaman berikutnya.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_pos_sync_status',
+    description: 'Cek status sinkronisasi terakhir antara produk/stok POS dan TikTok Shop.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'tiktok_pos_preview',
+    description: 'Preview pencocokan produk POS dengan produk TikTok Shop (berdasarkan tiktok_url, SKU, SKU varian, atau judul) tanpa mengubah data.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        posUrl: { type: 'string', description: 'URL POS, default https://anyostore.id.' },
+        email: { type: 'string', description: 'Email/username akun owner/admin POS.' },
+        password: { type: 'string', description: 'Password akun POS.' },
+      },
+      required: ['email', 'password'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_pos_sync',
+    description: 'Sinkronkan produk, harga, dan stok dari POS ke TikTok Shop untuk toko TikTok Shop aktif. Produk dicocokkan lewat tiktok_url, SKU produk/varian, atau judul yang sama.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        posUrl: { type: 'string', description: 'URL POS, default https://anyostore.id.' },
+        email: { type: 'string', description: 'Email/username akun owner/admin POS.' },
+        password: { type: 'string', description: 'Password akun POS.' },
+        price: { type: 'boolean', description: 'Sinkronkan harga POS ke SKU TikTok (default true).' },
+        stock: { type: 'boolean', description: 'Sinkronkan stok POS ke SKU TikTok (default true).' },
+      },
+      required: ['email', 'password'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_pos_orders_preview',
+    description: 'Preview pesanan TikTok Shop yang akan ditarik menjadi transaksi POS (mencocokkan item pesanan ke SKU POS, tanpa menulis data).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        posUrl: { type: 'string', description: 'URL POS, default https://anyostore.id.' },
+        email: { type: 'string', description: 'Email/username akun owner/admin POS.' },
+        password: { type: 'string', description: 'Password akun POS.' },
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (WIB), default 7 hari terakhir.' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (WIB), default hari ini.' },
+        warehouse_id: { type: 'integer', description: 'Opsional ID gudang POS tujuan; default gudang utama.' },
+      },
+      required: ['email', 'password'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_pos_orders_sync',
+    description: 'Tarik pesanan TikTok Shop (yang sudah dibayar) menjadi transaksi penjualan di POS secara idempoten. Item dicocokkan lewat SKU varian/produk atau nama produk.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        posUrl: { type: 'string', description: 'URL POS, default https://anyostore.id.' },
+        email: { type: 'string', description: 'Email/username akun owner/admin POS.' },
+        password: { type: 'string', description: 'Password akun POS.' },
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (WIB), default 7 hari terakhir.' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (WIB), default hari ini.' },
+        warehouse_id: { type: 'integer', description: 'Opsional ID gudang POS tujuan; default gudang utama.' },
+      },
+      required: ['email', 'password'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_pos_returns_preview',
+    description: 'Preview retur TikTok Shop yang berhasil/complete dan akan dicatat sebagai retur di POS (tanpa menulis data). Order TikTok harus sudah ditarik ke POS.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        posUrl: { type: 'string', description: 'URL POS, default https://anyostore.id.' },
+        email: { type: 'string', description: 'Email/username akun owner/admin POS.' },
+        password: { type: 'string', description: 'Password akun POS.' },
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (WIB), default 7 hari terakhir.' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (WIB), default hari ini.' },
+      },
+      required: ['email', 'password'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'tiktok_pos_returns_sync',
+    description: 'Catat retur TikTok Shop yang berhasil/complete menjadi retur stok di POS (approved). Order TikTok terkait harus sudah ditarik ke POS.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        posUrl: { type: 'string', description: 'URL POS, default https://anyostore.id.' },
+        email: { type: 'string', description: 'Email/username akun owner/admin POS.' },
+        password: { type: 'string', description: 'Password akun POS.' },
+        start_date: { type: 'string', description: 'Tanggal mulai YYYY-MM-DD (WIB), default 7 hari terakhir.' },
+        end_date: { type: 'string', description: 'Tanggal akhir YYYY-MM-DD (WIB), default hari ini.' },
+      },
+      required: ['email', 'password'],
+      additionalProperties: false,
+    },
+  },
 ];
+
+function buildTikTokQuery(args, keys) {
+  const params = new URLSearchParams();
+  for (const key of keys) {
+    if (args[key] !== undefined && args[key] !== null && args[key] !== '') params.set(key, String(args[key]));
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
 
 let sessionCookie = '';
 
@@ -710,6 +985,79 @@ export function createDashboardClient({ baseUrl = BASE_URL, username = USERNAME,
       }
       if (name === 'shopee_bundle_end') {
         return request('/api/bundle/end', { method: 'POST', body: args });
+      }
+      if (name === 'tiktok_shop_status') return request('/api/tiktok/status');
+      if (name === 'tiktok_shops') return request('/api/tiktok/shops');
+      if (name === 'tiktok_shop_select') return request('/api/tiktok/shops/select', { method: 'POST', body: { shop_id: args.shop_id } });
+      if (name === 'tiktok_shop_overview') {
+        return request(`/api/tiktok/shop/overview${buildTikTokQuery(args, ['start_date', 'end_date', 'page_size', 'product_page_size'])}`);
+      }
+      if (name === 'tiktok_orders_list') {
+        return request(`/api/tiktok/orders/list${buildTikTokQuery(args, ['start_date', 'end_date', 'status', 'page_size', 'page_token', 'sort_field', 'sort_order'])}`);
+      }
+      if (name === 'tiktok_order_detail') {
+        return request(`/api/tiktok/orders/detail${buildTikTokQuery(args, ['ids', 'order_id'])}`);
+      }
+      if (name === 'tiktok_products_list') {
+        return request(`/api/tiktok/products/list${buildTikTokQuery(args, ['keyword', 'status', 'page_size', 'page_token'])}`);
+      }
+      if (name === 'tiktok_product_detail') {
+        return request(`/api/tiktok/products/detail${buildTikTokQuery(args, ['product_id', 'locale'])}`);
+      }
+      if (name === 'tiktok_product_update_stock') {
+        return request('/api/tiktok/products/stock', { method: 'POST', body: { product_id: args.product_id, skus: args.skus } });
+      }
+      if (name === 'tiktok_product_update_price') {
+        return request('/api/tiktok/products/price', { method: 'POST', body: { product_id: args.product_id, skus: args.skus } });
+      }
+      if (name === 'tiktok_returns_list') {
+        return request(`/api/tiktok/returns/list${buildTikTokQuery(args, ['start_date', 'end_date', 'status', 'page_size', 'page_token'])}`);
+      }
+      if (name === 'tiktok_finance_statements') {
+        return request(`/api/tiktok/finance/statements${buildTikTokQuery(args, ['start_date', 'end_date', 'payment_status', 'page_size', 'page_token'])}`);
+      }
+      if (name === 'tiktok_pos_sync_status') {
+        return request('/api/tiktok/pos/status');
+      }
+      if (name === 'tiktok_pos_preview') {
+        return request('/api/tiktok/pos/preview', {
+          method: 'POST',
+          body: { posUrl: args.posUrl, email: args.email, password: args.password },
+        });
+      }
+      if (name === 'tiktok_pos_sync') {
+        return request('/api/tiktok/pos/sync', {
+          method: 'POST',
+          body: { posUrl: args.posUrl, email: args.email, password: args.password, price: args.price, stock: args.stock },
+        });
+      }
+      if (name === 'tiktok_pos_orders_preview') {
+        return request('/api/tiktok/pos/orders/preview', {
+          method: 'POST',
+          body: {
+            posUrl: args.posUrl, email: args.email, password: args.password,
+            start_date: args.start_date, end_date: args.end_date, warehouse_id: args.warehouse_id,
+          },
+        });
+      }
+      if (name === 'tiktok_pos_orders_sync') {
+        return request('/api/tiktok/pos/orders/sync', {
+          method: 'POST',
+          body: {
+            posUrl: args.posUrl, email: args.email, password: args.password,
+            start_date: args.start_date, end_date: args.end_date, warehouse_id: args.warehouse_id,
+          },
+        });
+      }
+      if (name === 'tiktok_pos_returns_preview' || name === 'tiktok_pos_returns_sync') {
+        const suffix = name === 'tiktok_pos_returns_sync' ? 'sync' : 'preview';
+        return request(`/api/tiktok/pos/returns/${suffix}`, {
+          method: 'POST',
+          body: {
+            posUrl: args.posUrl, email: args.email, password: args.password,
+            start_date: args.start_date, end_date: args.end_date,
+          },
+        });
       }
       throw new Error(`Tool tidak dikenal: ${name}`);
     },

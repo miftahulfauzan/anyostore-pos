@@ -19,6 +19,7 @@ function normalizeShopEntry(entry, fallbackShopId = '') {
   return {
     shopId,
     shopName: typeof entry.shopName === 'string' ? entry.shopName : '',
+    userId: typeof entry.userId === 'string' || typeof entry.userId === 'number' ? String(entry.userId) : '',
     accessToken: entry.accessToken,
     refreshToken: entry.refreshToken,
     expiresAt: entry.expiresAt,

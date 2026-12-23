@@ -1090,6 +1090,7 @@ const VIEW_META = {
   ads: { title: 'Iklan & ROAS', subtitle: 'Pantau biaya iklan, GMV, ROAS, BEP ROAS, dan ACOS.' },
   affiliate: { title: 'Shopee Affiliate', subtitle: 'Pantau performa kreator affiliate, order, GMV, dan komisi.' },
   video: { title: 'Shopee Video', subtitle: 'Pantau penayangan, likes, order, dan GMV dari Shopee Video.' },
+  tiktok: { title: 'TikTok Shop', subtitle: 'Hubungkan toko TikTok Shop, pilih toko aktif, dan pantau pesanan serta produk.' },
   health: { title: 'Kesehatan & Ulasan', subtitle: 'Pantau metrik kesehatan toko, retur, dan ulasan pembeli.' },
   products: { title: 'Produk & HPP', subtitle: 'Kelola harga modal (HPP), stok Shopee vs POS, dan estimasi laba per produk.' },
   titles: { title: 'Judul & Keyword', subtitle: 'Import keyword pencarian dan optimalkan judul produk.' },
@@ -4060,6 +4061,40 @@ $('#weekly-report-telegram').addEventListener('click', async () => {
   }
 });
 
+/* Integration status */
+async function loadIntegrationStatus() {
+  const statusEl = $('#integration-status-text');
+  const listEl = $('#integration-status-list');
+  if (statusEl) statusEl.textContent = 'Mengecek Ads, Video, dan AMS API...';
+  try {
+    const res = await fetch('/api/integrations/status');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal mengecek status integrasi.');
+    if (statusEl) statusEl.textContent = `Toko ${data.shopName} (${data.shopId}) · user_id tersimpan: ${data.userIdStored ? 'ya' : 'belum'}.`;
+    if (listEl) {
+      const cards = [
+        ['Ads Open API', data.ads],
+        ['Video Open API', data.video],
+        ['AMS / Affiliate Open API', data.ams],
+      ];
+      listEl.innerHTML = cards.map(([label, info]) => `<article class="integration-card">
+        <div><strong>${escapeHtml(label)}</strong><small>${escapeHtml(info?.ok ? (info.latestDate ? `Tersambung · data terakhir ${info.latestDate}` : 'Tersambung') : (info?.error || 'Gagal'))}</small></div>
+        <span class="priority ${info?.ok ? 'priority-rendah' : 'priority-tinggi'}">${info?.ok ? 'OK' : 'Perlu tindakan'}</span>
+      </article>`).join('');
+    }
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error.message || 'Gagal mengecek status integrasi.';
+    if (listEl) listEl.innerHTML = '';
+  }
+}
+$('#integration-status-button').addEventListener('click', () => {
+  $('#integration-modal').hidden = false;
+  loadIntegrationStatus();
+});
+$('#integration-check-button').addEventListener('click', loadIntegrationStatus);
+$('#integration-modal-close').addEventListener('click', () => { $('#integration-modal').hidden = true; });
+$('#integration-modal').addEventListener('click', (event) => { if (event.target === $('#integration-modal')) $('#integration-modal').hidden = true; });
+
 function setActiveView(view) {
   const target = VIEW_META[view] ? view : 'overview';
   document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
@@ -4072,6 +4107,7 @@ function setActiveView(view) {
   $('#page-title').textContent = VIEW_META[target].title;
   $('#page-subtitle').textContent = VIEW_META[target].subtitle;
   state.currentView = target;
+  window.dispatchEvent(new CustomEvent('pos-view-change', { detail: target }));
   if (!state.connected) return;
   if (target === 'tasks') renderTaskCenter();
   if (target === 'inbox') ensureInboxLoaded();
@@ -4161,7 +4197,8 @@ document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
 
 loadQuickReplies();
 applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'auto');
-setActiveView('overview');
+const initialHashView = (location.hash || '').replace(/^#/, '').split('?')[0];
+setActiveView(VIEW_META[initialHashView] ? initialHashView : 'overview');
 
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
 

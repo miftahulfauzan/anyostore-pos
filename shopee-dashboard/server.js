@@ -10,6 +10,7 @@ import { createSessionAuth } from './src/session-auth.js';
 import { loadTokenState, saveTokenState } from './src/token-store.js';
 import { buildStoreAudit } from './src/recommendations.js';
 import { evaluateUnpaidFollowup, isWithinFollowupWindow, jakartaHour } from './src/unpaid-followup.js';
+import { createTikTokService } from './src/tiktok-service.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -40,6 +41,14 @@ const sessionAuth = await createSessionAuth({
   password: process.env.SHOPEE_DASHBOARD_PASSWORD,
   secret: process.env.SHOPEE_SESSION_SECRET,
   authFilePath,
+});
+const tiktokService = await createTikTokService({
+  env: process.env,
+  dataDir,
+  appOrigin,
+  json,
+  readJsonBody,
+  hasSameOrigin,
 });
 const oauthCookieName = 'shopee_oauth_nonce';
 const failedLoginAttempts = new Map();
@@ -172,6 +181,11 @@ function clientFor(shop) {
   return createShopeeClient({ accessToken: shop.accessToken, shopId: shop.shopId });
 }
 
+function userClientFor(shop) {
+  if (!shop?.userId) throw new Error('user_id Shopee belum tersimpan. Otorisasi ulang toko lewat tombol "+ Tambah toko" agar akses Video/User API aktif.');
+  return createShopeeClient({ accessToken: shop.accessToken, userId: shop.userId, authMode: 'user' });
+}
+
 async function ensureValidToken(shopId) {
   const shop = tokenState.shops?.[shopId];
   if (!shop?.accessToken || !shop?.shopId) return null;
@@ -185,6 +199,7 @@ async function ensureValidToken(shopId) {
     shop.accessToken = refreshed.access_token;
     shop.refreshToken = refreshed.refresh_token || shop.refreshToken;
     shop.expiresAt = Date.now() + Number(refreshed.expire_in || 4 * 60 * 60) * 1000;
+    if (refreshed.user_id) shop.userId = String(refreshed.user_id);
     await saveTokenState({ ...tokenStore, state: tokenState });
   }
   return shop;
@@ -412,9 +427,11 @@ async function routeApi(req, res, url) {
       const shopInfo = await createShopeeClient({ accessToken: payload.access_token, shopId: shopKey }).getShopInfo();
       shopName = shopInfo?.shop_name || shopInfo?.response?.shop_name || shopName;
     } catch { /* nama toko opsional jika endpoint belum diizinkan */ }
+    const authorizedUserId = payload.user_id || payload.userid || tokenState.shops?.[shopKey]?.userId || '';
     tokenState.shops[shopKey] = {
       shopId: shopKey,
       shopName,
+      userId: authorizedUserId ? String(authorizedUserId) : '',
       accessToken: payload.access_token,
       refreshToken: payload.refresh_token,
       expiresAt: Date.now() + Number(payload.expire_in || 4 * 60 * 60) * 1000,
@@ -425,6 +442,7 @@ async function routeApi(req, res, url) {
     res.writeHead(302, { location: `${appOrigin}/#overview?connected=1` });
     return res.end();
   }
+  if (await tiktokService.handlePublicRoute(req, res, url)) return;
 
   const session = sessionAuth.getSession(req);
   if (!session) return json(res, 401, { error: 'Silakan masuk untuk melanjutkan.' });
@@ -434,6 +452,7 @@ async function routeApi(req, res, url) {
       await dataStore.appendAuditLog({ actor: session.username, action, target, detail });
     } catch { /* audit log tidak boleh menggagalkan aksi utama */ }
   }
+  if (await tiktokService.handleRoute(req, res, url, { session, writeAudit })) return;
   if (url.pathname === '/api/auth/change-password') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Metode tidak diizinkan.' });
     if (!hasSameOrigin(req)) return json(res, 403, { error: 'Permintaan tidak diizinkan.' });
@@ -646,31 +665,43 @@ async function routeApi(req, res, url) {
     if (!allIds.length) return json(res, 400, { error: 'Toko belum terhubung.' });
     const targetIds = tokenState.activeShopId === 'all' ? allIds : [tokenState.activeShopId || allIds[0]];
     const now = Date.now();
-    const fmt = (ms) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
-    const startDate = fmt(now - 7 * 86400_000);
-    const endDate = fmt(now);
     const synced = [];
     for (const id of targetIds) {
       const shop = await ensureValidToken(id);
       if (!shop) continue;
       try {
-        const resAff = await clientFor(shop).getAffiliatePerformance({ startDate, endDate });
-        const list = resAff?.response?.list || resAff?.response?.records || resAff?.response || [];
-        if (Array.isArray(list)) {
-          for (const row of list) {
-            const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || '')) ? row.date : endDate;
-            synced.push({
-              shopId: shop.shopId,
-              date: isoDate,
-              name: String(row.affiliate_name || row.item_name || row.name || 'Shopee Affiliate').trim(),
-              orders: Math.round(Number(row.orders || row.order_count || 0)),
-              gmv: Math.round(Number(row.gmv || row.sales || 0)),
-              commission: Math.round(Number(row.commission || row.estimated_commission || 0)),
-            });
+        const shopClient = clientFor(shop);
+        let latestDate = '';
+        try {
+          const updateInfo = await shopClient.getAmsPerformanceUpdateTime();
+          latestDate = String(updateInfo?.response?.last_report_date || updateInfo?.response?.latest_data_date || '').replace(/[^0-9-]/g, '');
+        } catch { /* pakai tanggal kemarin jika marker gagal */ }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(latestDate)) {
+          const yesterday = new Date(now + 7 * 3600_000 - 86400_000).toISOString().slice(0, 10);
+          latestDate = yesterday;
+        }
+        const endMs = new Date(`${latestDate}T00:00:00Z`).getTime();
+        const startDate = new Date(endMs - 6 * 86400_000).toISOString().slice(0, 10);
+        const endDate = latestDate;
+        for (let pageNo = 1; pageNo <= 5; pageNo++) {
+          const resAff = await shopClient.getAffiliatePerformance({ periodType: 'Last7d', startDate, endDate, pageNo, pageSize: 20 });
+          const list = resAff?.response?.list || resAff?.response?.records || [];
+          if (Array.isArray(list)) {
+            for (const row of list) {
+              synced.push({
+                shopId: shop.shopId,
+                date: endDate,
+                name: String(row.affiliate_name || row.affiliate_username || row.item_name || row.name || 'Shopee Affiliate').trim(),
+                orders: Math.round(Number(row.orders || row.order_count || 0)),
+                gmv: Math.round(Number(row.sales || row.gmv || 0)),
+                commission: Math.round(Number(row.est_commission || row.commission || row.estimated_commission || 0)),
+              });
+            }
           }
+          if (!resAff?.response?.has_more) break;
         }
       } catch (err) {
-        return json(res, 502, { error: `Shopee Affiliate API belum aktif untuk token toko ini (${err.message}). Gunakan form atau Import CSV Affiliate.` });
+        return json(res, 502, { error: `Shopee AMS/Affiliate API gagal (${err.message}). Pastikan aplikasi bertipe Affiliate Marketing Solution Management dan scope AMS aktif.` });
       }
     }
     const current = await dataStore.loadAffiliates();
@@ -701,32 +732,31 @@ async function routeApi(req, res, url) {
     const targetIds = tokenState.activeShopId === 'all' ? allIds : [tokenState.activeShopId || allIds[0]];
     const now = Date.now();
     const fmt = (ms) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
-    const startDate = fmt(now - 7 * 86400_000);
-    const endDate = fmt(now);
+    const endDate = fmt(now - 86400_000);
     const synced = [];
     for (const id of targetIds) {
       const shop = await ensureValidToken(id);
       if (!shop) continue;
       try {
-        const resVid = await clientFor(shop).getVideoPerformanceList({ startDate, endDate });
-        const list = resVid?.response?.video_list || resVid?.response?.list || resVid?.response || [];
+        const resVid = await userClientFor(shop).getVideoPerformanceList({ periodType: 'Last7d', endDate, pageNo: 1, pageSize: 20, orderBy: 'Views', sort: 'desc' });
+        const list = resVid?.response?.list || resVid?.response?.video_list || resVid?.response || [];
         if (Array.isArray(list)) {
           for (const row of list) {
             const rawDate = row.create_time ? fmt(Number(row.create_time) * 1000) : endDate;
             synced.push({
               shopId: shop.shopId,
-              videoId: String(row.video_id || ''),
+              videoId: String(row.video_id || row.id || ''),
               date: rawDate,
               title: String(row.caption || row.title || row.video_id || 'Video Shopee').trim(),
               views: Math.round(Number(row.views || row.view_count || 0)),
               likes: Math.round(Number(row.likes || row.like_count || 0)),
-              orders: Math.round(Number(row.orders || row.order_count || 0)),
-              gmv: Math.round(Number(row.gmv || row.sales || 0)),
+              orders: Math.round(Number(row.placed_orders || row.orders || row.order_count || 0)),
+              gmv: Math.round(Number(row.placed_sales || row.gmv || row.sales || 0)),
             });
           }
         }
       } catch (err) {
-        return json(res, 502, { error: `Shopee Video API membutuhkan otorisasi User atau belum aktif (${err.message}). Gunakan form atau Import CSV Video.` });
+        return json(res, 502, { error: `Shopee Video API gagal (${err.message}). Pastikan user_id tersimpan (otorisasi ulang) dan aplikasi bertipe Shopee Video Management.` });
       }
     }
     const current = await dataStore.loadVideos();
@@ -1060,6 +1090,53 @@ async function routeApi(req, res, url) {
     } catch (error) {
       return json(res, 502, { error: error.message || 'Gagal menjalankan boost produk.' });
     }
+  }
+  if (url.pathname === '/api/integrations/status') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya Owner yang dapat mengecek integrasi API.' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(tokenState.activeShopId !== 'all' ? (tokenState.activeShopId || allIds[0]) : allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shopClient = clientFor(shop);
+    const result = {
+      shopId: shop.shopId,
+      shopName: shop.shopName || `Toko ${shop.shopId}`,
+      userIdStored: Boolean(shop.userId),
+      ads: { ok: false, error: '' },
+      video: { ok: false, error: '' },
+      ams: { ok: false, error: '' },
+    };
+    try {
+      await shopClient.getAdsTotalBalance();
+      result.ads = { ok: true, error: '' };
+    } catch (error) {
+      result.ads = { ok: false, error: error.message || 'Gagal memanggil Ads API' };
+    }
+    try {
+      const endDate = new Date(Date.now() + 7 * 3600_000 - 86400_000).toISOString().slice(0, 10);
+      await userClientFor(shop).getVideoPerformanceList({ periodType: 'Last7d', endDate, pageNo: 1, pageSize: 1 });
+      result.video = { ok: true, error: '' };
+    } catch (error) {
+      result.video = { ok: false, error: error.message || 'Gagal memanggil Video API' };
+    }
+    try {
+      const updateInfo = await shopClient.getAmsPerformanceUpdateTime();
+      const latestDate = String(updateInfo?.response?.last_report_date || '').slice(0, 10);
+      result.ams = { ok: true, error: '', latestDate };
+      try {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(latestDate)) {
+          const endMs = new Date(`${latestDate}T00:00:00Z`).getTime();
+          const startDate = new Date(endMs - 6 * 86400_000).toISOString().slice(0, 10);
+          await shopClient.getAffiliatePerformance({ periodType: 'Last7d', startDate, endDate: latestDate, pageNo: 1, pageSize: 1 });
+        }
+      } catch (perfError) {
+        result.ams = { ok: false, error: perfError.message || 'AMS performance gagal', latestDate };
+      }
+    } catch (error) {
+      result.ams = { ok: false, error: error.message || 'Gagal memanggil AMS API' };
+    }
+    return json(res, 200, result);
   }
   if (url.pathname === '/api/reports/weekly') {
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });

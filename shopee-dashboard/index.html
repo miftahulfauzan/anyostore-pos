@@ -53,6 +53,7 @@
           <a class="nav-item owner-only" href="#health" data-view="health">Kesehatan &amp; Ulasan</a>
           <a class="nav-item owner-only" href="#affiliate" data-view="affiliate">Shopee Affiliate</a>
           <a class="nav-item owner-only" href="#video" data-view="video">Shopee Video</a>
+          <a class="nav-item owner-only" href="#tiktok" data-view="tiktok">TikTok Shop</a>
           <p class="nav-group-label">Katalog</p>
           <a class="nav-item" href="#products" data-view="products">Produk &amp; HPP</a>
           <a class="nav-item" href="#titles" data-view="titles">Judul &amp; Keyword</a>
@@ -64,6 +65,7 @@
           <button id="audit-log-button" type="button" class="nav-action owner-only">Audit log</button>
           <button id="backup-button" type="button" class="nav-action owner-only">Backup data</button>
           <button id="weekly-report-button" type="button" class="nav-action owner-only">Laporan mingguan</button>
+          <button id="integration-status-button" type="button" class="nav-action owner-only">Status Integrasi API</button>
           <button id="install-app-button" type="button" class="nav-action" hidden>Install aplikasi</button>
           <button id="theme-toggle-button" type="button" class="nav-action">Mode gelap</button>
           <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
@@ -723,6 +725,71 @@
           </div>
         </section>
 
+        <section id="tiktok" class="section-block owner-only" data-views="tiktok">
+          <div class="section-head">
+            <div>
+              <h2>TikTok Shop</h2>
+              <p class="section-sub">Hubungkan toko TikTok Shop, pilih toko aktif, dan pantau pesanan serta produknya.</p>
+            </div>
+            <div class="section-actions">
+              <button id="tiktok-refresh-button" type="button" class="button button-secondary button-small">Perbarui</button>
+              <a id="tiktok-connect-button" class="button button-primary button-small" href="/api/tiktok/auth/start">Hubungkan TikTok Shop</a>
+              <button id="tiktok-disconnect-button" type="button" class="button button-ghost button-small" hidden>Putuskan</button>
+            </div>
+          </div>
+          <p id="tiktok-status-text" class="empty-state">Memuat status TikTok Shop...</p>
+          <div id="tiktok-shops" class="table-wrap"></div>
+          <section id="tiktok-pos-panel" class="panel" style="margin-top:16px">
+            <h3>Sinkron Produk, Harga &amp; Stok dari POS</h3>
+            <p id="tiktok-pos-status" class="import-status">Memuat status sinkron...</p>
+            <form id="tiktok-pos-form" class="inline-form">
+              <label class="field"><span>URL POS</span><input id="tiktok-pos-url" type="url" value="https://anyostore.id" required /></label>
+              <label class="field"><span>Email / Username POS</span><input id="tiktok-pos-email" type="text" autocomplete="username" required /></label>
+              <label class="field"><span>Password POS</span><input id="tiktok-pos-password" type="password" autocomplete="current-password" required /></label>
+              <label class="checkbox-row"><input id="tiktok-pos-price" type="checkbox" checked /> Sinkron harga</label>
+              <label class="checkbox-row"><input id="tiktok-pos-stock" type="checkbox" checked /> Sinkron stok</label>
+              <div class="inline-actions">
+                <button id="tiktok-pos-preview-button" type="button" class="button button-ghost">Preview pencocokan</button>
+                <button id="tiktok-pos-sync-button" type="submit" class="button button-primary">Sinkron sekarang</button>
+              </div>
+            </form>
+            <p id="tiktok-pos-feedback" class="login-error" role="alert" aria-live="polite" hidden></p>
+            <div id="tiktok-pos-result" class="table-wrap" hidden></div>
+            <hr />
+            <h4>Tarik Pesanan TikTok ke POS</h4>
+            <div class="inline-form">
+              <label class="field"><span>Dari tanggal</span><input id="tiktok-order-start" type="date" /></label>
+              <label class="field"><span>Sampai tanggal</span><input id="tiktok-order-end" type="date" /></label>
+              <div class="inline-actions">
+                <button id="tiktok-orders-preview-button" type="button" class="button button-ghost">Preview pesanan</button>
+                <button id="tiktok-orders-sync-button" type="button" class="button button-primary">Tarik pesanan ke POS</button>
+              </div>
+            </div>
+            <p class="hint">Pesanan berstatus sudah dibayar (ON_HOLD s/d COMPLETED) ditarik sebagai transaksi POS. Default 7 hari terakhir. Item harus cocok dengan SKU/nama produk POS.</p>
+            <p id="tiktok-orders-feedback" class="login-error" role="alert" aria-live="polite" hidden></p>
+            <div id="tiktok-orders-result" class="table-wrap" hidden></div>
+            <hr />
+            <h4>Tarik Retur TikTok ke POS</h4>
+            <p class="hint">Retur berstatus sukses/complete dicatat sebagai retur stok di POS memakai tanggal di atas. Order TikTok harus sudah ditarik ke POS.</p>
+            <div class="inline-actions">
+              <button id="tiktok-returns-preview-button" type="button" class="button button-ghost">Preview retur</button>
+              <button id="tiktok-returns-sync-button" type="button" class="button button-primary">Tarik retur ke POS</button>
+            </div>
+            <p id="tiktok-returns-feedback" class="login-error" role="alert" aria-live="polite" hidden></p>
+            <div id="tiktok-returns-result" class="table-wrap" hidden></div>
+          </section>
+          <div class="operations-grid">
+            <section class="panel">
+              <h3>Pesanan TikTok (7 hari)</h3>
+              <div id="tiktok-orders" class="table-wrap"><p class="empty-state">Belum dimuat.</p></div>
+            </section>
+            <section class="panel">
+              <h3>Produk TikTok</h3>
+              <div id="tiktok-products" class="table-wrap"><p class="empty-state">Belum dimuat.</p></div>
+            </section>
+          </div>
+        </section>
+
         <section id="titles" class="section-block" data-views="titles">
           <div class="panel keywords-panel section-block">
             <div class="panel-heading">
@@ -861,6 +928,21 @@
         </div>
       </section>
     </div>
+    <div id="integration-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="integration-modal-title" hidden>
+      <section class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="integration-modal-title">Status Integrasi Shopee Open Platform</h2>
+          <button id="integration-modal-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
+        </div>
+        <p class="import-status">Cek koneksi Ads, Video, dan AMS (Affiliate). Untuk tugas Open Platform: Ads sudah terintegrasi; Video butuh user_id (otorisasi ulang); AMS butuh app type Affiliate Marketing Solution Management dan scope AMS aktif.</p>
+        <p id="integration-status-text" class="import-status">Memuat status integrasi...</p>
+        <div id="integration-status-list" class="integration-list"></div>
+        <div class="modal-actions">
+          <button id="integration-check-button" type="button" class="button button-secondary">Cek ulang</button>
+          <a class="button button-primary" href="/api/auth/start">Otorisasi ulang Shopee</a>
+        </div>
+      </section>
+    </div>
     <div id="return-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="return-detail-title" hidden>
       <section class="modal-card modal-card-wide">
         <div class="modal-header">
@@ -921,5 +1003,6 @@
     </div>
 
     <script type="module" src="./src/app.js"></script>
+    <script type="module" src="./src/tiktok.js"></script>
   </body>
 </html>

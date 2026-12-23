@@ -899,3 +899,7 @@ html[data-theme="dark"] .review-card p, html[data-theme="dark"] .result-card p {
   body.print-report .modal-backdrop.printable .modal-card { box-shadow: none; border: 0; max-height: none; width: 100%; max-width: none; }
   body.print-report .weekly-report-actions, body.print-report .modal-close { display: none !important; }
 }
+.integration-list { display: grid; gap: 8px; margin: 10px 0; }
+.integration-card { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fbfcfe; }
+.integration-card strong { display: block; font-size: 12.5px; }
+.integration-card small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
