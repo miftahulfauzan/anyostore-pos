@@ -78,14 +78,14 @@ test('header menyembunyikan tombol aksi ke dalam menu di layar sempit', () => {
   assert.match(css, /\.header-actions-menu\s*\{[^}]*display:\s*none;/s);
   assert.match(css, /@media\s*\(max-width:\s*820px\)\s*\{[\s\S]*?\.header-actions-menu\s*\{\s*display:\s*grid;/s);
   assert.match(css, /@media\s*\(max-width:\s*820px\)\s*\{[\s\S]*?\.header-actions\s*>\s*\.header-action-links\s*\{\s*display:\s*none;/s);
-  assert.match(css, /\.header-actions-sheet-panel\s*\{/);
+  assert.match(css, /\.header-actions-popover\s*\{/);
 });
 
-test('sheet aksi halaman ada di AppShell dan bisa ditutup', () => {
+test('popover aksi halaman ada di AppShell dan bisa ditutup', () => {
   const shell = read('components/AppShell.js');
   assert.match(shell, /className="header-actions-menu"/);
-  assert.match(shell, /className="header-actions-sheet"/);
-  assert.match(shell, /aria-modal="true"/);
+  assert.match(shell, /className="header-actions-popover"/);
+  assert.match(shell, /header-actions-popover-backdrop/);
   assert.match(shell, /event\.key === 'Escape'/);
 });
 
@@ -142,7 +142,7 @@ test('POS: kepala katalog ringkas dengan pencarian', () => {
 test('header HP sejajar judul: satu baris, tema pindah ke menu bila ada aksi', () => {
   const shell = read('components/AppShell.js');
   assert.match(shell, /header-actions\$\{actions \? ' has-menu' : ''\}/);
-  assert.match(shell, /header-actions-sheet-theme/);
+  assert.match(shell, /header-actions-popover-util/);
   assert.match(css, /@media \(max-width: 820px\)\s*\{[\s\S]{0,400}?\.app-header\s*\{[^}]*flex-direction:\s*row\s*!important/s);
   assert.match(css, /@media \(max-width: 520px\)\s*\{[\s\S]{0,400}?\.header-actions\.has-menu > \.theme-toggle\s*\{\s*display:\s*none\s*!important/s);
   assert.match(css, /@media \(max-width: 520px\)\s*\{[\s\S]{0,600}?\.header-actions\s*\{[^}]*display:\s*flex\s*!important/s);
@@ -215,12 +215,14 @@ test('sidebar: grup yang dilipat benar-benar menyembunyikan isinya', () => {
   assert.match(css, /\.nav-group:not\(\.nav-group-open\) > \.nav-subgroup\s*\{[^}]*display:\s*none\s*!important/s);
 });
 
-test('panel ganti toko mengikuti posisi tombol di desktop', () => {
+test('panel ganti toko mengikuti posisi tombol di semua lebar layar', () => {
   const switcher = read('components/BranchSwitcher.js');
+  const helper = read('lib/anchored-popover.js');
   assert.match(switcher, /panelStyle/);
-  assert.match(switcher, /position: 'fixed'/);
-  assert.match(switcher, /rect\.bottom \+ 8/);
-  assert.match(switcher, /matchMedia\('\(min-width: 821px\)'\)/);
+  assert.match(switcher, /anchoredPopoverStyle\(trigger\.current, \{ width: 360 \}\)/);
+  assert.match(helper, /position: 'fixed'/);
+  assert.match(helper, /rect\.bottom \+ gap/);
+  assert.match(helper, /--caret-x/);
 });
 
 test('panah pemilih periode menempel di sisi kanan kotak', () => {

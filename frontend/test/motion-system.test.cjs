@@ -122,6 +122,8 @@ test('stagger 50 ms, tekan 0.96 + spring, dan origin dari tombol aktif di mode p
   assert.match(css, /--m-origin-dx/);
   const provider = read('app/components/AppStateProvider.js');
   const switcher = read('app/components/BranchSwitcher.js');
+  const anchored = read('app/lib/anchored-popover.js');
   assert.match(provider, /--m-origin-dx/);
-  assert.match(switcher, /transformOrigin:/);
+  assert.match(switcher, /anchoredPopoverStyle/);
+  assert.match(anchored, /transformOrigin:/);
 });

@@ -2,7 +2,9 @@
 import './notification-history.css';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, CheckCircle2, Info, Trash2, X, XCircle } from 'lucide-react';
+import { anchoredPopoverStyle } from '../lib/anchored-popover';
 import {
   clearNotificationHistory,
   markAllNotificationsRead,
@@ -12,7 +14,8 @@ import {
 export default function NotificationHistoryButton() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
-  const wrapRef = useRef(null);
+  const [panelStyle, setPanelStyle] = useState(null);
+  const triggerRef = useRef(null);
 
   useEffect(() => {
     setItems(readNotificationHistory());
@@ -34,18 +37,17 @@ export default function NotificationHistoryButton() {
 
   useEffect(() => {
     if (!open) return undefined;
-    const onPointerDown = (event) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
+    const updatePanel = () => setPanelStyle(anchoredPopoverStyle(triggerRef.current, { width: 320 }));
     const onKeyDown = (event) => {
       if (event.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', onPointerDown);
+    updatePanel();
+    window.addEventListener('resize', updatePanel);
+    window.addEventListener('scroll', updatePanel, true);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('resize', updatePanel);
+      window.removeEventListener('scroll', updatePanel, true);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
@@ -54,15 +56,17 @@ export default function NotificationHistoryButton() {
 
   const toggleOpen = () => {
     const next = !open;
-    setOpen(next);
     if (next) {
+      setPanelStyle(anchoredPopoverStyle(triggerRef.current, { width: 320 }));
       setItems(markAllNotificationsRead());
     }
+    setOpen(next);
   };
 
   return (
-    <div className="notification-history-wrap" ref={wrapRef}>
+    <div className="notification-history-wrap">
       <button
+        ref={triggerRef}
         type="button"
         className="notification-history-trigger"
         onClick={toggleOpen}
@@ -79,8 +83,10 @@ export default function NotificationHistoryButton() {
         )}
       </button>
 
-      {open && (
-        <section className="notification-history-popover" role="dialog" aria-label="Riwayat notifikasi">
+      {open && typeof document !== 'undefined' && createPortal(
+        <>
+          <button type="button" className="notification-history-backdrop" aria-label="Tutup riwayat notifikasi" onClick={() => setOpen(false)} />
+          <section className="notification-history-popover" style={panelStyle || undefined} role="dialog" aria-label="Riwayat notifikasi">
           <header className="notification-history-head">
             <strong>Riwayat Notifikasi</strong>
             <div className="notification-history-head-actions">
@@ -130,7 +136,9 @@ export default function NotificationHistoryButton() {
           ) : (
             <p className="notification-history-empty">Belum ada riwayat notifikasi.</p>
           )}
-        </section>
+          </section>
+        </>,
+        document.body,
       )}
     </div>
   );

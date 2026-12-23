@@ -13,21 +13,30 @@ test('owner branch picker stays above the sticky POS cart and keeps every option
 
   assert.match(component, /branches\.map/);
   assert.match(component, /createPortal/);
-    assert.match(component, /branch-switcher\$\{open \? ' is-open' : ''\}/);
-  assert.match(css, /\.branch-switcher-panel\s*\{[^}]*overflow:\s*auto/s);
+  assert.match(component, /branch-switcher\$\{open \? ' is-open' : ''\}/);
+  assert.match(css, /\.branch-switcher-panel\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*150/s);
+  assert.match(css, /\.branch-switcher-options\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(css, /\.branch-switcher-options strong\s*\{[^}]*white-space:\s*normal/s);
   assert.match(css, /\.branch-switcher-options small\s*\{[^}]*white-space:\s*normal/s);
-    assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*?\.branch-switcher-panel\s*\{[^}]*z-index:\s*150[\s\S]*?inset:\s*max\(12px,\s*env\(safe-area-inset-top\)\)\s+12px\s+max\(12px,\s*env\(safe-area-inset-bottom\)\)/s);
-    assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*?\.branch-switcher-options\s*\{[^}]*overflow-y:\s*auto/s);
-    assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*?\.branch-switcher-options\s*\{[^}]*flex:\s*1 1 auto/s);
-  assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*?\.branch-switcher-backdrop[\s\S]*?z-index:\s*149/s);
+  assert.match(css, /\.branch-switcher-backdrop\s*\{[^}]*z-index:\s*149/s);
+  assert.match(css, /@media\s*\(max-width:\s*820px\)[\s\S]*?\.branch-switcher-backdrop[\s\S]*?background:\s*rgba\(15, 23, 42, \.22\)/s);
 });
 
-test('portal-backed owner picker fills the small POS viewport above the cart', () => {
+test('menu aksi, pemilih toko, dan riwayat notifikasi memakai popover berpanah yang sama', () => {
   const css = readAllCss();
+  const components = [
+    read('app/components/AppShell.js'),
+    read('app/components/BranchSwitcher.js'),
+    read('app/components/NotificationHistoryButton.js'),
+  ];
 
-  assert.match(css, /@media\s*\(min-width:\s*701px\)\s*and\s*\(max-width:\s*820px\)[\s\S]*?\.branch-switcher-panel\s*\{[^}]*position:\s*fixed[^}]*height:\s*calc\(100dvh - 32px\)/s);
-  assert.match(css, /@media\s*\(min-width:\s*701px\)\s*and\s*\(max-width:\s*820px\)[\s\S]*?\.branch-switcher-options\s*\{[^}]*flex:\s*1 1 auto[^}]*overflow-y:\s*auto/s);
+  for (const component of components) {
+    assert.match(component, /anchoredPopoverStyle/);
+    assert.match(component, /createPortal/);
+  }
+  assert.match(css, /\.header-actions-popover::before\s*\{[^}]*--caret-x/s);
+  assert.match(css, /\.branch-switcher-panel::before\s*\{[^}]*--caret-x/s);
+  assert.match(css, /\.notification-history-popover::before\s*\{[^}]*--caret-x/s);
 });
 
 test('mobile dashboard period controls use the full available width', () => {

@@ -314,7 +314,7 @@ export default function Users() {
       title="Tim"
       eyebrow="PEGAWAI"
       actions={(
-        <button type="button" onClick={openAddModal}>
+        <button type="button" className="is-primary" onClick={openAddModal}>
           <UserPlus aria-hidden="true" size={16} />
           <span>Tambah Pengguna</span>
         </button>

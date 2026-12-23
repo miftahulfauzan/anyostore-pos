@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { Building2, Check, ChevronDown, Store, X } from 'lucide-react';
+import { anchoredPopoverStyle } from '../lib/anchored-popover';
 import { useAppSession } from './AppStateProvider';
 
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
@@ -71,26 +72,11 @@ export default function BranchSwitcher() {
   }, [open]);
 
   // Panel di-portal ke <body>, jadi posisinya harus dihitung dari tombol
-  // pemicu. Tanpa ini, `position: absolute` menempel ke body dan panel
-  // muncul jauh di bawah halaman (di desktop terlihat seperti tidak berfungsi).
+  // pemicu. Semua lebar layar memakai popover yang menempel di bawah tombol
+  // (sama seperti menu Aksi halaman dan riwayat notifikasi).
   useEffect(() => {
     if (!open) return undefined;
-    const update = () => {
-      const rect = trigger.current?.getBoundingClientRect();
-      if (!rect || !window.matchMedia('(min-width: 821px)').matches) { setPanelStyle(null); return; }
-      const width = Math.min(360, window.innerWidth - 32);
-      const left = Math.round(Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16)));
-      const originX = Math.round(Math.max(16, Math.min(width - 16, rect.left + rect.width / 2 - left)));
-      setPanelStyle({
-        position: 'fixed',
-        top: Math.round(rect.bottom + 8),
-        left,
-        right: 'auto',
-        width,
-        maxHeight: `min(70vh, ${Math.max(240, window.innerHeight - rect.bottom - 24)}px)`,
-        transformOrigin: `${originX}px -8px`,
-      });
-    };
+    const update = () => setPanelStyle(anchoredPopoverStyle(trigger.current, { width: 360 }));
     update();
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
@@ -99,6 +85,15 @@ export default function BranchSwitcher() {
       window.removeEventListener('scroll', update, true);
     };
   }, [open]);
+
+  function toggleOpen() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setPanelStyle(anchoredPopoverStyle(trigger.current, { width: 360 }));
+    setOpen(true);
+  }
 
   const branches = storesOnly ? allBranches.filter((branch) => branch.type !== 'gudang') : allBranches;
   const selected = allBranches.find((branch) => String(branch.id) === String(activeBranchId));
@@ -132,7 +127,7 @@ export default function BranchSwitcher() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Toko aktif: ${currentLabel}. Ganti toko`}
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggleOpen}
       >
         <span className="branch-switcher-avatar" aria-hidden="true">
           {activeBranchId === 'all'

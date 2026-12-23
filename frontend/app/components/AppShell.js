@@ -2,6 +2,7 @@
 import '../styles/admin-app.css';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -40,6 +41,7 @@ import {
 } from 'lucide-react';
 import { roleLabel } from '../lib/roles';
 import { useAppSession } from './AppStateProvider';
+import { anchoredPopoverStyle } from '../lib/anchored-popover';
 import BranchSwitcher from './BranchSwitcher';
 import NotificationHistoryButton from './NotificationHistoryButton';
 import PullToRefresh from './PullToRefresh';
@@ -192,8 +194,10 @@ export default function AppShell({ title, eyebrow, actions, children }) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [actionsPanelStyle, setActionsPanelStyle] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
+  const actionsTriggerRef = useRef(null);
   const mainRef = useRef(null);
   const sidebarRef = useRef(null);
   const [tooltip, setTooltip] = useState(null);
@@ -276,10 +280,27 @@ export default function AppShell({ title, eyebrow, actions, children }) {
 
   useEffect(() => {
     if (!actionsOpen) return undefined;
+    const updatePanel = () => setActionsPanelStyle(anchoredPopoverStyle(actionsTriggerRef.current, { width: 300 }));
     const closeOnEscape = (event) => { if (event.key === 'Escape') setActionsOpen(false); };
+    updatePanel();
     window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
+    window.addEventListener('resize', updatePanel);
+    window.addEventListener('scroll', updatePanel, true);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('resize', updatePanel);
+      window.removeEventListener('scroll', updatePanel, true);
+    };
   }, [actionsOpen]);
+
+  function openActions() {
+    if (actionsOpen) {
+      setActionsOpen(false);
+      return;
+    }
+    setActionsPanelStyle(anchoredPopoverStyle(actionsTriggerRef.current, { width: 300 }));
+    setActionsOpen(true);
+  }
 
   useEffect(() => { setActionsOpen(false); }, [pathname]);
 
@@ -587,9 +608,10 @@ export default function AppShell({ title, eyebrow, actions, children }) {
             <NotificationHistoryButton />
             {actions ? (
               <button
+                ref={actionsTriggerRef}
                 type="button"
                 className="header-actions-menu"
-                onClick={() => setActionsOpen(true)}
+                onClick={openActions}
                 aria-label="Aksi halaman"
                 aria-haspopup="dialog"
                 aria-expanded={actionsOpen}
@@ -600,33 +622,32 @@ export default function AppShell({ title, eyebrow, actions, children }) {
             <div className="header-action-links">{actions}</div>
           </div>
         </header>
-        {actions && actionsOpen ? (
-          <div className="header-actions-sheet" role="dialog" aria-modal="true" aria-label="Aksi halaman">
-            <button type="button" className="header-actions-sheet-backdrop" aria-label="Tutup aksi halaman" onClick={() => setActionsOpen(false)} />
-            <div className="header-actions-sheet-panel">
-              <div className="header-actions-sheet-head">
-                <strong>Aksi halaman</strong>
-                <button type="button" className="header-actions-sheet-close" onClick={() => setActionsOpen(false)} aria-label="Tutup">
-                  <X aria-hidden="true" size={18} />
+        {actions && actionsOpen && typeof document !== 'undefined' && createPortal(
+          <>
+            <button type="button" className="header-actions-popover-backdrop" aria-label="Tutup aksi halaman" onClick={() => setActionsOpen(false)} />
+            <div className="header-actions-popover" style={actionsPanelStyle || undefined} role="dialog" aria-label={`Aksi halaman${title ? ` · ${title}` : ''}`}>
+              <div className="header-actions-popover-label">Aksi halaman{title ? ` · ${title}` : ''}</div>
+              <div className="header-actions-popover-body">{actions}</div>
+              <div className="header-actions-popover-sep" />
+              <div className="header-actions-popover-util">
+                <button
+                  type="button"
+                  className="header-actions-popover-util-btn"
+                  onClick={() => { setActionsOpen(false); refreshPage(); }}
+                  disabled={refreshing}
+                >
+                  <RefreshCw aria-hidden="true" size={15} className={refreshing ? 'is-refreshing' : undefined} />
+                  <span>{refreshing ? 'Memuat…' : 'Muat ulang'}</span>
+                </button>
+                <button type="button" className="header-actions-popover-util-btn" onClick={() => { toggleTheme(); setActionsOpen(false); }}>
+                  {theme === 'dark' ? <Sun aria-hidden="true" size={15} /> : <Moon aria-hidden="true" size={15} />}
+                  <span>{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}</span>
                 </button>
               </div>
-              <div className="header-actions-sheet-body">{actions}</div>
-              <button
-                type="button"
-                className="header-actions-sheet-theme"
-                onClick={() => { setActionsOpen(false); refreshPage(); }}
-                disabled={refreshing}
-              >
-                <RefreshCw aria-hidden="true" size={18} />
-                <span>{refreshing ? 'Memuat ulang…' : 'Muat ulang halaman'}</span>
-              </button>
-              <button type="button" className="header-actions-sheet-theme" onClick={() => { toggleTheme(); setActionsOpen(false); }}>
-                {theme === 'dark' ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
-                <span>{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}</span>
-              </button>
             </div>
-          </div>
-        ) : null}
+          </>,
+          document.body,
+        )}
         <div className="app-content m-page" key={pathname}>{children}</div>
       </main>
     </div>
