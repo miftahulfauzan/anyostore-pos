@@ -455,6 +455,26 @@
             <div id="ads-campaign-summary" class="metric-row"></div>
             <div id="ads-campaign-table" class="table-wrap"></div>
           </div>
+          <div class="panel ads-insights-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Rekomendasi iklan</p>
+                <h2>Produk, Keyword &amp; Performa per Jam</h2>
+                <p class="panel-description">Gunakan rekomendasi produk dan keyword dari Shopee Ads untuk menyusun campaign berikutnya.</p>
+              </div>
+              <button id="ads-recommendations-load-button" type="button" class="button button-secondary">Muat rekomendasi produk</button>
+            </div>
+            <p id="ads-insights-status" class="import-status">Klik tombol untuk memuat rekomendasi iklan.</p>
+            <div id="ads-recommendations" class="table-wrap"></div>
+            <div class="inline-actions" style="margin-top:14px">
+              <select id="ads-keyword-product" class="select-input" aria-label="Pilih produk untuk keyword"></select>
+              <button id="ads-keywords-load-button" type="button" class="button button-secondary">Rekomendasi keyword</button>
+              <input id="ads-hourly-date" type="date" class="date-range-inputs" aria-label="Tanggal performa per jam" />
+              <button id="ads-hourly-load-button" type="button" class="button button-ghost">Performa per jam</button>
+            </div>
+            <div id="ads-keywords" class="table-wrap"></div>
+            <div id="ads-hourly" class="table-wrap"></div>
+          </div>
         </section>
 
         <section id="affiliate" class="section-block owner-only" data-views="affiliate">

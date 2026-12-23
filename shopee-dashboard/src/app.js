@@ -2106,6 +2106,104 @@ function renderAdsCampaigns(data = {}) {
   });
 }
 
+/* Ads recommendations, keywords & hourly */
+function populateAdsKeywordProducts() {
+  const select = $('#ads-keyword-product');
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = (state.products || []).filter((p) => /^\d+$/.test(String(p.id))).slice(0, 150).map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(String(p.name || '').slice(0, 60))}</option>`).join('');
+  if (current && [...select.options].some((opt) => opt.value === current)) select.value = current;
+}
+
+async function loadAdsRecommendations() {
+  const statusEl = $('#ads-insights-status');
+  const container = $('#ads-recommendations');
+  statusEl.textContent = 'Memuat rekomendasi produk iklan...';
+  try {
+    const res = await fetch('/api/ads/recommendations');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat rekomendasi produk iklan.');
+    const list = data?.response || data || [];
+    const items = Array.isArray(list) ? list : (list.item_list || list.items || []);
+    const byId = Object.fromEntries((state.products || []).map((p) => [String(p.id), p]));
+    statusEl.textContent = `${items.length} produk direkomendasikan untuk diiklankan.`;
+    container.innerHTML = items.length ? `<table><thead><tr><th>Item ID</th><th>Produk</th><th>Status</th><th>Tag</th><th>Promosi</th></tr></thead><tbody>${items.slice(0, 60).map((item) => {
+      const product = byId[String(item.item_id)];
+      return `<tr>
+        <td>${escapeHtml(item.item_id)}</td>
+        <td><strong>${escapeHtml(product ? String(product.name).slice(0, 65) : '-')}</strong>${product ? `<small>Stok ${product.stock} · Order ${product.orders7d || 0}</small>` : ''}</td>
+        <td>${escapeHtml((item.item_status_list || []).join(', ') || '-')}</td>
+        <td>${escapeHtml((item.sku_tag_list || []).join(', ') || '-')}</td>
+        <td>${escapeHtml((item.ongoing_ad_type_list || []).join(', ') || '-')}</td>
+      </tr>`;
+    }).join('')}</tbody></table>` : '<p class="empty-state">Belum ada rekomendasi produk iklan.</p>';
+    populateAdsKeywordProducts();
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal memuat rekomendasi produk iklan.';
+  }
+}
+
+async function loadAdsKeywords() {
+  const statusEl = $('#ads-insights-status');
+  const container = $('#ads-keywords');
+  const itemId = $('#ads-keyword-product')?.value;
+  if (!itemId) return;
+  statusEl.textContent = 'Memuat rekomendasi keyword...';
+  try {
+    const res = await fetch(`/api/ads/keywords?item_id=${encodeURIComponent(itemId)}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat rekomendasi keyword.');
+    const body = data?.response || data || {};
+    const list = body.keyword_list || body.list || (Array.isArray(body) ? body : []);
+    const rows = Array.isArray(list) ? list : [];
+    statusEl.textContent = rows.length ? `${rows.length} rekomendasi keyword.` : 'Belum ada rekomendasi keyword untuk produk ini.';
+    if (!rows.length) {
+      container.innerHTML = '<p class="empty-state">Tidak ada data keyword.</p>';
+      return;
+    }
+    const keys = Object.keys(rows[0]).filter((key) => typeof rows[0][key] !== 'object').slice(0, 8);
+    container.innerHTML = `<table><thead><tr>${keys.map((key) => `<th>${escapeHtml(key.replace(/_/g, ' '))}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 50).map((row) => `<tr>${keys.map((key) => `<td>${escapeHtml(row[key] ?? '-')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal memuat rekomendasi keyword.';
+  }
+}
+
+async function loadAdsHourly() {
+  const statusEl = $('#ads-insights-status');
+  const container = $('#ads-hourly');
+  const input = $('#ads-hourly-date');
+  if (input && !input.value) input.value = todayInputDate(0);
+  const dateValue = input?.value || todayInputDate(0);
+  const match = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const performanceDate = match ? `${match[3]}-${match[2]}-${match[1]}` : '';
+  if (!performanceDate) {
+    statusEl.textContent = 'Pilih tanggal terlebih dahulu.';
+    return;
+  }
+  statusEl.textContent = 'Memuat performa iklan per jam...';
+  try {
+    const res = await fetch(`/api/ads/hourly?performance_date=${encodeURIComponent(performanceDate)}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat performa iklan per jam.');
+    const body = data?.response || data || {};
+    const list = body.hourly_performance_list || body.list || body.hourly_list || (Array.isArray(body) ? body : []);
+    const rows = Array.isArray(list) ? list : [];
+    statusEl.textContent = rows.length ? `Performa per jam ${performanceDate}: ${rows.length} baris.` : 'Belum ada data performa per jam pada tanggal ini.';
+    if (!rows.length) {
+      container.innerHTML = '<p class="empty-state">Tidak ada data performa per jam.</p>';
+      return;
+    }
+    const keys = Object.keys(rows[0]).filter((key) => typeof rows[0][key] !== 'object').slice(0, 8);
+    container.innerHTML = `<table><thead><tr>${keys.map((key) => `<th>${escapeHtml(key.replace(/_/g, ' '))}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${keys.map((key) => `<td>${escapeHtml(row[key] ?? '-')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  } catch (error) {
+    statusEl.textContent = error.message || 'Gagal memuat performa iklan per jam.';
+  }
+}
+
+$('#ads-recommendations-load-button').addEventListener('click', loadAdsRecommendations);
+$('#ads-keywords-load-button').addEventListener('click', loadAdsKeywords);
+$('#ads-hourly-load-button').addEventListener('click', loadAdsHourly);
+
 /* Health, returns & reviews */
 const HEALTH_METRICS = {
   shop_rating: { label: 'Rating toko', suffix: '', lowerBetter: false },
@@ -3126,7 +3224,10 @@ function setActiveView(view) {
     renderPromoForm();
     loadPromoList();
   }
-  if (target === 'ads' && !state.adsCampaignsLoaded) loadAdsCampaigns();
+  if (target === 'ads') {
+    populateAdsKeywordProducts();
+    if (!state.adsCampaignsLoaded) loadAdsCampaigns();
+  }
   if (target === 'health') ensureHealthLoaded();
   if (target === 'products') loadBoostProducts();
 }
