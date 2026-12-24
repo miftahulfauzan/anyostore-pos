@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anyostore-shopee-shell-v6';
+const CACHE_NAME = 'anyostore-shopee-shell-v8';
 const SHELL_ASSETS = [
   '/',
   '/src/styles.css',

@@ -1,13 +1,14 @@
 {
-  "name": "Anyostore Omnichannel Seller Hub",
-  "short_name": "Anyostore Hub",
-  "description": "Dashboard omnichannel Shopee & TikTok Shop: pesanan, chat, laba, iklan, promo, dan sinkronisasi POS.",
+  "name": "Anyostore Seller Hub",
+  "short_name": "Anyostore",
+  "description": "Dashboard Shopee dan TikTok Shop: pesanan, chat, laba, iklan, promo, dan sinkronisasi POS.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#0f1b2d",
-  "theme_color": "#0f1b2d",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f5f1",
+  "theme_color": "#f6f5f1",
   "lang": "id",
   "icons": [
     {

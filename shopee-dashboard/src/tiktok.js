@@ -38,7 +38,7 @@ function renderStatus(status) {
   } else if (!status.connected) {
     statusEl.textContent = 'TikTok Shop belum terhubung. Klik "Hubungkan TikTok Shop" untuk memberi akses ke toko.';
   } else {
-    statusEl.textContent = `Terhubung sebagai ${status.sellerName || 'seller'} · toko aktif ${status.activeShopId || '-'}.`;
+    statusEl.textContent = `Terhubung sebagai ${status.sellerName || 'seller'}, toko aktif ${status.activeShopId || '-'}.`;
   }
   const connect = $('#tiktok-connect-button');
   if (connect) connect.hidden = !status.configured;
@@ -142,15 +142,15 @@ async function loadTikTokPosStatus() {
     const status = await tiktokApi('/api/tiktok/pos/status');
     const summary = status.lastSummary;
     const orderNote = status.lastOrderSyncAt
-      ? ` · pesanan terakhir ${formatSyncTime(status.lastOrderSyncAt)} (${status.mappedOrders || 0} order terpetakan)`
-      : ` · ${status.mappedOrders || 0} order terpetakan`;
+      ? `, pesanan terakhir ${formatSyncTime(status.lastOrderSyncAt)} (${status.mappedOrders || 0} order terpetakan)`
+      : `, ${status.mappedOrders || 0} order terpetakan`;
     const returnNote = status.lastReturnSyncAt
-      ? ` · retur terakhir ${formatSyncTime(status.lastReturnSyncAt)} (${status.mappedReturns || 0} retur)`
-      : ` · ${status.mappedReturns || 0} retur`;
+      ? `, retur terakhir ${formatSyncTime(status.lastReturnSyncAt)} (${status.mappedReturns || 0} retur)`
+      : `, ${status.mappedReturns || 0} retur`;
     if (summary) {
-      statusEl.textContent = `Terakhir sinkron ${formatSyncTime(status.lastSyncAt)} · ${summary.matched}/${summary.scanned} produk cocok · harga ${summary.priceUpdated || 0} · stok ${summary.stockUpdated || 0} · error ${summary.errorCount || 0}${orderNote}${returnNote}.`;
+      statusEl.textContent = `Terakhir sinkron ${formatSyncTime(status.lastSyncAt)}, ${summary.matched}/${summary.scanned} produk cocok, harga ${summary.priceUpdated || 0}, stok ${summary.stockUpdated || 0}, error ${summary.errorCount || 0}${orderNote}${returnNote}.`;
     } else {
-      statusEl.textContent = `Belum pernah sinkron · ${status.mappedProducts} produk terpetakan${orderNote}${returnNote}.`;
+      statusEl.textContent = `Belum pernah sinkron, ${status.mappedProducts} produk terpetakan${orderNote}${returnNote}.`;
     }
   } catch (error) {
     statusEl.textContent = `Gagal memuat status sinkron: ${error.message}`;
@@ -163,8 +163,8 @@ function renderTikTokPosResult(result, mode) {
   const items = Array.isArray(result.items) ? result.items : [];
   const unmatched = Array.isArray(result.unmatchedItems) ? result.unmatchedItems : [];
   const summary = mode === 'sync'
-    ? `Dipindai ${result.scanned} · cocok ${result.matched} · tidak cocok ${result.unmatched} · harga ${result.priceUpdated || 0} · stok ${result.stockUpdated || 0} · error ${result.errorCount || 0}`
-    : `Dipindai ${result.scanned} · cocok ${result.matched} · tidak cocok ${result.unmatched} · varian terpetakan ${result.variantsMapped}/${result.variantsTotal}`;
+    ? `Dipindai ${result.scanned}, cocok ${result.matched}, tidak cocok ${result.unmatched}, harga ${result.priceUpdated || 0}, stok ${result.stockUpdated || 0}, error ${result.errorCount || 0}`
+    : `Dipindai ${result.scanned}, cocok ${result.matched}, tidak cocok ${result.unmatched}, varian terpetakan ${result.variantsMapped}/${result.variantsTotal}`;
   const rows = items.slice(0, 100).map((item) => `
     <tr>
       <td>${escapeHtml(item.posName)}</td>
@@ -232,8 +232,8 @@ function renderOrderSyncResult(result, mode) {
   const container = $('#tiktok-orders-result');
   if (!container) return;
   const summary = mode === 'sync'
-    ? `Dipindai ${result.scannedOrders} · siap ${result.ready} · diimpor ${result.imported || 0} · sudah ada ${result.existing || 0} · gagal ${result.failed || 0} · dilewati ${result.skipped}`
-    : `Dipindai ${result.scannedOrders} · siap ${result.ready} · sudah ada ${result.alreadyImported || 0} · dilewati ${result.skipped}`;
+    ? `Dipindai ${result.scannedOrders}, siap ${result.ready}, diimpor ${result.imported || 0}, sudah ada ${result.existing || 0}, gagal ${result.failed || 0}, dilewati ${result.skipped}`
+    : `Dipindai ${result.scannedOrders}, siap ${result.ready}, sudah ada ${result.alreadyImported || 0}, dilewati ${result.skipped}`;
   const rows = (result.items || []).slice(0, 100).map((item) => `
     <tr>
       <td>${escapeHtml(item.orderId)}</td>
@@ -242,7 +242,7 @@ function renderOrderSyncResult(result, mode) {
       <td>${escapeHtml(item.invoiceNo || item.posTransactionId || '-')}</td>
       <td>${escapeHtml(item.reason || '-')}</td>
     </tr>`).join('');
-  container.innerHTML = `<p class="import-status">${escapeHtml(summary)} · gudang ${escapeHtml(result.warehouse?.name || '-')}</p><table><thead><tr><th>Order TikTok</th><th>Status</th><th>Hasil</th><th>Invoice POS</th><th>Catatan</th></tr></thead><tbody>${rows}</tbody></table>`;
+  container.innerHTML = `<p class="import-status">${escapeHtml(summary)}, gudang ${escapeHtml(result.warehouse?.name || '-')}</p><table><thead><tr><th>Order TikTok</th><th>Status</th><th>Hasil</th><th>Invoice POS</th><th>Catatan</th></tr></thead><tbody>${rows}</tbody></table>`;
   container.hidden = false;
 }
 
@@ -289,8 +289,8 @@ function renderReturnSyncResult(result, mode) {
   const container = $('#tiktok-returns-result');
   if (!container) return;
   const summary = mode === 'sync'
-    ? `Dipindai ${result.scannedReturns} · siap ${result.ready} · diimpor ${result.imported || 0} · sudah ada ${result.existing || 0} · gagal ${result.failed || 0} · dilewati ${result.skipped}`
-    : `Dipindai ${result.scannedReturns} · siap ${result.ready} · sudah ada ${result.alreadyImported || 0} · dilewati ${result.skipped}`;
+    ? `Dipindai ${result.scannedReturns}, siap ${result.ready}, diimpor ${result.imported || 0}, sudah ada ${result.existing || 0}, gagal ${result.failed || 0}, dilewati ${result.skipped}`
+    : `Dipindai ${result.scannedReturns}, siap ${result.ready}, sudah ada ${result.alreadyImported || 0}, dilewati ${result.skipped}`;
   const rows = (result.items || []).slice(0, 100).map((item) => `
     <tr>
       <td>${escapeHtml(item.returnId)}</td>

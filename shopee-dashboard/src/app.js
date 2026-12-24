@@ -4345,7 +4345,7 @@ $('#password-form').addEventListener('submit', async (event) => {
 async function initialize() {
   $('#current-date').textContent = new Intl.DateTimeFormat('id-ID', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  }).format(new Date()).toLocaleUpperCase('id-ID');
+  }).format(new Date());
   try {
     const response = await fetch('/api/session');
     if (!response.ok) throw new Error('session unavailable');

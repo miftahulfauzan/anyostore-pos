@@ -3,92 +3,65 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0f1b2d" />
+    <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Anyostore" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Anyostore · Omnichannel Seller Hub</title>
+    <title>Anyostore Seller Hub</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/src/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/src/icon.svg" />
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body>
-    <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true">
-      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
-      <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5L16 9.5"/></symbol>
-      <symbol id="i-finance" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="14" r="1"/></symbol>
-      <symbol id="i-orders" viewBox="0 0 24 24"><path d="M6 3h12l1 5H5l1-5Z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M9 12h6"/></symbol>
-      <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/><path d="M8 10h8M8 14h5"/></symbol>
-      <symbol id="i-promos" viewBox="0 0 24 24"><path d="M20.6 13.4 11 3.8H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/></symbol>
-      <symbol id="i-ads" viewBox="0 0 24 24"><path d="M4 10v4a1 1 0 0 0 1 1h2l4 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></symbol>
-      <symbol id="i-health" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 6.5 7 9 4-2.5 7-5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
-      <symbol id="i-affiliate" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 20c0-2.2-.8-3.8-2-4.8"/></symbol>
-      <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></symbol>
-      <symbol id="i-tiktok" viewBox="0 0 24 24"><path d="M14 4v10a4 4 0 1 1-3-3.9"/><path d="M14 4c1 2 2.5 3.2 5 3.5"/></symbol>
-      <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9h16l-1-4H5L4 9Z"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></symbol>
-      <symbol id="i-products" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
-      <symbol id="i-titles" viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 5v14M7 19h4M14 12h6M17 12v7"/></symbol>
-    </svg>
 
     <main class="login-screen" id="login-screen">
-      <div class="login-shell">
-        <section class="login-hero" aria-label="Tentang Seller Hub">
-          <div class="brand brand-login">
-            <div class="brand-mark" aria-hidden="true">A</div>
-            <div><strong>Anyostore</strong><span>Omnichannel Seller Hub</span></div>
-          </div>
-          <p class="login-hero-kicker">Command center</p>
-          <h2>Semua kanal jualan dalam satu layar kerja.</h2>
-          <p class="login-hero-copy">Pantau pesanan, chat, iklan, keuangan, dan stok Shopee bersama toko TikTok Shop — lengkap dengan sinkronisasi katalog dan pesanan ke POS.</p>
-          <ul class="login-channel-list">
-            <li><span class="channel-dot channel-dot-shopee"></span><div><strong>Shopee</strong><span>Pesanan, chat, iklan, affiliate, keuangan</span></div></li>
-            <li><span class="channel-dot channel-dot-tiktok"></span><div><strong>TikTok Shop</strong><span>Produk, pesanan, retur, sinkron POS</span></div></li>
-          </ul>
-        </section>
-        <section class="login-card" aria-labelledby="login-title">
-          <h1 id="login-title">Masuk ke dashboard</h1>
-          <p class="login-intro">Gunakan akun admin untuk memantau toko Shopee &amp; TikTok Shop, keuangan, chat, dan follow-up order.</p>
-          <form id="login-form" class="login-form" method="post" action="/api/auth/login">
-            <label for="dashboard-username">Username</label>
-            <input id="dashboard-username" name="username" type="text" autocomplete="username" maxlength="128" required />
-            <label for="dashboard-password">Password</label>
-            <input id="dashboard-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="1024" required />
-            <label class="checkbox-row login-remember"><input id="login-remember" name="remember" type="checkbox" checked /> Tetap masuk di perangkat ini (90 hari)</label>
-            <button id="login-button" type="submit" class="button button-primary button-block">Masuk</button>
-            <p id="login-error" class="login-error" role="alert" aria-live="polite" hidden></p>
-          </form>
-          <noscript><p class="login-error">Aktifkan JavaScript untuk masuk ke dashboard.</p></noscript>
-        </section>
-      </div>
+      <section class="login-card" aria-labelledby="login-title">
+        <div class="brand brand-login">
+          <div><strong>Anyostore</strong><span>Seller Hub</span></div>
+        </div>
+        <h1 id="login-title">Masuk</h1>
+        <p class="login-intro">Gunakan akun admin untuk membuka dashboard Shopee dan TikTok Shop.</p>
+        <form id="login-form" class="login-form" method="post" action="/api/auth/login">
+          <label for="dashboard-username">Username</label>
+          <input id="dashboard-username" name="username" type="text" autocomplete="username" maxlength="128" required />
+          <label for="dashboard-password">Password</label>
+          <input id="dashboard-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="1024" required />
+          <label class="checkbox-row login-remember"><input id="login-remember" name="remember" type="checkbox" checked /> Tetap masuk di perangkat ini (90 hari)</label>
+          <button id="login-button" type="submit" class="button button-primary button-block">Masuk</button>
+          <p id="login-error" class="login-error" role="alert" aria-live="polite" hidden></p>
+        </form>
+        <noscript><p class="login-error">Aktifkan JavaScript untuk masuk ke dashboard.</p></noscript>
+      </section>
     </main>
 
     <div class="app-shell" id="dashboard-shell" hidden>
       <aside class="sidebar" id="sidebar">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">A</div>
-          <div><strong>Anyostore</strong><span>Omnichannel Seller Hub</span></div>
+          <div><strong>Anyostore</strong><span>Seller Hub</span></div>
         </div>
         <nav class="sidebar-nav" aria-label="Navigasi utama">
           <p class="nav-group-label">Workspace</p>
-          <a class="nav-item active" href="#omnichannel" data-view="omnichannel"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-grid"/></svg><span class="nav-label">Omnichannel</span></a>
-          <a class="nav-item" href="#tasks" data-view="tasks"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-tasks"/></svg><span class="nav-label">Pusat Tugas</span><span class="nav-badge" id="task-nav-badge" hidden>0</span></a>
-          <a class="nav-item owner-only" href="#finance" data-view="finance"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-finance"/></svg><span class="nav-label">Keuangan &amp; Laba</span></a>
+          <a class="nav-item active" href="#omnichannel" data-view="omnichannel"><span class="nav-label">Omnichannel</span></a>
+          <a class="nav-item" href="#tasks" data-view="tasks"><span class="nav-label">Pusat Tugas</span><span class="nav-badge" id="task-nav-badge" hidden>0</span></a>
+          <a class="nav-item owner-only" href="#finance" data-view="finance"><span class="nav-label">Keuangan &amp; Laba</span></a>
           <p class="nav-group-label">Operasional</p>
-          <a class="nav-item" href="#orders" data-view="orders"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-orders"/></svg><span class="nav-label">Pesanan &amp; Retur</span></a>
-          <a class="nav-item" href="#inbox" data-view="inbox"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-inbox"/></svg><span class="nav-label">Chat &amp; Follow-up</span><span class="nav-badge" id="chat-nav-badge" hidden>0</span></a>
-          <a class="nav-item owner-only" href="#health" data-view="health"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-health"/></svg><span class="nav-label">Kesehatan &amp; Ulasan</span></a>
+          <a class="nav-item" href="#orders" data-view="orders"><span class="nav-label">Pesanan &amp; Retur</span></a>
+          <a class="nav-item" href="#inbox" data-view="inbox"><span class="nav-label">Chat &amp; Follow-up</span><span class="nav-badge" id="chat-nav-badge" hidden>0</span></a>
+          <a class="nav-item owner-only" href="#health" data-view="health"><span class="nav-label">Kesehatan &amp; Ulasan</span></a>
           <p class="nav-group-label">Pertumbuhan</p>
-          <a class="nav-item owner-only" href="#promos" data-view="promos"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-promos"/></svg><span class="nav-label">Promo &amp; Voucher</span></a>
-          <a class="nav-item owner-only" href="#ads" data-view="ads"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-ads"/></svg><span class="nav-label">Iklan &amp; ROAS</span></a>
-          <a class="nav-item owner-only" href="#affiliate" data-view="affiliate"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-affiliate"/></svg><span class="nav-label">Shopee Affiliate</span></a>
-          <a class="nav-item owner-only" href="#video" data-view="video"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-video"/></svg><span class="nav-label">Shopee Video</span></a>
+          <a class="nav-item owner-only" href="#promos" data-view="promos"><span class="nav-label">Promo &amp; Voucher</span></a>
+          <a class="nav-item owner-only" href="#ads" data-view="ads"><span class="nav-label">Iklan &amp; ROAS</span></a>
+          <a class="nav-item owner-only" href="#affiliate" data-view="affiliate"><span class="nav-label">Shopee Affiliate</span></a>
+          <a class="nav-item owner-only" href="#video" data-view="video"><span class="nav-label">Shopee Video</span></a>
           <p class="nav-group-label">Katalog</p>
-          <a class="nav-item" href="#products" data-view="products"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-products"/></svg><span class="nav-label">Produk &amp; HPP</span></a>
-          <a class="nav-item" href="#titles" data-view="titles"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-titles"/></svg><span class="nav-label">Judul &amp; Keyword</span></a>
+          <a class="nav-item" href="#products" data-view="products"><span class="nav-label">Produk &amp; HPP</span></a>
+          <a class="nav-item" href="#titles" data-view="titles"><span class="nav-label">Judul &amp; Keyword</span></a>
           <p class="nav-group-label">Kanal</p>
-          <a class="nav-item" href="#overview" data-view="overview"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-store"/></svg><span class="nav-label">Ringkasan Shopee</span></a>
-          <a class="nav-item owner-only" href="#tiktok" data-view="tiktok"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-tiktok"/></svg><span class="nav-label">TikTok Shop</span></a>
+          <a class="nav-item" href="#overview" data-view="overview"><span class="nav-label">Ringkasan Shopee</span></a>
+          <a class="nav-item owner-only" href="#tiktok" data-view="tiktok"><span class="nav-label">TikTok Shop</span></a>
         </nav>
         <div class="sidebar-account">
           <p class="nav-group-label sidebar-account-label">Alat</p>
@@ -112,7 +85,7 @@
           <div class="topbar-title">
             <p class="topbar-date" id="current-date"></p>
             <h1 id="page-title">Omnichannel</h1>
-            <p class="subhead" id="page-subtitle">Satu layar untuk Shopee dan TikTok Shop: pesanan, chat, iklan, keuangan, dan stok.</p>
+            <p class="subhead" id="page-subtitle">Ringkasan pesanan, produk, dan status sinkron Shopee dan TikTok Shop.</p>
           </div>
           <div class="topbar-actions">
             <div class="global-search">
@@ -128,9 +101,9 @@
 
         <section class="channel-switcher" aria-label="Pilih kanal">
           <div class="channel-tabs" role="tablist">
-            <button type="button" class="channel-tab active" data-channel-view="omnichannel" role="tab"><span class="channel-dot channel-dot-all"></span>Semua Kanal</button>
-            <button type="button" class="channel-tab" data-channel-view="overview" role="tab"><span class="channel-dot channel-dot-shopee"></span>Shopee</button>
-            <button type="button" class="channel-tab" data-channel-view="tiktok" role="tab"><span class="channel-dot channel-dot-tiktok"></span>TikTok Shop</button>
+            <button type="button" class="channel-tab active" data-channel-view="omnichannel" role="tab">Semua kanal</button>
+            <button type="button" class="channel-tab" data-channel-view="overview" role="tab">Shopee</button>
+            <button type="button" class="channel-tab" data-channel-view="tiktok" role="tab">TikTok Shop</button>
           </div>
           <div class="channel-status" id="channel-status-strip" aria-live="polite"></div>
         </section>
@@ -177,7 +150,6 @@
             <article class="channel-card" id="omni-shopee-card">
               <header class="channel-card-head">
                 <div class="channel-identity">
-                  <span class="channel-logo channel-logo-shopee" aria-hidden="true">S</span>
                   <div><strong>Shopee</strong><small id="omni-shopee-meta">Memuat status...</small></div>
                 </div>
                 <span class="channel-state-badge" id="omni-shopee-badge">-</span>
@@ -200,7 +172,6 @@
             <article class="channel-card" id="omni-tiktok-card">
               <header class="channel-card-head">
                 <div class="channel-identity">
-                  <span class="channel-logo channel-logo-tiktok" aria-hidden="true">T</span>
                   <div><strong>TikTok Shop</strong><small id="omni-tiktok-meta">Memuat status...</small></div>
                 </div>
                 <span class="channel-state-badge" id="omni-tiktok-badge">-</span>
@@ -224,8 +195,7 @@
             <section class="panel">
               <div class="panel-heading">
                 <div>
-                  <h2>Pesanan Terbaru Lintas Kanal</h2>
-                  <p class="panel-description">Gabungan pesanan Shopee dan TikTok Shop pada periode terpilih.</p>
+                  <h2>Pesanan terbaru</h2>
                 </div>
                 <span class="count-badge" id="omni-order-count">0</span>
               </div>
@@ -239,8 +209,7 @@
             <section class="panel">
               <div class="panel-heading">
                 <div>
-                  <h2>Kesehatan Operasional</h2>
-                  <p class="panel-description">Ringkasan cepat stok, iklan, dan sinkronisasi kanal.</p>
+                  <h2>Status operasional</h2>
                 </div>
               </div>
               <ul id="omni-health-list" class="signal-list"><li class="empty-state">Memuat ringkasan...</li></ul>
@@ -287,7 +256,7 @@
           <div class="finance-grid">
             <article class="stat-card"><span>Omzet Kotor</span><strong id="fin-gross">Rp0</strong><small id="fin-gross-change">Total belanja pembeli</small></article>
             <article class="stat-card"><span>Escrow Bersih</span><strong id="fin-escrow">Rp0</strong><small id="fin-fees">Potongan: Rp0</small></article>
-            <article class="stat-card"><span>Total HPP, Opex &amp; Iklan</span><strong id="fin-cost">Rp0</strong><small id="fin-cost-detail">HPP: Rp0 · Opex: Rp0 · Iklan: Rp0</small></article>
+            <article class="stat-card"><span>Total HPP, Opex &amp; Iklan</span><strong id="fin-cost">Rp0</strong><small id="fin-cost-detail">HPP: Rp0, Opex: Rp0, Iklan: Rp0</small></article>
             <article class="stat-card" data-tone="accent"><span>Laba Bersih</span><strong id="fin-profit">Rp0</strong><small id="fin-margin">Margin: 0%</small></article>
           </div>
           <div id="finance-compare" class="metric-row finance-compare"></div>

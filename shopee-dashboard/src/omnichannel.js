@@ -26,9 +26,8 @@ function formatCount(value) {
 function formatTime(unixSeconds) {
   const value = Number(unixSeconds);
   if (!Number.isFinite(value) || value <= 0) return '—';
-  return new Date(value * 1000).toLocaleString('id-ID', {
-    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta',
-  });
+  const date = new Date((value + 7 * 3600) * 1000).toISOString();
+  return `${date.slice(8, 10)}/${date.slice(5, 7)} ${date.slice(11, 13)}.${date.slice(14, 16)}`;
 }
 
 function formatUpdatedAt(iso) {
@@ -86,9 +85,8 @@ function renderChannelStatusStrip(shopeeStatus, tiktokStatus) {
     const configured = status?.configured !== false;
     const text = connected
       ? `${status.shops?.length || 0} toko`
-      : configured ? 'Belum terhubung' : 'Belum dikonfigurasi';
-    const state = connected ? 'on' : (configured ? 'off' : 'warn');
-    return `<span class="channel-state"><i class="state-dot ${state}"></i><strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span></span>`;
+      : configured ? 'belum terhubung' : 'belum dikonfigurasi';
+    return `<span class="channel-state"><strong>${escapeHtml(label)}</strong> ${escapeHtml(text)}</span>`;
   };
   container.innerHTML = `${badge('Shopee', shopeeStatus)}${badge('TikTok Shop', tiktokStatus)}`;
 }
@@ -244,10 +242,10 @@ function renderHealth({ shopeeStatus, tiktokStatus, shopee, tiktok, syncStatus, 
     if (shopee?.__error) {
       add('medium', 'Gagal memuat ringkasan Shopee', shopee.__error, 'Perhatian');
     } else if (shopee?.audit?.score !== undefined) {
-      add(shopee.audit.score >= 70 ? 'low' : 'medium', `Skor toko Shopee ${shopee.audit.score}/100`, `Grade ${shopee.audit.grade || '-'} · ${shopee.audit.issues?.length || 0} temuan`, shopee.audit.grade || '-');
+      add(shopee.audit.score >= 70 ? 'low' : 'medium', `Skor toko Shopee ${shopee.audit.score}/100`, `Grade ${shopee.audit.grade || '-'}, ${shopee.audit.issues?.length || 0} temuan`, shopee.audit.grade || '-');
     }
     if (shopeeFinance?.adsStatus) {
-      add(shopeeFinance.adsStatus.startsWith('Boncos') ? 'high' : 'low', `Iklan Shopee: ${shopeeFinance.adsStatus}`, `ROAS ${shopeeFinance.roas || 0}x · BEP ${shopeeFinance.bepRoas || 0}x · biaya ${rupiah(shopeeFinance.adSpend)}`, shopeeFinance.adsStatus.startsWith('Boncos') ? 'Perhatian' : 'Info');
+      add(shopeeFinance.adsStatus.startsWith('Boncos') ? 'high' : 'low', `Iklan Shopee: ${shopeeFinance.adsStatus}`, `ROAS ${shopeeFinance.roas || 0}x, BEP ${shopeeFinance.bepRoas || 0}x, biaya ${rupiah(shopeeFinance.adSpend)}`, shopeeFinance.adsStatus.startsWith('Boncos') ? 'Perhatian' : 'Info');
     }
   } else {
     add('medium', 'Shopee belum terhubung', shopeeStatus?.__error || 'Hubungkan toko Shopee dari tombol di kanan atas.', 'Perhatian');
@@ -257,7 +255,7 @@ function renderHealth({ shopeeStatus, tiktokStatus, shopee, tiktok, syncStatus, 
     const summary = syncStatus?.lastSummary;
     if (summary) {
       add(summary.errorCount ? 'medium' : 'low', `Sinkron POS TikTok: ${summary.matched}/${summary.scanned} produk cocok`,
-        `Harga ${summary.priceUpdated || 0} · stok ${summary.stockUpdated || 0} · error ${summary.errorCount || 0}`,
+        `Harga ${summary.priceUpdated || 0}, stok ${summary.stockUpdated || 0}, error ${summary.errorCount || 0}`,
         summary.errorCount ? 'Perhatian' : 'Info');
     } else {
       add('low', 'TikTok Shop terhubung', syncStatus?.mappedProducts
@@ -272,7 +270,7 @@ function renderHealth({ shopeeStatus, tiktokStatus, shopee, tiktok, syncStatus, 
   }
 
   list.innerHTML = items.length
-    ? items.map((item) => `<li><span class="alert-dot alert-${item.level}"></span><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail)}</small></div><span class="mini-status">${escapeHtml(item.tag)}</span></li>`).join('')
+    ? items.map((item) => `<li><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail)}</small></div><span class="mini-status">${escapeHtml(item.tag)}</span></li>`).join('')
     : '<li class="empty-state">Belum ada data operasional.</li>';
 }
 
@@ -294,9 +292,9 @@ function renderOmnichannel({ shopeeStatus, tiktokStatus, shopee, tiktok, syncSta
   const combinedCurrencyIsIdr = tiktokCurrency === 'IDR' || tiktokRevenue === 0;
 
   setText('#omni-revenue', combinedCurrencyIsIdr ? rupiah(shopeeRevenue + tiktokRevenue) : `${rupiah(shopeeRevenue)} + ${tiktokCurrency} ${formatCount(tiktokRevenue)}`);
-  setText('#omni-revenue-sub', `Shopee ${rupiah(shopeeRevenue)} · TikTok ${tiktokCurrency === 'IDR' ? rupiah(tiktokRevenue) : `${tiktokCurrency} ${formatCount(tiktokRevenue)}`}`);
+  setText('#omni-revenue-sub', `Shopee ${rupiah(shopeeRevenue)}, TikTok ${tiktokCurrency === 'IDR' ? rupiah(tiktokRevenue) : `${tiktokCurrency} ${formatCount(tiktokRevenue)}`}`);
   setText('#omni-orders', formatCount(shopeeOrderCount + tiktokOrders.length));
-  setText('#omni-orders-sub', `Shopee ${formatCount(shopeeOrderCount)} · TikTok ${formatCount(tiktokOrders.length)}`);
+  setText('#omni-orders-sub', `Shopee ${formatCount(shopeeOrderCount)}, TikTok ${formatCount(tiktokOrders.length)}`);
 
   const profitEl = $('#omni-profit');
   if (profitEl) {
@@ -304,7 +302,7 @@ function renderOmnichannel({ shopeeStatus, tiktokStatus, shopee, tiktok, syncSta
       profitEl.textContent = rupiah(shopeeFinance.netProfit);
       profitEl.classList.toggle('profit-pos', number(shopeeFinance.netProfit) >= 0);
       profitEl.classList.toggle('profit-neg', number(shopeeFinance.netProfit) < 0);
-      setText('#omni-profit-sub', `Margin ${shopeeFinance.netMarginPct || 0}% · Shopee`);
+      setText('#omni-profit-sub', `Margin ${shopeeFinance.netMarginPct || 0}%, Shopee`);
     } else {
       profitEl.textContent = '-';
       setText('#omni-profit-sub', shopeeStatus?.role === 'owner' ? 'Memuat data keuangan...' : 'Hanya untuk owner');
@@ -316,7 +314,7 @@ function renderOmnichannel({ shopeeStatus, tiktokStatus, shopee, tiktok, syncSta
   // Shopee channel card
   setBadge('#omni-shopee-badge', shopeeConnected ? 'Terhubung' : (shopeeStatus?.configured === false ? 'Belum dikonfigurasi' : 'Belum terhubung'), shopeeConnected ? 'on' : (shopeeStatus?.configured === false ? 'warn' : 'off'));
   setText('#omni-shopee-meta', shopeeConnected
-    ? `${shopeeStatus.shops?.length || 0} toko · ${shopeeStatus.activeShopId === 'all' ? 'gabungan semua toko' : `Shop ID ${shopeeStatus.activeShopId || '-'}`}`
+    ? `${shopeeStatus.shops?.length || 0} toko, ${shopeeStatus.activeShopId === 'all' ? 'gabungan semua toko' : `Shop ID ${shopeeStatus.activeShopId || '-'}`}`
     : 'Belum ada toko Shopee terhubung');
   setText('#omni-shopee-orders', shopeeConnected && shopee && !shopee.__error ? formatCount(shopeeOrderCount) : '-');
   setText('#omni-shopee-revenue', shopeeConnected && shopee && !shopee.__error ? rupiah(shopeeRevenue) : '-');
@@ -331,7 +329,7 @@ function renderOmnichannel({ shopeeStatus, tiktokStatus, shopee, tiktok, syncSta
   // TikTok channel card
   setBadge('#omni-tiktok-badge', tiktokConnected ? 'Terhubung' : (tiktokStatus?.configured === false ? 'Belum dikonfigurasi' : 'Belum terhubung'), tiktokConnected ? 'on' : (tiktokStatus?.configured === false ? 'warn' : 'off'));
   setText('#omni-tiktok-meta', tiktokConnected
-    ? `${tiktokStatus.sellerName || 'Seller'} · toko ${tiktokStatus.activeShopId || '-'}`
+    ? `${tiktokStatus.sellerName || 'Seller'}, toko ${tiktokStatus.activeShopId || '-'}`
     : 'Belum ada toko TikTok Shop terhubung');
   setText('#omni-tiktok-orders', tiktokConnected && tiktok && !tiktok.__error ? formatCount(tiktokOrders.length) : '-');
   setText('#omni-tiktok-revenue', tiktokConnected && tiktok && !tiktok.__error
