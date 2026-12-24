@@ -39,48 +39,103 @@
 
     <div class="app-shell" id="dashboard-shell" hidden>
       <aside class="sidebar" id="sidebar">
-        <div class="brand">
-          <div><strong>Anyostore</strong><span>Seller Hub</span></div>
+        <div class="rail" role="tablist" aria-label="Grup menu">
+          <div class="rail-mark" aria-hidden="true">A</div>
+          <button type="button" class="rail-btn active" data-rail-group="workspace" role="tab" aria-selected="true" aria-label="Workspace" title="Workspace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" class="rail-btn" data-rail-group="operations" role="tab" aria-selected="false" aria-label="Operasional" title="Operasional"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 5H5l1-5Z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M9 12h6"/></svg></button>
+          <button type="button" class="rail-btn owner-only" data-rail-group="growth" role="tab" aria-selected="false" aria-label="Pertumbuhan" title="Pertumbuhan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l4 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg></button>
+          <button type="button" class="rail-btn" data-rail-group="catalog" role="tab" aria-selected="false" aria-label="Katalog" title="Katalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></button>
+          <button type="button" class="rail-btn" data-rail-group="channels" role="tab" aria-selected="false" aria-label="Kanal" title="Kanal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1-4H5L4 9Z"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg></button>
+          <button type="button" class="rail-btn rail-tools" data-rail-group="tools" role="tab" aria-selected="false" aria-label="Alat dan pengaturan" title="Alat &amp; pengaturan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
         </div>
-        <nav class="sidebar-nav" aria-label="Navigasi utama">
-          <p class="nav-group-label">Workspace</p>
-          <a class="nav-item active" href="#omnichannel" data-view="omnichannel"><span class="nav-label">Omnichannel</span></a>
-          <a class="nav-item" href="#tasks" data-view="tasks"><span class="nav-label">Pusat Tugas</span><span class="nav-badge" id="task-nav-badge" hidden>0</span></a>
-          <a class="nav-item owner-only" href="#finance" data-view="finance"><span class="nav-label">Keuangan &amp; Laba</span></a>
-          <p class="nav-group-label">Operasional</p>
-          <a class="nav-item" href="#orders" data-view="orders"><span class="nav-label">Pesanan &amp; Retur</span></a>
-          <a class="nav-item" href="#inbox" data-view="inbox"><span class="nav-label">Chat &amp; Follow-up</span><span class="nav-badge" id="chat-nav-badge" hidden>0</span></a>
-          <a class="nav-item owner-only" href="#health" data-view="health"><span class="nav-label">Kesehatan &amp; Ulasan</span></a>
-          <p class="nav-group-label">Pertumbuhan</p>
-          <a class="nav-item owner-only" href="#promos" data-view="promos"><span class="nav-label">Promo &amp; Voucher</span></a>
-          <a class="nav-item owner-only" href="#ads" data-view="ads"><span class="nav-label">Iklan &amp; ROAS</span></a>
-          <a class="nav-item owner-only" href="#affiliate" data-view="affiliate"><span class="nav-label">Shopee Affiliate</span></a>
-          <a class="nav-item owner-only" href="#video" data-view="video"><span class="nav-label">Shopee Video</span></a>
-          <p class="nav-group-label">Katalog</p>
-          <a class="nav-item" href="#products" data-view="products"><span class="nav-label">Produk &amp; HPP</span></a>
-          <a class="nav-item" href="#titles" data-view="titles"><span class="nav-label">Judul &amp; Keyword</span></a>
-          <p class="nav-group-label">Kanal</p>
-          <a class="nav-item" href="#overview" data-view="overview"><span class="nav-label">Ringkasan Shopee</span></a>
-          <a class="nav-item owner-only" href="#tiktok" data-view="tiktok"><span class="nav-label">TikTok Shop</span></a>
-        </nav>
-        <div class="sidebar-account">
-          <p class="nav-group-label sidebar-account-label">Alat</p>
-          <button id="pos-sync-button" type="button" class="nav-action owner-only">Sinkron POS</button>
-          <button id="users-button" type="button" class="nav-action owner-only">Kelola pengguna</button>
-          <button id="notify-button" type="button" class="nav-action owner-only">Notifikasi Telegram</button>
-          <button id="audit-log-button" type="button" class="nav-action owner-only">Audit log</button>
-          <button id="backup-button" type="button" class="nav-action owner-only">Backup data</button>
-          <button id="weekly-report-button" type="button" class="nav-action owner-only">Laporan mingguan</button>
-          <button id="integration-status-button" type="button" class="nav-action owner-only">Status Integrasi API</button>
-          <button id="install-app-button" type="button" class="nav-action" hidden>Install aplikasi</button>
-          <button id="theme-toggle-button" type="button" class="nav-action">Mode gelap</button>
-          <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
-          <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
+        <div class="flyout" id="sidebar-flyout">
+          <div class="flyout-head"><strong>Anyostore</strong><span>Seller Hub</span></div>
+          <div class="flyout-group active" data-rail-panel="workspace">
+            <p class="nav-group-label">Workspace</p>
+            <a class="nav-item active" href="#omnichannel" data-view="omnichannel"><span class="nav-label">Omnichannel</span></a>
+            <a class="nav-item" href="#tasks" data-view="tasks"><span class="nav-label">Pusat Tugas</span><span class="nav-badge" id="task-nav-badge" hidden>0</span></a>
+            <a class="nav-item owner-only" href="#finance" data-view="finance"><span class="nav-label">Keuangan &amp; Laba</span></a>
+          </div>
+          <div class="flyout-group" data-rail-panel="operations">
+            <p class="nav-group-label">Operasional</p>
+            <a class="nav-item" href="#orders" data-view="orders"><span class="nav-label">Pesanan &amp; Retur</span></a>
+            <a class="nav-item" href="#inbox" data-view="inbox"><span class="nav-label">Chat &amp; Follow-up</span><span class="nav-badge" id="chat-nav-badge" hidden>0</span></a>
+            <a class="nav-item owner-only" href="#health" data-view="health"><span class="nav-label">Kesehatan &amp; Ulasan</span></a>
+          </div>
+          <div class="flyout-group" data-rail-panel="growth">
+            <p class="nav-group-label">Pertumbuhan</p>
+            <a class="nav-item owner-only" href="#promos" data-view="promos"><span class="nav-label">Promo &amp; Voucher</span></a>
+            <a class="nav-item owner-only" href="#ads" data-view="ads"><span class="nav-label">Iklan &amp; ROAS</span></a>
+            <a class="nav-item owner-only" href="#affiliate" data-view="affiliate"><span class="nav-label">Shopee Affiliate</span></a>
+            <a class="nav-item owner-only" href="#video" data-view="video"><span class="nav-label">Shopee Video</span></a>
+          </div>
+          <div class="flyout-group" data-rail-panel="catalog">
+            <p class="nav-group-label">Katalog</p>
+            <a class="nav-item" href="#products" data-view="products"><span class="nav-label">Produk &amp; HPP</span></a>
+            <a class="nav-item" href="#titles" data-view="titles"><span class="nav-label">Judul &amp; Keyword</span></a>
+          </div>
+          <div class="flyout-group" data-rail-panel="channels">
+            <p class="nav-group-label">Kanal</p>
+            <a class="nav-item" href="#overview" data-view="overview"><span class="nav-label">Ringkasan Shopee</span></a>
+            <a class="nav-item owner-only" href="#tiktok" data-view="tiktok"><span class="nav-label">TikTok Shop</span></a>
+          </div>
+          <div class="flyout-group" data-rail-panel="tools">
+            <p class="nav-group-label">Alat &amp; pengaturan</p>
+            <div class="sidebar-account">
+              <button id="pos-sync-button" type="button" class="nav-action owner-only">Sinkron POS</button>
+              <button id="users-button" type="button" class="nav-action owner-only">Kelola pengguna</button>
+              <button id="notify-button" type="button" class="nav-action owner-only">Notifikasi Telegram</button>
+              <button id="audit-log-button" type="button" class="nav-action owner-only">Audit log</button>
+              <button id="backup-button" type="button" class="nav-action owner-only">Backup data</button>
+              <button id="weekly-report-button" type="button" class="nav-action owner-only">Laporan mingguan</button>
+              <button id="integration-status-button" type="button" class="nav-action owner-only">Status Integrasi API</button>
+              <button id="install-app-button" type="button" class="nav-action" hidden>Install aplikasi</button>
+              <button id="theme-toggle-button" type="button" class="nav-action">Mode gelap</button>
+              <label class="theme-picker"><span>Warna tema</span>
+                <select id="theme-palette-select" class="select-input" aria-label="Warna tema">
+                  <option value="paper">Kertas</option>
+                  <option value="denim">Denim</option>
+                  <option value="sage">Sage</option>
+                  <option value="clay">Tanah liat</option>
+                </select>
+              </label>
+              <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
+              <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
+            </div>
+            <div class="sidebar-footer"><span class="connection-dot"></span><div><strong>Mode demo</strong><small>Siap dihubungkan ke API</small></div></div>
+          </div>
         </div>
-        <div class="sidebar-footer"><span class="connection-dot"></span><div><strong>Mode demo</strong><small>Siap dihubungkan ke API</small></div></div>
       </aside>
 
+      <nav class="mobile-bottom-nav" aria-label="Navigasi utama mobile">
+        <button type="button" class="mobile-tab active" data-mobile-view="omnichannel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Omni</span></button>
+        <button type="button" class="mobile-tab" data-mobile-view="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 5H5l1-5Z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M9 12h6"/></svg><span>Pesanan</span></button>
+        <button type="button" class="mobile-tab" data-mobile-view="inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/><path d="M8 10h8M8 14h5"/></svg><span>Chat</span></button>
+        <button type="button" class="mobile-tab" data-mobile-view="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>Produk</span></button>
+        <button type="button" class="mobile-tab" id="mobile-more-button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Lainnya</span></button>
+      </nav>
+      <div class="mobile-sheet-backdrop" id="mobile-sheet-backdrop" hidden></div>
+      <section class="mobile-sheet" id="mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="mobile-sheet-title" hidden>
+        <div class="mobile-sheet-head">
+          <strong id="mobile-sheet-title">Semua menu</strong>
+          <button type="button" class="link-button" id="mobile-sheet-close">Tutup</button>
+        </div>
+        <div class="mobile-sheet-body">
+          <div id="mobile-sheet-nav"></div>
+          <div id="mobile-sheet-tools"></div>
+          <label class="theme-picker"><span>Warna tema</span>
+            <select id="theme-palette-select-mobile" class="select-input" aria-label="Warna tema mobile">
+              <option value="paper">Kertas</option>
+              <option value="denim">Denim</option>
+              <option value="sage">Sage</option>
+              <option value="clay">Tanah liat</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
       <main class="main-content">
+        <div class="mobile-brand"><strong>Anyostore</strong><span>Seller Hub</span></div>
         <header class="topbar">
           <div class="topbar-title">
             <p class="topbar-date" id="current-date"></p>
@@ -1112,5 +1167,6 @@
     <script type="module" src="./src/app.js"></script>
     <script type="module" src="./src/tiktok.js"></script>
     <script type="module" src="./src/omnichannel.js"></script>
+    <script type="module" src="./src/sidebar.js"></script>
   </body>
 </html>

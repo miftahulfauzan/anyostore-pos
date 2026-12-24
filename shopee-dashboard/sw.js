@@ -1,10 +1,11 @@
-const CACHE_NAME = 'anyostore-shopee-shell-v9';
+const CACHE_NAME = 'anyostore-shopee-shell-v10';
 const SHELL_ASSETS = [
   '/',
   '/src/styles.css',
   '/src/app.js',
   '/src/tiktok.js',
   '/src/omnichannel.js',
+  '/src/sidebar.js',
   '/src/recommendations.js',
   '/src/fonts/plus-jakarta-sans-latin.woff2',
   '/src/fonts/plus-jakarta-sans-latin-ext.woff2',
