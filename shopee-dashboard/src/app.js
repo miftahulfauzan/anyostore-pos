@@ -555,6 +555,11 @@ async function loadHppAndAds() {
   }
 }
 
+function currentShopeePeriodMeta() {
+  const periodKey = state.from && state.to ? `${state.from}|${state.to}` : `days:${Number(state.days || 7)}`;
+  return { periodKey, shopId: state.activeShopId || '' };
+}
+
 async function loadShopData({ refresh = false } = {}) {
   const params = new URLSearchParams();
   if (state.activeShopId) params.set('shopId', state.activeShopId);
@@ -566,32 +571,39 @@ async function loadShopData({ refresh = false } = {}) {
   }
   if (refresh) params.set('refresh', '1');
 
-  const response = await fetch(`/api/shop/overview?${params}`);
-  if (response.status === 401) {
-    showLogin('Sesi berakhir. Masuk kembali untuk melihat data toko.');
-    throw new Error('Sesi berakhir.');
+  try {
+    const response = await fetch(`/api/shop/overview?${params}`);
+    if (response.status === 401) {
+      showLogin('Sesi berakhir. Masuk kembali untuk melihat data toko.');
+      throw new Error('Sesi berakhir.');
+    }
+    if (!response.ok) throw new Error((await response.json()).error || 'Gagal memuat data Shopee.');
+    const payload = await response.json();
+    if (payload.products?.length) {
+      state.products = payload.products;
+      state.selectedProduct = state.products[0].id;
+    } else {
+      state.products = [];
+      state.selectedProduct = '';
+    }
+    state.finance = payload.finance || state.finance;
+    state.audit = payload.audit || null;
+    state.dailyTrend = payload.dailyTrend || [];
+    state.orderSummary = payload.orderSummary || state.orderSummary;
+    state.orders = payload.orders || [];
+    state.connected = true;
+    state.shopeeLoaded = true;
+    render();
+    const periodLabel = payload.period ? ` (${payload.period.from} s/d ${payload.period.to})` : '';
+    $('#finance-period-note').textContent = `Periode${periodLabel}`;
+    $('#data-source').textContent = `Data Shopee diperbarui ${new Date(payload.fetchedAt).toLocaleString('id-ID')}.`;
+    window.dispatchEvent(new CustomEvent('pos-data-refreshed', { detail: { shopee: payload, meta: currentShopeePeriodMeta() } }));
+  } catch (error) {
+    if (error.message !== 'Sesi berakhir.') {
+      window.dispatchEvent(new CustomEvent('pos-data-refreshed', { detail: { error: error.message || 'Gagal memuat data Shopee.', meta: currentShopeePeriodMeta() } }));
+    }
+    throw error;
   }
-  if (!response.ok) throw new Error((await response.json()).error || 'Gagal memuat data Shopee.');
-  const payload = await response.json();
-  if (payload.products?.length) {
-    state.products = payload.products;
-    state.selectedProduct = state.products[0].id;
-  } else {
-    state.products = [];
-    state.selectedProduct = '';
-  }
-  state.finance = payload.finance || state.finance;
-  state.audit = payload.audit || null;
-  state.dailyTrend = payload.dailyTrend || [];
-  state.orderSummary = payload.orderSummary || state.orderSummary;
-  state.orders = payload.orders || [];
-  state.connected = true;
-  state.shopeeLoaded = true;
-  render();
-  const periodLabel = payload.period ? ` (${payload.period.from} s/d ${payload.period.to})` : '';
-  $('#finance-period-note').textContent = `Periode${periodLabel}`;
-  $('#data-source').textContent = `Data Shopee diperbarui ${new Date(payload.fetchedAt).toLocaleString('id-ID')}.`;
-  window.dispatchEvent(new CustomEvent('pos-data-refreshed'));
 }
 
 async function loadConnectionStatus() {
@@ -603,8 +615,10 @@ async function loadConnectionStatus() {
     state.connected = status.connected;
     state.shops = status.shops || [];
     state.activeShopId = status.activeShopId || status.shopId || '';
+    const previousRole = state.role;
     state.role = status.role || 'owner';
     document.body.classList.toggle('role-staff', state.role !== 'owner');
+    if (previousRole !== state.role) window.dispatchEvent(new CustomEvent('pos-role-change'));
     renderShopSelect();
     $('#connect-button').textContent = status.connected ? '+ Tambah toko' : 'Hubungkan Shopee';
     $('.sidebar-footer strong').textContent = status.connected ? `${state.shops.length} toko terhubung` : 'Belum terhubung';
@@ -701,12 +715,24 @@ $('#keyword-file').addEventListener('change', async (event) => {
   }
 });
 
-$('#refresh-button').addEventListener('click', () => {
-  if (!state.connected) return;
-  loadShopData({ refresh: true }).then(() => {
-    $('#refresh-button').textContent = 'Diperbarui';
-    setTimeout(() => { $('#refresh-button').textContent = 'Perbarui analisis'; }, 1200);
-  }).catch((error) => { $('#data-source').textContent = error.message; });
+$('#refresh-button').addEventListener('click', async () => {
+  const button = $('#refresh-button');
+  if (button.disabled) return;
+  const originalLabel = button.dataset.label || button.textContent;
+  button.dataset.label = originalLabel;
+  button.disabled = true;
+  button.textContent = 'Memperbarui...';
+  try {
+    if (state.connected) await loadShopData({ refresh: true });
+    window.dispatchEvent(new CustomEvent('pos-data-refresh-requested'));
+    button.textContent = 'Diperbarui';
+    setTimeout(() => { button.textContent = originalLabel; }, 1200);
+  } catch (error) {
+    $('#data-source').textContent = error.message;
+    button.textContent = originalLabel;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $('#shop-select').addEventListener('change', async (event) => {
@@ -734,8 +760,12 @@ document.querySelectorAll('.period-chips .chip').forEach((chip) => {
     state.days = Number(chip.dataset.days || 7);
     state.from = '';
     state.to = '';
+    const fromInput = $('#date-from');
+    const toInput = $('#date-to');
+    if (fromInput) fromInput.value = '';
+    if (toInput) toInput.value = '';
     window.dispatchEvent(new CustomEvent('pos-period-change'));
-    if (state.connected) await loadShopData();
+    if (state.connected) await loadShopData().catch(() => {});
   });
 });
 
@@ -743,11 +773,16 @@ $('#apply-date-button').addEventListener('click', async () => {
   const from = $('#date-from').value;
   const to = $('#date-to').value;
   if (!from || !to) return;
+  if (from > to) {
+    const source = $('#data-source');
+    if (source) source.textContent = 'Tanggal mulai harus sebelum tanggal akhir.';
+    return;
+  }
   document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
   state.from = from;
   state.to = to;
   window.dispatchEvent(new CustomEvent('pos-period-change'));
-  if (state.connected) await loadShopData();
+  if (state.connected) await loadShopData().catch(() => {});
 });
 
 $('#save-hpp-button').addEventListener('click', async () => {
@@ -4246,6 +4281,11 @@ const initialHashView = (location.hash || '').replace(/^#/, '').split('?')[0];
 setActiveView(VIEW_META[initialHashView] ? initialHashView : 'omnichannel');
 
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
+
+window.addEventListener('pos-session-expired', () => {
+  const shell = $('#dashboard-shell');
+  if (shell && !shell.hidden) showLogin('Sesi berakhir. Masuk kembali.');
+});
 
 function showLogin(message = '') {
   state.products = [];

@@ -154,11 +154,11 @@
           </div>
         </header>
 
-        <section class="channel-switcher" aria-label="Pilih kanal">
+        <section class="channel-switcher" aria-label="Pilih kanal" data-views="omnichannel overview tiktok">
           <div class="channel-tabs" role="tablist">
-            <button type="button" class="channel-tab active" data-channel-view="omnichannel" role="tab">Semua kanal</button>
-            <button type="button" class="channel-tab" data-channel-view="overview" role="tab">Shopee</button>
-            <button type="button" class="channel-tab" data-channel-view="tiktok" role="tab">TikTok Shop</button>
+            <button type="button" class="channel-tab active" data-channel-view="omnichannel" role="tab" aria-selected="true">Semua kanal</button>
+            <button type="button" class="channel-tab" data-channel-view="overview" role="tab" aria-selected="false">Shopee</button>
+            <button type="button" class="channel-tab owner-only" data-channel-view="tiktok" role="tab" aria-selected="false">TikTok Shop</button>
           </div>
           <div class="channel-status" id="channel-status-strip" aria-live="polite"></div>
         </section>
@@ -177,95 +177,136 @@
           </div>
         </section>
 
-        <section id="omnichannel" class="section-block" data-views="omnichannel">
-          <div class="stats-grid omni-kpi-grid">
+        <section id="omnichannel" class="section-block" data-views="omnichannel" aria-busy="false">
+          <div id="omni-error" class="omni-alert" role="alert" hidden>
+            <span id="omni-error-text"></span>
+            <button type="button" class="button button-secondary button-small" id="omni-retry-button">Coba lagi</button>
+          </div>
+
+          <div class="omni-toolbar">
+            <div>
+              <h2>Ringkasan semua kanal</h2>
+              <p class="section-sub" id="omni-updated-at">Memuat data...</p>
+            </div>
+            <button type="button" class="button button-secondary button-small" id="omni-refresh-button">Perbarui data</button>
+          </div>
+
+          <div id="omni-empty" class="omni-empty" hidden>
+            <div>
+              <strong>Belum ada kanal terhubung</strong>
+              <p>Hubungkan Shopee atau TikTok Shop untuk memantau omzet, pesanan, stok, dan tindakan penting dalam satu layar.</p>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="button button-primary button-small" id="omni-empty-connect-shopee">Hubungkan Shopee</button>
+              <button type="button" class="button button-secondary button-small owner-only" id="omni-empty-connect-tiktok">Hubungkan TikTok Shop</button>
+            </div>
+          </div>
+
+          <div class="stats-grid omni-kpi-grid" id="omni-kpi-grid">
             <article class="stat-card">
               <span>Omzet Gabungan</span>
-              <strong id="omni-revenue">-</strong>
+              <strong id="omni-revenue">—</strong>
               <small id="omni-revenue-sub">Shopee + TikTok Shop</small>
             </article>
             <article class="stat-card">
               <span>Total Pesanan</span>
-              <strong id="omni-orders">-</strong>
+              <strong id="omni-orders">—</strong>
               <small id="omni-orders-sub">Semua kanal</small>
             </article>
             <article class="stat-card owner-only" data-tone="accent">
               <span>Laba Bersih Shopee</span>
-              <strong id="omni-profit">-</strong>
+              <strong id="omni-profit">—</strong>
               <small id="omni-profit-sub">Setelah HPP, iklan &amp; opex</small>
             </article>
-            <article class="stat-card" data-tone="danger">
-              <span>Stok Menipis</span>
-              <strong id="omni-stock">-</strong>
+            <article class="stat-card" id="omni-stock-card" data-tone="danger">
+              <span>Stok Menipis Shopee</span>
+              <strong id="omni-stock">—</strong>
               <small id="omni-stock-sub">Produk stok ≤ 5</small>
             </article>
           </div>
 
           <div class="channel-grid">
-            <article class="channel-card" id="omni-shopee-card">
+            <article class="channel-card" id="omni-shopee-card" data-channel="shopee">
               <header class="channel-card-head">
                 <div class="channel-identity">
+                  <span class="channel-mark channel-mark-shopee" aria-hidden="true">S</span>
                   <div><strong>Shopee</strong><small id="omni-shopee-meta">Memuat status...</small></div>
                 </div>
                 <span class="channel-state-badge" id="omni-shopee-badge">-</span>
               </header>
               <div class="channel-metrics">
-                <div class="channel-metric"><span>Order</span><strong id="omni-shopee-orders">-</strong></div>
-                <div class="channel-metric"><span>Omzet kotor</span><strong id="omni-shopee-revenue">-</strong></div>
-                <div class="channel-metric"><span>Laba bersih</span><strong id="omni-shopee-profit">-</strong></div>
-                <div class="channel-metric"><span>ROAS iklan</span><strong id="omni-shopee-roas">-</strong></div>
+                <div class="channel-metric"><span>Order</span><strong id="omni-shopee-orders">—</strong></div>
+                <div class="channel-metric"><span>Omzet kotor</span><strong id="omni-shopee-revenue">—</strong></div>
+                <div class="channel-metric"><span>Laba bersih</span><strong id="omni-shopee-profit">—</strong></div>
+                <div class="channel-metric"><span>ROAS iklan</span><strong id="omni-shopee-roas">—</strong></div>
               </div>
               <footer class="channel-card-foot">
                 <small id="omni-shopee-note">-</small>
                 <div class="inline-actions">
                   <button type="button" class="button button-primary button-small" id="omni-shopee-connect" hidden>Hubungkan Shopee</button>
-                  <button type="button" class="button button-ghost button-small" data-channel-jump="overview">Buka ringkasan Shopee</button>
+                  <button type="button" class="button button-secondary button-small" id="omni-shopee-open" hidden>Buka ringkasan Shopee</button>
                 </div>
               </footer>
             </article>
 
-            <article class="channel-card" id="omni-tiktok-card">
+            <article class="channel-card owner-only" id="omni-tiktok-card" data-channel="tiktok">
               <header class="channel-card-head">
                 <div class="channel-identity">
+                  <span class="channel-mark channel-mark-tiktok" aria-hidden="true">T</span>
                   <div><strong>TikTok Shop</strong><small id="omni-tiktok-meta">Memuat status...</small></div>
                 </div>
                 <span class="channel-state-badge" id="omni-tiktok-badge">-</span>
               </header>
               <div class="channel-metrics">
-                <div class="channel-metric"><span>Order</span><strong id="omni-tiktok-orders">-</strong></div>
-                <div class="channel-metric"><span>GMV pesanan</span><strong id="omni-tiktok-revenue">-</strong></div>
-                <div class="channel-metric"><span>Produk</span><strong id="omni-tiktok-products">-</strong></div>
-                <div class="channel-metric"><span>Sinkron POS</span><strong id="omni-tiktok-sync">-</strong></div>
+                <div class="channel-metric"><span>Order</span><strong id="omni-tiktok-orders">—</strong></div>
+                <div class="channel-metric"><span>GMV pesanan</span><strong id="omni-tiktok-revenue">—</strong></div>
+                <div class="channel-metric"><span>Produk</span><strong id="omni-tiktok-products">—</strong></div>
+                <div class="channel-metric"><span>Sinkron POS</span><strong id="omni-tiktok-sync">—</strong></div>
               </div>
               <footer class="channel-card-foot">
                 <small id="omni-tiktok-note">-</small>
                 <div class="inline-actions">
-                  <button type="button" class="button button-primary button-small" data-channel-jump="tiktok">Kelola TikTok Shop</button>
+                  <button type="button" class="button button-primary button-small" id="omni-tiktok-connect" hidden>Hubungkan TikTok Shop</button>
+                  <button type="button" class="button button-secondary button-small" id="omni-tiktok-open" hidden>Kelola TikTok Shop</button>
                 </div>
               </footer>
             </article>
           </div>
 
-          <div class="operations-grid omni-lower-grid">
-            <section class="panel">
+          <div class="operations-grid omni-lower-grid" id="omni-lower-grid">
+            <section class="panel omni-orders-panel">
               <div class="panel-heading">
                 <div>
                   <h2>Pesanan terbaru</h2>
+                  <p class="panel-description" id="omni-orders-desc">Gabungan Shopee dan TikTok Shop</p>
                 </div>
-                <span class="count-badge" id="omni-order-count">0</span>
+                <div class="omni-panel-actions">
+                  <div class="segmented omni-order-filter" id="omni-order-filter" role="tablist" aria-label="Filter kanal pesanan">
+                    <button type="button" class="segment active" data-omni-order-filter="all" role="tab" aria-selected="true">Semua</button>
+                    <button type="button" class="segment" data-omni-order-filter="shopee" role="tab" aria-selected="false">Shopee</button>
+                    <button type="button" class="segment owner-only" data-omni-order-filter="tiktok" role="tab" aria-selected="false">TikTok</button>
+                  </div>
+                  <span class="count-badge" id="omni-order-count">0</span>
+                </div>
               </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>Kanal</th><th>Order</th><th>Status</th><th>Total</th><th>Waktu</th></tr></thead>
+              <div class="table-wrap omni-orders-wrap">
+                <table class="omni-orders-table">
+                  <thead><tr><th>Kanal</th><th>Order</th><th>Status</th><th class="num">Total</th><th class="num">Waktu</th></tr></thead>
                   <tbody id="omni-orders-body"><tr><td colspan="5" class="empty-state">Memuat pesanan...</td></tr></tbody>
                 </table>
               </div>
+              <div class="omni-panel-foot">
+                <small id="omni-orders-note"></small>
+                <button type="button" class="link-button" data-channel-jump="orders">Lihat semua pesanan</button>
+              </div>
             </section>
-            <section class="panel">
+            <section class="panel omni-health-panel">
               <div class="panel-heading">
                 <div>
                   <h2>Status operasional</h2>
+                  <p class="panel-description" id="omni-health-summary">Hal yang perlu ditindaklanjuti lintas kanal</p>
                 </div>
+                <span class="count-badge" id="omni-health-count">0</span>
               </div>
               <ul id="omni-health-list" class="signal-list"><li class="empty-state">Memuat ringkasan...</li></ul>
             </section>

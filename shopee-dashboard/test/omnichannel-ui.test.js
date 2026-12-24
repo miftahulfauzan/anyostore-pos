@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8');
 const appSource = readFileSync(resolve(root, 'src/app.js'), 'utf8');
+const omnichannelSource = readFileSync(resolve(root, 'src/omnichannel.js'), 'utf8');
 
 test('dashboard does not ship demo catalog or demo labels', () => {
   for (const forbidden of ['Kaos Oversize Basic', 'Kemeja Linen Santai', 'Vest Rajut Casual', 'keywordData', 'Mode demo', 'Data demo']) {
@@ -24,6 +25,18 @@ test('omnichannel shell preserves every feature view and navigation target', () 
   assert.ok(html.includes('id="omnichannel"'));
   assert.ok(html.includes('src="./src/omnichannel.js"'));
   assert.ok(html.includes('id="channel-status-strip"'));
+});
+
+test('omnichannel shell exposes filter, loading, error, and empty-state controls', () => {
+  const ids = ['omni-error', 'omni-error-text', 'omni-retry-button', 'omni-refresh-button', 'omni-empty', 'omni-order-filter', 'omni-health-count', 'omni-empty-connect-shopee', 'omni-empty-connect-tiktok'];
+  for (const id of ids) assert.ok(html.includes(`id="${id}"`), `elemen UX hilang: #${id}`);
+  assert.ok(html.includes('data-omni-order-filter="all"'));
+  assert.ok(html.includes('data-omni-order-filter="shopee"'));
+  assert.ok(html.includes('data-omni-order-filter="tiktok"'));
+  assert.ok(omnichannelSource.includes('renderErrorBanner'));
+  assert.ok(omnichannelSource.includes('setOmniBusy'));
+  assert.ok(omnichannelSource.includes('buildHealthItems'));
+  assert.ok(omnichannelSource.includes('status-pill'));
 });
 
 test('omnichannel shell keeps critical controls and modal ids intact', () => {

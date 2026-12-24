@@ -408,6 +408,13 @@ function onViewChange(event) {
 
 window.addEventListener('pos-view-change', onViewChange);
 
+window.addEventListener('pos-data-refresh-requested', () => {
+  if (loaded || (location.hash || '').startsWith('#tiktok')) {
+    loaded = false;
+    loadTikTokView();
+  }
+});
+
 document.addEventListener('submit', async (event) => {
   if (event.target?.id === 'tiktok-pos-form') {
     event.preventDefault();
