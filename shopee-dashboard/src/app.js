@@ -562,6 +562,7 @@ async function loadShopData({ refresh = false } = {}) {
   const periodLabel = payload.period ? ` (${payload.period.from} s/d ${payload.period.to})` : '';
   $('#finance-period-note').textContent = `Periode${periodLabel}`;
   $('#data-source').textContent = `Data Shopee diperbarui ${new Date(payload.fetchedAt).toLocaleString('id-ID')}.`;
+  window.dispatchEvent(new CustomEvent('pos-data-refreshed'));
 }
 
 async function loadConnectionStatus() {
@@ -692,6 +693,7 @@ document.querySelectorAll('.period-chips .chip').forEach((chip) => {
     state.days = Number(chip.dataset.days || 7);
     state.from = '';
     state.to = '';
+    window.dispatchEvent(new CustomEvent('pos-period-change'));
     if (state.connected) await loadShopData();
   });
 });
@@ -703,6 +705,7 @@ $('#apply-date-button').addEventListener('click', async () => {
   document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
   state.from = from;
   state.to = to;
+  window.dispatchEvent(new CustomEvent('pos-period-change'));
   if (state.connected) await loadShopData();
 });
 
@@ -1081,7 +1084,8 @@ $('#pos-sync-form').addEventListener('submit', async (event) => {
 });
 
 const VIEW_META = {
-  overview: { title: 'Ringkasan Toko', subtitle: 'Pantau performa, laba bersih, stok, dan prioritas tindakan toko Anda.' },
+  omnichannel: { title: 'Omnichannel', subtitle: 'Satu layar untuk Shopee dan TikTok Shop: pesanan, chat, iklan, keuangan, dan stok.' },
+  overview: { title: 'Ringkasan Shopee', subtitle: 'Pantau performa, laba bersih, stok, dan prioritas tindakan toko Shopee Anda.' },
   tasks: { title: 'Pusat Tugas', subtitle: 'Semua hal yang perlu ditindaklanjuti hari ini dalam satu daftar.' },
   promos: { title: 'Promo & Voucher', subtitle: 'Kelola Promo Toko, Voucher, Bundle Deal, Flash Sale, dan Follow Prize.' },
   finance: { title: 'Keuangan & Laba', subtitle: 'Omzet kotor, potongan escrow Shopee, HPP, biaya iklan, dan laba bersih.' },
@@ -4198,7 +4202,7 @@ document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
 loadQuickReplies();
 applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'auto');
 const initialHashView = (location.hash || '').replace(/^#/, '').split('?')[0];
-setActiveView(VIEW_META[initialHashView] ? initialHashView : 'overview');
+setActiveView(VIEW_META[initialHashView] ? initialHashView : 'omnichannel');
 
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
 
@@ -4218,6 +4222,7 @@ function showDashboard() {
   $('#login-screen').hidden = true;
   $('#dashboard-shell').hidden = false;
   render();
+  window.dispatchEvent(new CustomEvent('pos-dashboard-shown'));
 }
 
 $('#login-form').addEventListener('submit', async (event) => {

@@ -1,7 +1,7 @@
 {
-  "name": "Anyostore Seller Hub",
+  "name": "Anyostore Omnichannel Seller Hub",
   "short_name": "Anyostore Hub",
-  "description": "Dashboard operasional Shopee: penjualan, laba, chat, follow-up, promo, dan iklan.",
+  "description": "Dashboard omnichannel Shopee & TikTok Shop: pesanan, chat, laba, iklan, promo, dan sinkronisasi POS.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
