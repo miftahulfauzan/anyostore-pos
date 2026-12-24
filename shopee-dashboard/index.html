@@ -102,7 +102,7 @@
               <button id="change-password-button" type="button" class="nav-action">Ubah password</button>
               <button id="logout-button" type="button" class="nav-action nav-action-danger">Keluar</button>
             </div>
-            <div class="sidebar-footer"><span class="connection-dot"></span><div><strong>Mode demo</strong><small>Siap dihubungkan ke API</small></div></div>
+            <div class="sidebar-footer"><span class="connection-dot"></span><div><strong>Belum terhubung</strong><small>Hubungkan toko Shopee</small></div></div>
           </div>
         </div>
       </aside>
@@ -147,7 +147,7 @@
               <input id="global-search" type="search" class="search-input" placeholder="Cari halaman, produk, order..." aria-label="Pencarian global" autocomplete="off" />
               <div id="global-search-results" class="search-results" hidden></div>
             </div>
-            <select id="shop-select" class="select-input" aria-label="Pilih toko"><option value="">Mode demo</option></select>
+            <select id="shop-select" class="select-input" aria-label="Pilih toko"><option value="">Belum ada toko</option></select>
             <button id="connect-button" class="button button-primary">Hubungkan Shopee</button>
             <button id="refresh-button" class="button button-secondary">Perbarui</button>
             <button id="export-pdf-button" class="button button-ghost" type="button">Cetak PDF</button>
@@ -571,7 +571,7 @@
             </div>
             <div id="faq-rules-list" class="faq-rules"></div>
             <form id="faq-rule-form" class="inline-form">
-              <label class="field"><span>Keyword</span><input id="faq-keyword" type="text" maxlength="120" placeholder="contoh: ready" required /></label>
+              <label class="field"><span>Keyword</span><input id="faq-keyword" type="text" maxlength="120" placeholder="mis. ready" required /></label>
               <label class="field field-wide"><span>Balasan</span><input id="faq-reply" type="text" maxlength="1000" placeholder="Tulis balasan otomatis..." required /></label>
               <button type="submit" class="button button-primary">Tambah aturan</button>
             </form>
@@ -644,7 +644,7 @@
               <label class="field"><span>GMV iklan (Rp)</span><input id="ads-gmv" type="number" min="0" step="100" placeholder="0" required /></label>
               <button type="submit" class="button button-primary">Simpan Iklan</button>
             </form>
-            <p id="ads-status" class="import-status">Format CSV: tanggal,biaya,gmv (contoh: 2026-12-03,50000,350000)</p>
+            <p id="ads-status" class="import-status">Format CSV: tanggal,biaya,gmv</p>
             <div class="table-wrap">
               <table><thead><tr><th>Tanggal</th><th>Biaya Iklan</th><th>GMV Iklan</th><th>ROAS</th><th>ACOS</th></tr></thead><tbody id="ads-table-body"></tbody></table>
             </div>
@@ -715,7 +715,7 @@
               <label class="field"><span>Komisi (Rp)</span><input id="aff-commission" type="number" min="0" step="100" placeholder="0" required /></label>
               <button type="submit" class="button button-primary">Simpan Affiliate</button>
             </form>
-            <p id="affiliate-status" class="import-status">Format CSV: tanggal,nama_affiliate,order,gmv,komisi (contoh: 2026-12-16,Kreator A,12,1800000,144000)</p>
+            <p id="affiliate-status" class="import-status">Format CSV: tanggal,nama_affiliate,order,gmv,komisi</p>
             <div class="table-wrap">
               <table><thead><tr><th>Tanggal</th><th>Affiliate / Produk</th><th>Order</th><th>GMV</th><th>Komisi</th><th>Rate</th></tr></thead><tbody id="affiliate-table-body"></tbody></table>
             </div>
@@ -746,7 +746,7 @@
               <label class="field"><span>GMV (Rp)</span><input id="vid-gmv" type="number" min="0" step="100" placeholder="0" required /></label>
               <button type="submit" class="button button-primary">Simpan Video</button>
             </form>
-            <p id="video-status" class="import-status">Format CSV: tanggal,judul,views,likes,order,gmv (contoh: 2026-12-16,OOTD Kemeja Denim,4500,210,9,1350000)</p>
+            <p id="video-status" class="import-status">Format CSV: tanggal,judul,views,likes,order,gmv</p>
             <div class="table-wrap">
               <table><thead><tr><th>Tanggal</th><th>Judul Video</th><th>Views</th><th>Likes</th><th>Order</th><th>GMV</th></tr></thead><tbody id="video-table-body"></tbody></table>
             </div>
@@ -973,7 +973,7 @@
         </section>
 
         <footer class="footer">
-          <span id="data-source">Data demo - hubungkan toko untuk memuat data Shopee.</span>
+          <span id="data-source">Belum ada data Shopee. Hubungkan toko untuk memuat data.</span>
           <span>Jangan bagikan Partner Key.</span>
         </footer>
       </main>

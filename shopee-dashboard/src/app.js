@@ -1,26 +1,11 @@
 import { buildRecommendations, buildStoreAudit, recommendTitles, parseKeywordCsv, trendLabel, inventoryAlerts, recommendCampaigns } from './recommendations.js';
 
-const keywordData = [
-  { keyword: 'kemeja denim wanita', volume: 18400 },
-  { keyword: 'kemeja jeans wanita oversize', volume: 14800 },
-  { keyword: 'celana jeans wanita highwaist', volume: 16200 },
-  { keyword: 'jaket jeans wanita oversize', volume: 11900 },
-  { keyword: 'kemeja wanita jumbo ld 120', volume: 9300 },
-  { keyword: 'atasan denim wanita lengan panjang', volume: 8700 },
-];
-
-const products = [
-  { id: 'p1', name: 'Kaos Oversize Basic', productName: 'Kaos Oversize Basic', category: 'Kaos Pria', title: 'Kaos', attributes: ['Cotton Combed', 'Hitam'], stock: 0, orders7d: 0, ordersPrevious7d: 8, margin: 0.3, keywords: keywordData },
-  { id: 'p2', name: 'Kemeja Linen Santai', productName: 'Kemeja Linen Santai', category: 'Kemeja Pria', title: 'Kemeja Linen Santai Pria', attributes: ['Lengan Pendek', 'Cream'], stock: 14, orders7d: 4, ordersPrevious7d: 7, margin: 0.28, keywords: keywordData },
-  { id: 'p3', name: 'Celana Cargo Relaxed', productName: 'Celana Cargo Relaxed', category: 'Celana Pria', title: 'Celana Cargo Pria Relaxed Fit', attributes: ['Hitam', 'Multi Pocket'], stock: 32, orders7d: 12, ordersPrevious7d: 10, margin: 0.35, keywords: keywordData },
-  { id: 'p4', name: 'Vest Rajut Casual', productName: 'Vest Rajut Casual', category: 'Vest Wanita', title: 'Vest Rajut', attributes: ['Oversize', 'Moka'], stock: 3, orders7d: 1, ordersPrevious7d: 3, margin: 0.22, keywords: keywordData },
-];
-
 const state = {
-  products: structuredClone(products),
-  keywords: [...keywordData],
-  selectedProduct: products[0].id,
+  products: [],
+  keywords: [],
+  selectedProduct: '',
   connected: false,
+  shopeeLoaded: false,
   shops: [],
   activeShopId: '',
   days: 7,
@@ -90,19 +75,25 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
 
 function renderStats() {
-  const totalOrders = state.products.reduce((sum, product) => sum + product.orders7d, 0);
-  const previousOrders = state.products.reduce((sum, product) => sum + product.ordersPrevious7d, 0);
-  const change = previousOrders ? Math.round(((totalOrders - previousOrders) / previousOrders) * 100) : 0;
+  const totalOrders = state.products.reduce((sum, product) => sum + Number(product.orders7d || 0), 0);
+  const previousOrders = state.products.reduce((sum, product) => sum + Number(product.ordersPrevious7d || 0), 0);
+  const change = previousOrders ? Math.round(((totalOrders - previousOrders) / previousOrders) * 100) : null;
   $('#orders-value').textContent = format(totalOrders);
-  $('#orders-change').textContent = `${change}% vs minggu lalu`;
+  $('#orders-change').textContent = change === null
+    ? (state.shopeeLoaded ? 'Belum ada pembanding' : 'Belum ada data Shopee')
+    : `${change}% vs minggu lalu`;
   $('#stock-value').textContent = state.products.filter((product) => product.stock <= 0).length;
-  $('#keyword-value').textContent = format(state.keywords.reduce((sum, item) => sum + item.volume, 0));
+  $('#keyword-value').textContent = format(state.keywords.reduce((sum, item) => sum + Number(item.volume || 0), 0));
   $('#product-value').textContent = state.products.length;
 }
 
 function renderRecommendations() {
   const recommendations = buildRecommendations(state.products).slice(0, 4);
   const listEl = $('#recommendation-list');
+  if (!recommendations.length) {
+    listEl.innerHTML = '<p class="empty-state">Belum ada rekomendasi. Data produk Shopee belum tersedia.</p>';
+    return;
+  }
   listEl.innerHTML = recommendations.map((item) => {
     const product = (state.products || []).find((p) => String(p.id) === String(item.productId));
     const shopUrl = product && /^\d+$/.test(String(product.id)) && product.shopId
@@ -278,7 +269,7 @@ function renderProductTable() {
     const profitClass = estProfit >= 0 ? 'profit-pos' : 'profit-neg';
     const badgeTag = product.slowMoving ? ' · Slow' : (product.abcClass === 'A' ? ' · Top A' : '');
     return `<tr><td><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.category)}${product.sku ? ` · ${escapeHtml(product.sku)}` : ''}${badgeTag}</small></td><td><strong>${product.stock}</strong><small>${escapeHtml(posNote)}</small></td><td>${product.orders7d}</td>${isOwner ? `<td>${rupiah(product.revenue)}</td><td><input class="hpp-input" type="number" min="0" step="100" data-hpp-id="${escapeHtml(product.id)}" value="${escapeHtml(hppValue)}" placeholder="0" /></td><td><strong class="${profitClass}">${rupiah(estProfit)}</strong><small>${product.marginPct || 0}%</small></td>` : ''}<td><span class="status status-${recommendation.priority.toLowerCase()}">${escapeHtml(recommendation.priority)}</span></td><td><div class="inline-actions"><button class="link-button" data-detail-id="${escapeHtml(product.id)}">Variasi</button><button class="link-button" data-product="${escapeHtml(product.id)}">Optimalkan</button></div></td></tr>`;
-  }).join('') : '<tr><td colspan="8" class="empty-state">Tidak ada produk yang cocok.</td></tr>';
+  }).join('') : `<tr><td colspan="8" class="empty-state">${state.products.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk dari toko Shopee. Hubungkan toko untuk memuat data.'}</td></tr>`;
   document.querySelectorAll('[data-detail-id]').forEach((button) => button.addEventListener('click', () => {
     const target = state.products.find((p) => p.id === button.dataset.detailId);
     if (target) openProductDetailModal(target);
@@ -309,6 +300,23 @@ function renderFinanceChart(rows) {
 
 function renderFinance() {
   if (state.role !== 'owner' || !state.finance) return;
+  if (!state.shopeeLoaded) {
+    for (const selector of ['#fin-gross', '#fin-escrow', '#fin-cost', '#fin-profit']) {
+      const element = $(selector);
+      if (element) element.textContent = '-';
+    }
+    $('#fin-gross-change').textContent = 'Belum ada data Shopee';
+    $('#fin-gross-change').className = '';
+    $('#fin-fees').textContent = 'Hubungkan toko Shopee untuk memuat data';
+    $('#fin-cost-detail').textContent = 'HPP, opex, dan iklan belum tersedia';
+    $('#fin-profit').className = '';
+    $('#fin-margin').textContent = 'Margin: -';
+    const compareEl = $('#finance-compare');
+    if (compareEl) compareEl.innerHTML = '';
+    renderFinanceChart([]);
+    $('#daily-finance-body').innerHTML = '<tr><td colspan="9" class="empty-state">Belum ada data Shopee.</td></tr>';
+    return;
+  }
   const fin = state.finance || {};
   $('#fin-gross').textContent = rupiah(fin.grossRevenue);
   const grossChangeEl = $('#fin-gross-change');
@@ -359,14 +367,24 @@ function renderFinance() {
 
 function renderAds() {
   const fin = state.finance || {};
-  $('#ads-spend-total').textContent = rupiah(fin.adSpend);
-  $('#ads-gmv-total').textContent = rupiah(fin.adGmv);
-  $('#ads-roas').textContent = `${fin.roas || 0}x`;
-  $('#ads-bep-roas').textContent = `BEP ROAS: ${fin.bepRoas || 0}x`;
-  $('#ads-acos').textContent = `${fin.acos || 0}%`;
   const badge = $('#ads-health-badge');
-  badge.textContent = fin.adsStatus || 'Belum ada iklan';
-  badge.className = fin.adsStatus?.startsWith('Boncos') ? 'profit-neg' : (fin.adsStatus === 'Sehat' ? 'profit-pos' : '');
+  if (!state.shopeeLoaded) {
+    $('#ads-spend-total').textContent = '-';
+    $('#ads-gmv-total').textContent = '-';
+    $('#ads-roas').textContent = '-';
+    $('#ads-bep-roas').textContent = 'BEP: -';
+    $('#ads-acos').textContent = '-';
+    badge.textContent = 'Belum ada data Shopee';
+    badge.className = '';
+  } else {
+    $('#ads-spend-total').textContent = rupiah(fin.adSpend);
+    $('#ads-gmv-total').textContent = rupiah(fin.adGmv);
+    $('#ads-roas').textContent = `${fin.roas || 0}x`;
+    $('#ads-bep-roas').textContent = `BEP ROAS: ${fin.bepRoas || 0}x`;
+    $('#ads-acos').textContent = `${fin.acos || 0}%`;
+    badge.textContent = fin.adsStatus || 'Belum ada iklan';
+    badge.className = fin.adsStatus?.startsWith('Boncos') ? 'profit-neg' : (fin.adsStatus === 'Sehat' ? 'profit-pos' : '');
+  }
 
   const entries = (state.adsEntries || []).slice(0, 30);
   $('#ads-table-body').innerHTML = entries.length
@@ -442,7 +460,7 @@ function renderOrders() {
 function renderShopSelect() {
   const select = $('#shop-select');
   if (!state.shops.length) {
-    select.innerHTML = '<option value="">Mode demo</option>';
+    select.innerHTML = '<option value="">Belum ada toko</option>';
     return;
   }
   const options = state.shops.map((shop) => `<option value="${escapeHtml(shop.shopId)}">${escapeHtml(shop.shopName)} (${escapeHtml(shop.shopId)})</option>`);
@@ -455,7 +473,11 @@ function renderShopSelect() {
 
 function renderTitleSuggestions() {
   const product = state.products.find((item) => item.id === state.selectedProduct);
-  if (!product) return;
+  if (!product) {
+    $('#title-product').textContent = '-';
+    $('#title-suggestions').innerHTML = '<p class="empty-state">Belum ada produk Shopee untuk dianalisis.</p>';
+    return;
+  }
   const suggestions = recommendTitles({ ...product, keywords: state.keywords });
   const canApplyShopee = state.role === 'owner' && state.shops.length > 0 && /^\d+$/.test(String(product.id));
   $('#title-product').textContent = product.name;
@@ -496,20 +518,25 @@ function renderTitleSuggestions() {
 }
 
 function renderKeywords() {
-  $('#keyword-table-body').innerHTML = [...state.keywords].sort((a, b) => b.volume - a.volume).slice(0, 6).map((item, index) => `<tr><td><span class="rank">${index + 1}</span>${escapeHtml(item.keyword)}</td><td>${format(item.volume)}</td><td><span class="keyword-bar"><i style="width:${Math.min(100, item.volume / 180)}%"></i></span></td></tr>`).join('');
+  const rows = [...state.keywords].sort((a, b) => Number(b.volume || 0) - Number(a.volume || 0)).slice(0, 6);
+  $('#keyword-table-body').innerHTML = rows.length
+    ? rows.map((item, index) => `<tr><td><span class="rank">${index + 1}</span>${escapeHtml(item.keyword)}</td><td>${format(item.volume)}</td><td><span class="keyword-bar"><i style="width:${Math.min(100, Number(item.volume || 0) / 180)}%"></i></span></td></tr>`).join('')
+    : '<tr><td colspan="3" class="empty-state">Belum ada keyword. Import CSV keyword untuk mulai.</td></tr>';
 }
 
 function renderOperations() {
   const alerts = inventoryAlerts(state.products);
   $('#alert-count').textContent = alerts.length;
-  $('#alerts-list').innerHTML = alerts.length ? alerts.map((alert) => `<li><span class="alert-dot alert-${alert.severity.toLowerCase()}"></span><div><strong>${escapeHtml(alert.productName)}</strong><small>${escapeHtml(alert.type)} · perlu ditindaklanjuti</small></div><span class="mini-status">${escapeHtml(alert.severity)}</span></li>`).join('') : '<li class="empty-state">Tidak ada peringatan stok.</li>';
+  $('#alerts-list').innerHTML = alerts.length ? alerts.map((alert) => `<li><span class="alert-dot alert-${alert.severity.toLowerCase()}"></span><div><strong>${escapeHtml(alert.productName)}</strong><small>${escapeHtml(alert.type)} · perlu ditindaklanjuti</small></div><span class="mini-status">${escapeHtml(alert.severity)}</span></li>`).join('') : `<li class="empty-state">${state.products.length ? 'Tidak ada peringatan stok.' : 'Belum ada data produk Shopee.'}</li>`;
 
   const campaigns = recommendCampaigns(state.products);
   $('#campaign-count').textContent = campaigns.length;
-  $('#campaign-list').innerHTML = campaigns.length ? campaigns.map((campaign) => `<li><div><strong>${escapeHtml(campaign.productName)}</strong><small>${escapeHtml(campaign.reason)}</small></div><span class="budget">Rp${format(campaign.suggestedBudget)}</span></li>`).join('') : '<li class="empty-state">Belum ada produk yang memenuhi kriteria kampanye.</li>';
+  $('#campaign-list').innerHTML = campaigns.length ? campaigns.map((campaign) => `<li><div><strong>${escapeHtml(campaign.productName)}</strong><small>${escapeHtml(campaign.reason)}</small></div><span class="budget">Rp${format(campaign.suggestedBudget)}</span></li>`).join('') : `<li class="empty-state">${state.products.length ? 'Belum ada produk yang memenuhi kriteria kampanye.' : 'Belum ada data produk Shopee.'}</li>`;
 
   const trendRows = state.products.map((product) => ({ ...product, trend: trendLabel(product.orders7d, product.ordersPrevious7d) }));
-  $('#trend-table-body').innerHTML = trendRows.map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td>${product.orders7d}</td><td>${product.ordersPrevious7d}</td><td><span class="trend trend-${product.trend.toLowerCase()}">${escapeHtml(product.trend)}</span></td></tr>`).join('');
+  $('#trend-table-body').innerHTML = trendRows.length
+    ? trendRows.map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td>${product.orders7d}</td><td>${product.ordersPrevious7d}</td><td><span class="trend trend-${product.trend.toLowerCase()}">${escapeHtml(product.trend)}</span></td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty-state">Belum ada data produk Shopee.</td></tr>';
 }
 
 async function loadHppAndAds() {
@@ -551,6 +578,7 @@ async function loadShopData({ refresh = false } = {}) {
     state.selectedProduct = state.products[0].id;
   } else {
     state.products = [];
+    state.selectedProduct = '';
   }
   state.finance = payload.finance || state.finance;
   state.audit = payload.audit || null;
@@ -558,6 +586,7 @@ async function loadShopData({ refresh = false } = {}) {
   state.orderSummary = payload.orderSummary || state.orderSummary;
   state.orders = payload.orders || [];
   state.connected = true;
+  state.shopeeLoaded = true;
   render();
   const periodLabel = payload.period ? ` (${payload.period.from} s/d ${payload.period.to})` : '';
   $('#finance-period-note').textContent = `Periode${periodLabel}`;
@@ -578,8 +607,8 @@ async function loadConnectionStatus() {
     document.body.classList.toggle('role-staff', state.role !== 'owner');
     renderShopSelect();
     $('#connect-button').textContent = status.connected ? '+ Tambah toko' : 'Hubungkan Shopee';
-    $('.sidebar-footer strong').textContent = status.connected ? `${state.shops.length} toko terhubung` : 'Mode demo';
-    $('.sidebar-footer small').textContent = status.connected ? (state.activeShopId === 'all' ? 'Mode gabungan' : `Shop ID ${state.activeShopId}`) : 'Siap dihubungkan ke API';
+    $('.sidebar-footer strong').textContent = status.connected ? `${state.shops.length} toko terhubung` : 'Belum terhubung';
+    $('.sidebar-footer small').textContent = status.connected ? (state.activeShopId === 'all' ? 'Mode gabungan' : `Shop ID ${state.activeShopId}`) : 'Hubungkan toko Shopee';
     await loadHppAndAds();
     if (state.role === 'owner') {
       await Promise.allSettled([
@@ -597,9 +626,14 @@ async function loadConnectionStatus() {
         $('#data-source').textContent = `Gagal memuat data Shopee: ${error.message}`;
       }
     } else {
+      state.shopeeLoaded = false;
+      state.products = [];
+      state.selectedProduct = '';
       render();
     }
-  } catch { /* static file preview tetap memakai data demo */ }
+  } catch {
+    $('#data-source').textContent = 'Gagal memuat status toko Shopee.';
+  }
 }
 
 function renderStoreAudit() {
@@ -607,6 +641,13 @@ function renderStoreAudit() {
   const summaryEl = $('#audit-summary-text');
   const listEl = $('#audit-issues-list');
   if (!badge || !summaryEl || !listEl) return;
+  if (!state.shopeeLoaded || (!state.products.length && !state.audit)) {
+    badge.textContent = '-';
+    badge.className = 'count-badge';
+    summaryEl.textContent = 'Belum ada data toko Shopee. Hubungkan toko untuk melihat audit.';
+    listEl.innerHTML = '';
+    return;
+  }
   const audit = state.audit || buildStoreAudit({
     products: state.products || [],
     finance: state.finance || {},
@@ -4207,10 +4248,11 @@ setActiveView(VIEW_META[initialHashView] ? initialHashView : 'omnichannel');
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
 
 function showLogin(message = '') {
-  state.products = structuredClone(products);
-  state.keywords = [...keywordData];
-  state.selectedProduct = products[0].id;
+  state.products = [];
+  state.keywords = [];
+  state.selectedProduct = '';
   state.connected = false;
+  state.shopeeLoaded = false;
   render();
   $('#dashboard-shell').hidden = true;
   $('#login-screen').hidden = false;

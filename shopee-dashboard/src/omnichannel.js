@@ -290,11 +290,12 @@ function renderOmnichannel({ shopeeStatus, tiktokStatus, shopee, tiktok, syncSta
   const shopeeRevenue = shopeeFinance ? number(shopeeFinance.grossRevenue) : number(shopeeOrderSummary.grossRevenue);
   const shopeeOrderCount = number(shopeeOrderSummary.all ?? shopeeOrders.length);
   const combinedCurrencyIsIdr = tiktokCurrency === 'IDR' || tiktokRevenue === 0;
+  const noChannel = !shopeeConnected && !tiktokConnected;
 
-  setText('#omni-revenue', combinedCurrencyIsIdr ? rupiah(shopeeRevenue + tiktokRevenue) : `${rupiah(shopeeRevenue)} + ${tiktokCurrency} ${formatCount(tiktokRevenue)}`);
-  setText('#omni-revenue-sub', `Shopee ${rupiah(shopeeRevenue)}, TikTok ${tiktokCurrency === 'IDR' ? rupiah(tiktokRevenue) : `${tiktokCurrency} ${formatCount(tiktokRevenue)}`}`);
-  setText('#omni-orders', formatCount(shopeeOrderCount + tiktokOrders.length));
-  setText('#omni-orders-sub', `Shopee ${formatCount(shopeeOrderCount)}, TikTok ${formatCount(tiktokOrders.length)}`);
+  setText('#omni-revenue', noChannel ? '-' : (combinedCurrencyIsIdr ? rupiah(shopeeRevenue + tiktokRevenue) : `${rupiah(shopeeRevenue)} + ${tiktokCurrency} ${formatCount(tiktokRevenue)}`));
+  setText('#omni-revenue-sub', noChannel ? 'Belum ada kanal terhubung' : `Shopee ${rupiah(shopeeRevenue)}, TikTok ${tiktokCurrency === 'IDR' ? rupiah(tiktokRevenue) : `${tiktokCurrency} ${formatCount(tiktokRevenue)}`}`);
+  setText('#omni-orders', noChannel ? '-' : formatCount(shopeeOrderCount + tiktokOrders.length));
+  setText('#omni-orders-sub', noChannel ? 'Hubungkan Shopee atau TikTok Shop' : `Shopee ${formatCount(shopeeOrderCount)}, TikTok ${formatCount(tiktokOrders.length)}`);
 
   const profitEl = $('#omni-profit');
   if (profitEl) {
@@ -305,7 +306,7 @@ function renderOmnichannel({ shopeeStatus, tiktokStatus, shopee, tiktok, syncSta
       setText('#omni-profit-sub', `Margin ${shopeeFinance.netMarginPct || 0}%, Shopee`);
     } else {
       profitEl.textContent = '-';
-      setText('#omni-profit-sub', shopeeStatus?.role === 'owner' ? 'Memuat data keuangan...' : 'Hanya untuk owner');
+      setText('#omni-profit-sub', !shopeeConnected ? 'Belum terhubung' : (shopeeStatus?.role === 'owner' ? 'Memuat data keuangan...' : 'Hanya untuk owner'));
     }
   }
   setText('#omni-stock', shopeeConnected && shopee && !shopee.__error ? formatCount(lowStock.length) : '-');

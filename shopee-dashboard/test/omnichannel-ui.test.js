@@ -5,6 +5,14 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+const appSource = readFileSync(resolve(root, 'src/app.js'), 'utf8');
+
+test('dashboard does not ship demo catalog or demo labels', () => {
+  for (const forbidden of ['Kaos Oversize Basic', 'Kemeja Linen Santai', 'Vest Rajut Casual', 'keywordData', 'Mode demo', 'Data demo']) {
+    assert.equal(html.includes(forbidden), false, `dummy text masih ada di index.html: ${forbidden}`);
+    assert.equal(appSource.includes(forbidden), false, `dummy text masih ada di app.js: ${forbidden}`);
+  }
+});
 
 test('omnichannel shell preserves every feature view and navigation target', () => {
   const views = ['omnichannel', 'overview', 'tasks', 'finance', 'orders', 'inbox', 'promos', 'ads', 'health', 'affiliate', 'video', 'products', 'titles', 'tiktok'];
