@@ -44,6 +44,36 @@ function renderStatus(status) {
   if (connect) connect.hidden = !status.configured;
   const disconnect = $('#tiktok-disconnect-button');
   if (disconnect) disconnect.hidden = !status.connected;
+  const redirectInput = $('#tiktok-redirect-url');
+  const redirectBox = $('#tiktok-redirect-box');
+  if (redirectInput) redirectInput.value = status.redirectUrl || `${location.origin}/api/tiktok/auth/callback`;
+  if (redirectBox) redirectBox.hidden = false;
+}
+
+async function copyTikTokRedirectUrl() {
+  const input = $('#tiktok-redirect-url');
+  const feedback = $('#tiktok-copy-feedback');
+  if (!input) return;
+  const text = input.value;
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch { /* fallback di bawah */ }
+  if (!copied) {
+    try {
+      input.focus();
+      input.select();
+      copied = document.execCommand('copy');
+    } catch { copied = false; }
+  }
+  if (feedback) {
+    feedback.textContent = copied ? 'Link berhasil disalin.' : 'Gagal menyalin otomatis — pilih teks di kotak lalu salin manual.';
+    feedback.hidden = false;
+    setTimeout(() => { feedback.hidden = true; }, 2500);
+  }
 }
 
 function renderShops(shops) {
@@ -355,7 +385,15 @@ document.addEventListener('submit', async (event) => {
   }
 });
 
+document.addEventListener('focusin', (event) => {
+  if (event.target?.id === 'tiktok-redirect-url') event.target.select();
+});
+
 document.addEventListener('click', async (event) => {
+  if (event.target.closest('#tiktok-copy-redirect-button')) {
+    await copyTikTokRedirectUrl();
+    return;
+  }
   if (event.target.closest('#tiktok-pos-preview-button')) {
     await runPosSync('preview');
     return;
