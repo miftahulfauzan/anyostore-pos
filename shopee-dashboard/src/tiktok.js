@@ -342,10 +342,40 @@ async function runReturnSync(mode) {
   }
 }
 
+function showOAuthNoticeFromHash() {
+  const notice = $('#tiktok-oauth-notice');
+  if (!notice) return;
+  const rawHash = String(location.hash || '').replace(/^#/, '');
+  const queryIndex = rawHash.indexOf('?');
+  if (queryIndex < 0) {
+    notice.hidden = true;
+    return;
+  }
+  const params = new URLSearchParams(rawHash.slice(queryIndex + 1));
+  const error = params.get('error');
+  const connected = params.get('connected');
+  if (connected) {
+    notice.textContent = 'Toko TikTok Shop berhasil dihubungkan.';
+    notice.hidden = false;
+  } else if (error) {
+    const labels = {
+      invalid_state: 'Sesi otorisasi tidak valid atau kedaluwarsa. Coba klik "Hubungkan TikTok Shop" lagi dari dashboard.',
+      not_configured: 'Konfigurasi TikTok Shop di server belum lengkap.',
+      no_code: 'TikTok tidak mengirim kode otorisasi. Coba ulangi dari tombol "Hubungkan TikTok Shop".',
+    };
+    notice.textContent = labels[error] || `Gagal menghubungkan TikTok Shop: ${decodeURIComponent(error)}`;
+    notice.hidden = false;
+  } else {
+    notice.hidden = true;
+  }
+  history.replaceState({}, '', `${location.pathname}#tiktok`);
+}
+
 async function loadTikTokView() {
   if (loading) return;
   loading = true;
   try {
+    showOAuthNoticeFromHash();
     await loadTikTokPosStatus();
     const status = await tiktokApi('/api/tiktok/status');
     renderStatus(status);

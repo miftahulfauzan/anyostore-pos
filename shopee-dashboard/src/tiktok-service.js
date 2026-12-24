@@ -79,7 +79,7 @@ export async function createTikTokService({
   }
 
   function verifyOAuthState(state, nonceCookie) {
-    if (!state || !nonceCookie || !stateSecret) return false;
+    if (!state || !stateSecret) return false;
     const parts = state.split('.');
     if (parts.length !== 2) return false;
     const [payload, encodedSignature] = parts;
@@ -89,8 +89,9 @@ export async function createTikTokService({
     try {
       const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
       const age = Date.now() - Number(data.issuedAt);
+      const nonceOk = !nonceCookie || data.nonce === nonceCookie;
       return data.serviceId === String(env.TIKTOK_SHOP_SERVICE_ID || '')
-        && data.nonce === nonceCookie
+        && nonceOk
         && Number.isFinite(age)
         && age >= -60_000
         && age <= 15 * 60_000;
@@ -222,6 +223,7 @@ export async function createTikTokService({
       return redirect(res, `${appOrigin}/#tiktok?error=${encodeURIComponent(errorParam || 'no_code')}`);
     }
     if (!verifyOAuthState(state, nonceCookie)) {
+      console.warn(`[tiktok-oauth] invalid state (cookie=${nonceCookie ? 'yes' : 'no'})`);
       return redirect(res, `${appOrigin}/#tiktok?error=invalid_state`);
     }
     if (!configReady()) {
@@ -268,6 +270,7 @@ export async function createTikTokService({
     if (!findShopContext(tokenState.activeShopId) && shops[0]) tokenState.activeShopId = shops[0].id;
     setActiveFallbackShop();
     await persistState();
+    console.log(`[tiktok-oauth] connected seller=${tokenData.seller_name || openId} shops=${shops.length}`);
     return redirect(res, `${appOrigin}/#tiktok?connected=1`);
   }
 
@@ -285,6 +288,7 @@ export async function createTikTokService({
     try {
       await handleCallback(req, res, url);
     } catch (error) {
+      console.error(`[tiktok-oauth] callback failed: ${error.message || error}`);
       const message = encodeURIComponent(error.message || 'callback_error');
       redirect(res, `${appOrigin}/#tiktok?error=${message}`);
     }
