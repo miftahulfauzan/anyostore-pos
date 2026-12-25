@@ -1040,3 +1040,23 @@ body.data-loading .channel-switcher { opacity: 1; pointer-events: auto; }
 @media print {
   .subnav, .toast-stack { display: none !important; }
 }
+
+/* Tambah toko: menu pilih Shopee / TikTok Shop */
+.add-shop-wrap { position: relative; display: inline-flex; }
+.add-shop-menu { position: absolute; top: calc(100% + 6px); right: 0; width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 6px; z-index: 45; display: grid; gap: 4px; }
+.add-shop-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: var(--radius-sm); padding: 9px 10px; min-height: 50px; color: var(--ink); }
+.add-shop-item:hover, .add-shop-item:focus-visible { background: var(--surface-2); }
+.add-shop-item strong, .add-shop-item small { display: block; }
+.add-shop-item strong { font-size: 12.5px; font-weight: 650; }
+.add-shop-item small { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.add-shop-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 750; background: var(--surface-2); border: 1px solid var(--line); }
+.add-shop-mark-shopee { color: var(--shopee); }
+.add-shop-mark-tiktok { color: var(--tiktok); }
+@media (max-width: 960px) {
+  .add-shop-menu { right: auto; left: 0; width: min(300px, calc(100vw - 24px)); }
+}
+@media (max-width: 700px) {
+  .add-shop-wrap { display: block; width: 100%; }
+  .add-shop-wrap #connect-button { width: 100%; }
+  .add-shop-menu { left: 0; right: 0; width: 100%; }
+}

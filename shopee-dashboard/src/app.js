@@ -772,7 +772,6 @@ async function loadConnectionStatus() {
     document.body.classList.toggle('role-staff', state.role !== 'owner');
     if (previousRole !== state.role) window.dispatchEvent(new CustomEvent('pos-role-change'));
     renderShopSelect();
-    $('#connect-button').textContent = status.connected ? '+ Tambah toko' : 'Hubungkan Shopee';
     $('.sidebar-footer strong').textContent = status.connected ? `${state.shops.length} toko terhubung` : 'Belum terhubung';
     $('.sidebar-footer small').textContent = status.connected ? (state.activeShopId === 'all' ? 'Mode gabungan' : `Shop ID ${state.activeShopId}`) : 'Hubungkan toko Shopee';
     await loadHppAndAds();
@@ -4832,7 +4831,48 @@ if (!VIEW_META[initialView]) {
 }
 setActiveView(VIEW_META[initialView] ? initialView : 'tasks');
 
-$('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
+function setAddShopMenuOpen(open) {
+  const menu = $('#add-shop-menu');
+  const button = $('#connect-button');
+  if (!menu || !button) return;
+  menu.hidden = !open;
+  button.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function startAddShop(channel) {
+  setAddShopMenuOpen(false);
+  if (channel === 'tiktok') {
+    window.location.href = '/api/tiktok/auth/start';
+    return;
+  }
+  window.location.href = '/api/auth/start';
+}
+
+$('#connect-button')?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const menu = $('#add-shop-menu');
+  setAddShopMenuOpen(Boolean(menu?.hidden));
+});
+
+document.addEventListener('click', (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const menu = $('#add-shop-menu');
+  if (menu && !menu.hidden && !target.closest('.add-shop-wrap')) {
+    setAddShopMenuOpen(false);
+  }
+  const item = target.closest('[data-add-shop]');
+  if (item) {
+    startAddShop(item.dataset.addShop);
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setAddShopMenuOpen(false);
+});
+
+$('#task-add-shopee-button')?.addEventListener('click', () => startAddShop('shopee'));
+$('#task-add-tiktok-button')?.addEventListener('click', () => startAddShop('tiktok'));
 
 window.addEventListener('pos-session-expired', () => {
   const shell = $('#dashboard-shell');

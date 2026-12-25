@@ -793,7 +793,7 @@ document.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
   if (target.closest('#omni-shopee-connect') || target.closest('#omni-empty-connect-shopee')) {
-    $('#connect-button')?.click();
+    window.location.href = '/api/auth/start';
     return;
   }
   if (target.closest('#omni-tiktok-connect') || target.closest('#omni-empty-connect-tiktok')) {

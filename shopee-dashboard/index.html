@@ -135,7 +135,19 @@
               <div id="global-search-results" class="search-results" hidden></div>
             </div>
             <select id="shop-select" class="select-input" aria-label="Pilih toko"><option value="">Belum ada toko</option></select>
-            <button id="connect-button" class="button button-primary">Hubungkan Shopee</button>
+            <div class="add-shop-wrap">
+              <button id="connect-button" class="button button-primary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="add-shop-menu">+ Tambah Toko</button>
+              <div id="add-shop-menu" class="add-shop-menu" role="menu" aria-labelledby="connect-button" hidden>
+                <button type="button" class="add-shop-item" role="menuitem" data-add-shop="shopee">
+                  <span class="add-shop-mark add-shop-mark-shopee" aria-hidden="true">S</span>
+                  <span><strong>Toko Shopee</strong><small>Hubungkan atau tambah toko Shopee</small></span>
+                </button>
+                <button type="button" class="add-shop-item owner-only" role="menuitem" data-add-shop="tiktok">
+                  <span class="add-shop-mark add-shop-mark-tiktok" aria-hidden="true">T</span>
+                  <span><strong>Toko TikTok Shop</strong><small>Hubungkan atau tambah toko TikTok Shop</small></span>
+                </button>
+              </div>
+            </div>
             <button id="refresh-button" class="button button-secondary">Perbarui</button>
             <button id="export-pdf-button" class="button button-ghost" type="button">Cetak PDF</button>
           </div>
@@ -380,7 +392,11 @@
                 <h2>Yang Perlu Ditindaklanjuti Hari Ini</h2>
                 <p class="panel-description">Gabungan order urgent, order belum bayar, chat belum dibaca, stok menipis, temuan audit, retur, iklan boncos, dan sinkronisasi POS.</p>
               </div>
-              <button id="task-refresh-button" type="button" class="button button-secondary">Muat ulang tugas</button>
+              <div class="inline-actions">
+                <button id="task-add-shopee-button" type="button" class="button button-primary button-small">+ Toko Shopee</button>
+                <button id="task-add-tiktok-button" type="button" class="button button-secondary button-small owner-only">+ Toko TikTok Shop</button>
+                <button id="task-refresh-button" type="button" class="button button-secondary button-small">Muat ulang tugas</button>
+              </div>
             </div>
             <p id="task-status" class="import-status">Menyusun daftar tugas...</p>
             <div id="task-list" class="task-list"></div>
