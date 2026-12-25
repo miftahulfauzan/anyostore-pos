@@ -244,7 +244,14 @@ export async function createTikTokService({
       apiBase: env.TIKTOK_SHOP_API_BASE || undefined,
       fetchImpl,
     });
-    const shopsPayload = await shopClient.getAuthorizedShops();
+    let shopsPayload;
+    try {
+      shopsPayload = await shopClient.getAuthorizedShops();
+    } catch (error) {
+      const scopes = Array.isArray(tokenData.granted_scopes) ? tokenData.granted_scopes.join(', ') : '';
+      console.error(`[tiktok-oauth] getAuthorizedShops failed: ${error.message} | granted_scopes=${scopes || 'none'}`);
+      throw error;
+    }
     const shops = (shopsPayload?.data?.shops || []).map((shop) => ({
       id: String(shop.id || ''),
       name: shop.name || '',
