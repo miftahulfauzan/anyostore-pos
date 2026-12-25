@@ -18,7 +18,7 @@ const TOOLS = [
   },
   {
     name: 'shopee_ads_overview',
-    description: 'Ambil saldo iklan, performa harian (ROAS, biaya, GMV, pesanan), dan daftar ID campaign Shopee Ads.',
+    description: 'Ambil saldo iklan, performa harian (ROAS, biaya, GMV, pesanan), dan daftar ID campaign Shopee Ads. Semua angka biaya sudah termasuk PPN 11%.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -30,7 +30,7 @@ const TOOLS = [
   },
   {
     name: 'shopee_ads_campaigns',
-    description: 'Ambil daftar campaign Shopee Ads aktif beserta nama, status, modal harian, Target ROAS, dan performa biaya/GMV/ROAS per campaign.',
+    description: 'Ambil daftar campaign Shopee Ads aktif beserta nama, status, modal harian, Target ROAS, dan performa biaya/GMV/ROAS per campaign. Biaya sudah termasuk PPN 11%.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -192,7 +192,7 @@ const TOOLS = [
   },
   {
     name: 'shopee_ads_hourly',
-    description: 'Ambil performa Shopee Ads per jam untuk satu tanggal (DD-MM-YYYY).',
+    description: 'Ambil performa Shopee Ads per jam untuk satu tanggal (DD-MM-YYYY). Biaya sudah termasuk PPN 11%.',
     inputSchema: {
       type: 'object',
       properties: {

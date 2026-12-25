@@ -169,7 +169,44 @@ test('fetchActiveAdsCampaigns merges campaign settings and daily performance', a
     assert.equal(res.totalReturned, 1);
     assert.equal(res.campaigns[0].name, 'AT65 [5]');
     assert.equal(res.campaigns[0].roasTarget, 13.8);
-    assert.equal(res.campaigns[0].performance.broadRoas, 2.92);
+    // Expense 55.427 sebelum PPN → incl. PPN 11% = 61.524; ROAS = 161.905 / 61.524 = 2,63x
+    assert.equal(res.campaigns[0].performance.expense, 61524);
+    assert.equal(res.campaigns[0].performance.expenseExPpn, 55427);
+    assert.equal(res.campaigns[0].performance.ppnAmount, 6097);
+    assert.equal(res.campaigns[0].performance.broadRoas, 2.63);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('fetchAdsOverview menambahkan PPN 11% ke daily performance dan hitung ulang ROAS', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('/api/v2/ads/get_all_cpc_ads_daily_performance')) {
+      return new Response(JSON.stringify({
+        response: {
+          data: [{
+            date: '24-12-2026', impression: 24736, clicks: 1071, ctr: 0.0433,
+            expense: 234615, cost_per_conversion: 18047.32,
+            broad_order: 13, broad_gmv: 2332763, broad_roas: 9.94,
+            direct_order: 8, direct_gmv: 1537530, direct_roas: 6.55,
+          }],
+        },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ response: { data: [] } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const client = createShopeeClient({ partnerId: '12345', partnerKey: 'test-key', accessToken: 'tok-abc', shopId: '5046365' });
+    const overview = await fetchAdsOverview(client, { startDate: '24-12-2026', endDate: '24-12-2026' });
+    const row = overview.dailyPerformance.data.data[0];
+    assert.equal(row.expense, 260423); // 234.615 x 1,11
+    assert.equal(row.broad_roas, 8.96);
+    assert.equal(row.direct_roas, 5.9);
+    assert.equal(row.expense_includes_ppn, true);
+    assert.equal(row.ppn_rate, 0.11);
+    assert.equal(row.broad_gmv, 2332763);
   } finally {
     globalThis.fetch = originalFetch;
   }

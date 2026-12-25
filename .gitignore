@@ -37,3 +37,6 @@ frontend/test-results/
 # Local graphify & preview artifacts
 graphify-out/
 visual-previews/
+
+# Laporan harian iklan Shopee (dibuat otomatis)
+reports/

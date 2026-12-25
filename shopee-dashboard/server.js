@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildAuthUrl, createSignature, createShopeeClient, fetchActiveAdsCampaigns, fetchAdsOverview, fetchStoreOverview, getShopeeApiBase, refreshAccessToken, validateAdsEditPayload } from './src/shopee-api.js';
+import { applyDailyAdsPpn, applyAdsPpn, buildAuthUrl, createSignature, createShopeeClient, fetchActiveAdsCampaigns, fetchAdsOverview, fetchStoreOverview, getShopeeApiBase, refreshAccessToken, validateAdsEditPayload } from './src/shopee-api.js';
 import { createDataStore } from './src/data-store.js';
 import { createSessionAuth } from './src/session-auth.js';
 import { loadTokenState, saveTokenState } from './src/token-store.js';
@@ -604,7 +604,8 @@ async function routeApi(req, res, url) {
               synced.push({
                 shopId: shop.shopId,
                 date: isoDate,
-                spend: Math.round(Number(row.expense || row.cost || 0)),
+                spend: applyAdsPpn(row.expense || row.cost || 0),
+                expenseIncludesPpn: true,
                 gmv: Math.round(Number(row.direct_gmv || row.broad_gmv || row.gmv || 0)),
                 clicks: Math.round(Number(row.clicks || 0)),
                 orders: Math.round(Number(row.direct_order || row.broad_order || 0)),
@@ -2048,7 +2049,9 @@ async function routeApi(req, res, url) {
     const performanceDate = url.searchParams.get('performance_date') || '';
     if (!/^\d{2}-\d{2}-\d{4}$/.test(performanceDate)) return json(res, 400, { error: 'performance_date harus format DD-MM-YYYY.' });
     try {
-      return json(res, 200, await clientFor(shop).getAdsHourlyPerformance({ performanceDate }));
+      const payload = await clientFor(shop).getAdsHourlyPerformance({ performanceDate });
+      const response = Array.isArray(payload?.response) ? payload.response.map(applyDailyAdsPpn) : payload?.response;
+      return json(res, 200, response !== undefined ? { ...payload, response } : payload);
     } catch (error) {
       return json(res, 502, { error: error.message || 'Gagal mengambil performa iklan per jam.' });
     }

@@ -20,6 +20,7 @@ Sistem POS + katalog grosir pakaian denim wanita (multi-cabang). Live di `https:
 | `docs/agents/backend.md` | Struktur backend, tabel semua router + fitur, skema & tabel inti, daftar migrasi, aturan migrasi, alur bisnis (multi-cabang, checkout, komisi, media) |
 | `docs/agents/web-deploy.md` | Daftar halaman & komponen web, desain landing/detail produk, CI/CD, docker compose produksi |
 | `docs/agents/mobile.md` | Android/iOS: design system, navigasi, semua fitur per halaman, catatan teknis, iOS |
+| `docs/agents/shopee-ads.md` | Aturan optimasi Shopee Ads: learning phase 7 hari, evaluasi 3–7 hari, ubah maks 1×/hari ±10–20%, jangan on/off berulang, campaign 0 order dievaluasi/pause |
 | `docs/agents/audit-2026-08-24.md` | Temuan QA menyeluruh + perbaikannya |
 | `docs/agents/AGENTS-FULL-2026-11-20.md` | Salinan utuh AGENTS.md sebelum diringkas (rujukan terakhir) |
 

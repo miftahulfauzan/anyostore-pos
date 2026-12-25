@@ -1,5 +1,14 @@
 import crypto from 'node:crypto';
 
+// Shopee Ads API mengembalikan expense/biaya sebelum PPN. Semua angka biaya iklan
+// di dashboard, laporan, dan MCP wajib memakai nilai setelah PPN 11% agar akurat.
+export const ADS_PPN_RATE = 0.11;
+const ADS_PPN_FACTOR = 1 + ADS_PPN_RATE;
+
+export function applyAdsPpn(value) {
+  return Math.round(Number(value || 0) * ADS_PPN_FACTOR);
+}
+
 export function getShopeeApiBase() {
   return process.env.SHOPEE_API_BASE || 'https://partner.shopeemobile.com';
 }
@@ -903,10 +912,13 @@ export function aggregateMetrics({ orders = [], previousOrders = [], escrowBySn 
     if (shopId && shopId !== 'all' && ad.shopId !== 'all' && ad.shopId !== shopId) continue;
     if (fromDate && ad.date < fromDate) continue;
     if (toDate && ad.date > toDate) continue;
-    adSpend += Number(ad.spend || 0);
+    // Entri lama (CSV/manual) bisa belum menyertakan PPN; sinkronisasi Ads API & form baru
+    // menyimpan spend yang sudah termasuk PPN (expenseIncludesPpn=true).
+    const adSpendWithPpn = ad.expenseIncludesPpn ? Number(ad.spend || 0) : applyAdsPpn(ad.spend);
+    adSpend += adSpendWithPpn;
     adGmv += Number(ad.gmv || 0);
     const dayRow = ensureDay(ad.date);
-    dayRow.adSpend += Number(ad.spend || 0);
+    dayRow.adSpend += adSpendWithPpn;
     dayRow.adGmv += Number(ad.gmv || 0);
   }
 
@@ -1102,13 +1114,47 @@ export async function fetchAdsOverview(client, { startDate, endDate, now = Date.
     client.getProductLevelCampaignIdList({ adType: 'all', offset: 0, limit: 100 }),
   ]);
   const readResult = (entry) => (entry.status === 'fulfilled' ? { ok: true, data: entry.value?.response ?? entry.value } : { ok: false, error: entry.reason?.message || 'Gagal mengambil data iklan.' });
+  const balance = readResult(balanceResult);
+  const dailyPerformance = readResult(performanceResult);
+  if (dailyPerformance.ok) {
+    // Respons API bisa berupa array langsung, { data: [...] }, atau bersarang di response;
+    // terapkan PPN 11% di semua bentuk agar biaya & ROAS konsisten.
+    const p = dailyPerformance.data;
+    if (Array.isArray(p)) dailyPerformance.data = p.map(applyDailyAdsPpn);
+    else if (Array.isArray(p?.data)) dailyPerformance.data = { ...p, data: p.data.map(applyDailyAdsPpn) };
+    else if (Array.isArray(p?.response)) dailyPerformance.data = { ...p, response: p.response.map(applyDailyAdsPpn) };
+    else if (Array.isArray(p?.response?.data)) dailyPerformance.data = { ...p, response: { ...p.response, data: p.response.data.map(applyDailyAdsPpn) } };
+  }
   return {
     range: { startDate: start, endDate: end },
-    balance: readResult(balanceResult),
-    dailyPerformance: readResult(performanceResult),
+    balance,
+    dailyPerformance,
     campaigns: readResult(campaignsResult),
     fetchedAt: new Date(now).toISOString(),
   };
+}
+
+// Tambahkan PPN 11% ke kolom biaya pada satu baris daily/hourly performance Shopee Ads,
+// lalu hitung ulang ROAS berdasarkan biaya yang sudah termasuk PPN.
+export function applyDailyAdsPpn(row = {}) {
+  if (row.expense_includes_ppn) return row;
+  const next = { ...row };
+  const expenseIncluded = row.expense !== undefined ? applyAdsPpn(row.expense) : undefined;
+  if (expenseIncluded !== undefined) next.expense = expenseIncluded;
+  if (row.cost !== undefined) next.cost = applyAdsPpn(row.cost);
+  if (row.cost_per_conversion !== undefined) next.cost_per_conversion = Number((Number(row.cost_per_conversion || 0) * ADS_PPN_FACTOR).toFixed(2));
+  if (row.cpc !== undefined) next.cpc = Number((Number(row.cpc || 0) * ADS_PPN_FACTOR).toFixed(2));
+  const costBase = expenseIncluded ?? (Number(row.cost || 0) * ADS_PPN_FACTOR);
+  if (costBase > 0) {
+    if (row.broad_gmv !== undefined) next.broad_roas = Number((Number(row.broad_gmv || 0) / costBase).toFixed(2));
+    if (row.direct_gmv !== undefined) next.direct_roas = Number((Number(row.direct_gmv || 0) / costBase).toFixed(2));
+  } else if (row.broad_gmv !== undefined || row.direct_gmv !== undefined) {
+    next.broad_roas = 0;
+    next.direct_roas = 0;
+  }
+  next.expense_includes_ppn = true;
+  next.ppn_rate = ADS_PPN_RATE;
+  return next;
 }
 
 export async function fetchActiveAdsCampaigns(client, { startDate, endDate, includeAll = false, maxPages = 10, now = Date.now() } = {}) {
@@ -1173,6 +1219,10 @@ export async function fetchActiveAdsCampaigns(client, { startDate, endDate, incl
         directOrder: acc.directOrder + Number(m.direct_order || 0),
         directGmv: acc.directGmv + Number(m.direct_gmv || 0),
       }), { impression: 0, clicks: 0, expense: 0, broadOrder: 0, broadGmv: 0, directOrder: 0, directGmv: 0 });
+      totals.expenseExPpn = Math.round(totals.expense);
+      totals.expense = applyAdsPpn(totals.expense);
+      totals.ppnAmount = Math.round(totals.expense - totals.expenseExPpn);
+      totals.expenseIncludesPpn = true;
       totals.broadRoas = totals.expense > 0 ? Number((totals.broadGmv / totals.expense).toFixed(2)) : 0;
       totals.directRoas = totals.expense > 0 ? Number((totals.directGmv / totals.expense).toFixed(2)) : 0;
       perfById.set(id, totals);

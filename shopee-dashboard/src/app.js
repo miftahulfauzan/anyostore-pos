@@ -389,11 +389,15 @@ function renderAds() {
   const entries = (state.adsEntries || []).slice(0, 30);
   $('#ads-table-body').innerHTML = entries.length
     ? entries.map((ad) => {
-        const roas = ad.spend > 0 ? (ad.gmv / ad.spend).toFixed(2) : '0';
-        const acos = ad.gmv > 0 ? ((ad.spend / ad.gmv) * 100).toFixed(1) : '0';
-        return `<tr><td>${escapeHtml(ad.date)}</td><td>${rupiah(ad.spend)}</td><td>${rupiah(ad.gmv)}</td><td>${roas}x</td><td>${acos}%</td></tr>`;
+        const spend = ad.expenseIncludesPpn ? Number(ad.spend || 0) : Math.round(Number(ad.spend || 0) * 1.11);
+        const roas = spend > 0 ? (ad.gmv / spend).toFixed(2) : '0';
+        const acos = ad.gmv > 0 ? ((spend / ad.gmv) * 100).toFixed(1) : '0';
+        const ppnNote = ad.ppnAmount ? `<small>PPN 11%: ${rupiah(ad.ppnAmount)}</small>` : '';
+        return `<tr><td>${escapeHtml(ad.date)}</td><td>${rupiah(spend)}${ppnNote}</td><td>${rupiah(ad.gmv)}</td><td>${roas}x</td><td>${acos}%</td></tr>`;
       }).join('')
     : '<tr><td colspan="5" class="empty-state">Belum ada data iklan tersimpan.</td></tr>';
+  const ppnNoteEl = $('#ads-ppn-note');
+  if (ppnNoteEl) ppnNoteEl.textContent = 'Semua angka biaya iklan sudah termasuk PPN 11% (otomatis).';
 }
 
 function renderOrders() {
@@ -887,7 +891,7 @@ function downloadCsv(filename, headers, rows) {
 
 $('#export-finance-button').addEventListener('click', () => {
   const rows = (state.dailyTrend || []).map((r) => [r.date, r.orders, r.grossRevenue, r.escrowTotal, r.fees, r.hpp, r.opex || 0, r.adSpend, r.netProfit]);
-  downloadCsv('keuangan-shopee.csv', ['Tanggal', 'Order', 'Omzet Kotor', 'Escrow Bersih', 'Potongan Shopee', 'HPP', 'Biaya Operasional', 'Biaya Iklan', 'Laba Bersih'], rows);
+  downloadCsv('keuangan-shopee.csv', ['Tanggal', 'Order', 'Omzet Kotor', 'Escrow Bersih', 'Potongan Shopee', 'HPP', 'Biaya Operasional', 'Biaya Iklan (incl. PPN 11%)', 'Laba Bersih'], rows);
 });
 
 $('#export-products-button').addEventListener('click', () => {
@@ -2186,7 +2190,7 @@ function renderAdsCampaigns(data = {}) {
       ['Campaign', format(campaigns.length)],
       ['Aktif', format(ongoing.length)],
       ['Budget aktif/hari', rupiah(totalBudget)],
-      ['Spend · GMV', `${rupiah(totalSpend)} · ${rupiah(totalGmv)}`],
+      ['Spend · GMV (incl. PPN)', `${rupiah(totalSpend)} · ${rupiah(totalGmv)}`],
     ].map(([label, value]) => `<div class="metric-chip"><span>${label}</span><strong>${value}</strong></div>`).join('');
   }
   if (!tableEl) return;
@@ -2733,11 +2737,13 @@ $('#ads-campaign-export-button').addEventListener('click', () => {
       perf.expense || 0,
       perf.broadGmv || 0,
       perf.broadRoas || 0,
+      perf.expenseExPpn || 0,
+      perf.ppnAmount || 0,
       rec.lastEditAt ? new Date(Number(rec.lastEditAt)).toLocaleString('id-ID') : '',
       rec.lastAction || '',
     ];
   });
-  downloadCsv('campaign-shopee.csv', ['Campaign ID', 'Nama', 'Toko', 'Status', 'Tipe', 'Budget', 'Target ROAS', 'Spend', 'GMV', 'ROAS', 'Terakhir diubah', 'Aksi terakhir'], rows);
+  downloadCsv('campaign-shopee.csv', ['Campaign ID', 'Nama', 'Toko', 'Status', 'Tipe', 'Budget', 'Target ROAS', 'Spend (incl. PPN 11%)', 'GMV', 'ROAS', 'Spend sebelum PPN', 'PPN 11%', 'Terakhir diubah', 'Aksi terakhir'], rows);
 });
 
 $('#export-pdf-button').addEventListener('click', () => { window.print(); });

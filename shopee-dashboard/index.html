@@ -176,6 +176,10 @@
             <button id="apply-date-button" type="button" class="button button-secondary">Terapkan</button>
           </div>
         </section>
+        <div id="data-loading" class="data-loading" role="status" aria-live="polite" hidden>
+          <span class="data-loading-icon" aria-hidden="true"></span>
+          <span id="data-loading-text">Memuat data...</span>
+        </div>
 
         <section id="omnichannel" class="section-block" data-views="omnichannel" aria-busy="false">
           <div id="omni-error" class="omni-alert" role="alert" hidden>
@@ -666,7 +670,7 @@
         <section id="ads" class="section-block owner-only" data-views="ads">
           <div class="panel">
             <div class="panel-heading">
-              <div><h2>Monitoring Biaya Iklan Shopee</h2></div>
+              <div><h2>Monitoring Biaya Iklan Shopee</h2><p class="panel-description">Semua angka biaya iklan otomatis menghitung PPN 11%.</p></div>
               <div class="inline-actions">
                 <button id="sync-ads-button" type="button" class="button button-secondary">Tarik dari Shopee Ads</button>
                 <label class="button button-ghost" for="ads-file">Import CSV Iklan<input id="ads-file" type="file" accept=".csv,text/csv" hidden /></label>
@@ -674,20 +678,21 @@
               </div>
             </div>
             <div class="finance-grid ads-summary-grid">
-              <article class="stat-card"><span>Biaya Iklan</span><strong id="ads-spend-total">Rp0</strong><small>Periode terpilih</small></article>
+              <article class="stat-card"><span>Biaya Iklan (incl. PPN 11%)</span><strong id="ads-spend-total">Rp0</strong><small>Periode terpilih</small></article>
               <article class="stat-card"><span>GMV Iklan</span><strong id="ads-gmv-total">Rp0</strong><small>Omzet dari iklan</small></article>
               <article class="stat-card"><span>ROAS / BEP ROAS</span><strong id="ads-roas">0x</strong><small id="ads-bep-roas">BEP: 0x</small></article>
               <article class="stat-card"><span>ACOS &amp; Status</span><strong id="ads-acos">0%</strong><small id="ads-health-badge">Belum ada iklan</small></article>
             </div>
             <form id="ads-form" class="inline-form">
               <label class="field"><span>Tanggal</span><input id="ads-date" type="date" required /></label>
-              <label class="field"><span>Biaya iklan (Rp)</span><input id="ads-spend" type="number" min="0" step="100" placeholder="0" required /></label>
+              <label class="field"><span>Biaya iklan (Rp, sebelum PPN)</span><input id="ads-spend" type="number" min="0" step="100" placeholder="0" required /></label>
               <label class="field"><span>GMV iklan (Rp)</span><input id="ads-gmv" type="number" min="0" step="100" placeholder="0" required /></label>
               <button type="submit" class="button button-primary">Simpan Iklan</button>
             </form>
-            <p id="ads-status" class="import-status">Format CSV: tanggal,biaya,gmv</p>
+            <p id="ads-status" class="import-status">Format CSV: tanggal,biaya,gmv — biaya otomatis ditambah PPN 11%.</p>
+            <p id="ads-ppn-note" class="import-status">Semua angka biaya iklan sudah termasuk PPN 11% (otomatis).</p>
             <div class="table-wrap">
-              <table><thead><tr><th>Tanggal</th><th>Biaya Iklan</th><th>GMV Iklan</th><th>ROAS</th><th>ACOS</th></tr></thead><tbody id="ads-table-body"></tbody></table>
+              <table><thead><tr><th>Tanggal</th><th>Biaya Iklan (incl. PPN 11%)</th><th>GMV Iklan</th><th>ROAS</th><th>ACOS</th></tr></thead><tbody id="ads-table-body"></tbody></table>
             </div>
           </div>
           <div class="panel campaign-panel">

@@ -1,6 +1,26 @@
 import crypto from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { ADS_PPN_RATE, applyAdsPpn } from './shopee-api.js';
+
+function normalizeAdsEntry(entry = {}) {
+  const raw = Math.max(0, Number(entry.spend) || 0);
+  const expenseIncludesPpn = entry.expenseIncludesPpn === true;
+  const spend = expenseIncludesPpn ? Math.round(raw) : applyAdsPpn(raw);
+  const spendExPpn = Math.round(spend / (1 + ADS_PPN_RATE));
+  return {
+    shopId: String(entry.shopId || 'all').trim() || 'all',
+    date: String(entry.date || '').trim(),
+    spend,
+    gmv: Math.max(0, Math.round(Number(entry.gmv) || 0)),
+    clicks: Math.max(0, Math.round(Number(entry.clicks) || 0)),
+    orders: Math.max(0, Math.round(Number(entry.orders) || 0)),
+    expenseIncludesPpn: true,
+    ppnRate: ADS_PPN_RATE,
+    spendExPpn,
+    ppnAmount: Math.round(spend - spendExPpn),
+  };
+}
 
 async function readJsonFile(filePath, fallback) {
   try {
@@ -295,20 +315,23 @@ export function createDataStore(dataDir) {
 
     async loadAds() {
       const data = await readJsonFile(adsPath, { entries: [] });
-      return Array.isArray(data?.entries) ? data.entries : [];
+      const entries = Array.isArray(data?.entries) ? data.entries : [];
+      // Entri lama belum bertanda PPN → migrasi di memori ke nilai termasuk PPN 11%.
+      const migrated = entries.map((entry) => normalizeAdsEntry(entry));
+      if (migrated.some((entry) => entry.expenseIncludesPpn) && entries.some((entry) => entry.expenseIncludesPpn !== true)) {
+        await writeJsonAtomic(adsPath, { entries: migrated, updatedAt: Date.now() }).catch(() => {});
+      }
+      return migrated;
     },
 
     async saveAds(entries) {
       const byKey = new Map();
       for (const entry of entries || []) {
         const date = String(entry?.date || '').trim();
-        const shopId = String(entry?.shopId || 'all').trim();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-        const spend = Math.max(0, Math.round(Number(entry.spend) || 0));
-        const gmv = Math.max(0, Math.round(Number(entry.gmv) || 0));
-        const clicks = Math.max(0, Math.round(Number(entry.clicks) || 0));
-        const orders = Math.max(0, Math.round(Number(entry.orders) || 0));
-        byKey.set(`${shopId}:${date}`, { shopId, date, spend, gmv, clicks, orders });
+        // Semua spend iklan disimpan sudah termasuk PPN 11% (lihat ADS_PPN_RATE).
+        const normalized = normalizeAdsEntry(entry);
+        byKey.set(`${normalized.shopId}:${date}`, normalized);
       }
       const sorted = [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
       await writeJsonAtomic(adsPath, { entries: sorted, updatedAt: Date.now() });
