@@ -194,7 +194,11 @@ test('data-store menormalisasi HPP, iklan, opex, dan snapshot secara atomik', as
       { shopId: '101', date: '2026-12-01', spend: 75000, gmv: 300000, clicks: 60, orders: 6 },
     ]);
     assert.equal(ads.length, 1);
-    assert.equal(ads[0].spend, 75000);
+    // 75.000 sebelum PPN → 83.250 incl. PPN 11%
+    assert.equal(ads[0].spend, 83250);
+    assert.equal(ads[0].expenseIncludesPpn, true);
+    assert.equal(ads[0].spendExPpn, 75000);
+    assert.equal(ads[0].ppnAmount, 8250);
     assert.deepEqual(await store.loadAds(), ads);
 
     await store.saveOpex({ dailyFixedCost: 120000.4, packingPerOrder: -500 });
