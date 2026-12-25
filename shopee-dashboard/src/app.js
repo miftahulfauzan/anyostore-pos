@@ -1,4 +1,9 @@
 import { buildRecommendations, buildStoreAudit, recommendTitles, parseKeywordCsv, trendLabel, inventoryAlerts, recommendCampaigns } from './recommendations.js';
+import { uiConfirm, uiPrompt, uiForm, toast, decorateTables } from './ui.js';
+
+const PERIOD_STORAGE_KEY = 'shopee_dashboard_period';
+const VIEW_STORAGE_KEY = 'shopee_dashboard_view';
+
 
 const state = {
   products: [],
@@ -36,6 +41,10 @@ const state = {
   adsCampaigns: [],
   adsEditHistory: {},
   adsCampaignsLoaded: false,
+  adsInsightsLoaded: false,
+  productHealthLoaded: false,
+  productHealthRows: null,
+  activeSubtab: { ads: 'ads-overview', products: 'products-list' },
   health: null,
   healthLoaded: false,
   returnsLoaded: false,
@@ -79,9 +88,23 @@ let loadingError = '';
 let loadingHideTimer = null;
 
 function setDataLoadingControlsDisabled(disabled) {
-  document.querySelectorAll('.period-chips .chip, #apply-date-button, #date-from, #date-to, #refresh-button, #shop-select').forEach((control) => {
-    control.disabled = disabled;
-  });
+  // Kontrol filter tetap aktif saat data dimuat; overlay redup sudah dihapus.
+  const refresh = $('#refresh-button');
+  if (refresh && disabled && !refresh.textContent.includes('Memperbarui')) refresh.setAttribute('aria-busy', 'true');
+  if (refresh && !disabled) refresh.removeAttribute('aria-busy');
+}
+
+function showTableSkeleton(selector, cols, rows = 4) {
+  const body = typeof selector === 'string' ? $(selector) : selector;
+  if (!body) return;
+  body.innerHTML = Array.from({ length: rows }, () => `<tr class="skeleton-row"><td colspan="${cols}"><span class="skeleton-bar"></span></td></tr>`).join('');
+}
+
+function showInitialSkeletons() {
+  if (state.shopeeLoaded) return;
+  showTableSkeleton('#orders-table-body', 9, 4);
+  showTableSkeleton('#product-table-body', 8, 4);
+  showTableSkeleton('#daily-finance-body', 9, 4);
 }
 
 function renderDataLoadingState() {
@@ -90,9 +113,10 @@ function renderDataLoadingState() {
   if (!container || !text) return;
   clearTimeout(loadingHideTimer);
   if (loadingSources.size > 0) {
+    const messages = [...loadingSources.values()].filter(Boolean);
     container.hidden = false;
     container.dataset.state = 'loading';
-    text.textContent = loadingSources.get('period') || 'Memuat data...';
+    text.textContent = messages[0] || 'Memuat data...';
     document.body.classList.add('data-loading');
     setDataLoadingControlsDisabled(true);
     return;
@@ -103,12 +127,13 @@ function renderDataLoadingState() {
   if (loadingError) {
     container.dataset.state = 'error';
     text.textContent = `Gagal memuat: ${loadingError}`;
-    loadingHideTimer = setTimeout(() => { container.hidden = true; }, 5000);
+    toast(`Gagal memuat: ${loadingError}`, 'error', { duration: 4200 });
+    loadingHideTimer = setTimeout(() => { container.hidden = true; }, 6000);
   } else {
     container.dataset.state = 'done';
     const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
     text.textContent = `Selesai, data diperbarui ${time}`;
-    loadingHideTimer = setTimeout(() => { container.hidden = true; }, 2500);
+    loadingHideTimer = setTimeout(() => { container.hidden = true; }, 1800);
   }
   loadingError = '';
 }
@@ -155,8 +180,8 @@ function waitForOmnichannelCycle() {
         finish();
       }
     };
-    const fallbackTimer = setTimeout(finish, 15000);
-    noStartTimer = setTimeout(() => { if (!sawBusy) finish(); }, 1200);
+    const fallbackTimer = setTimeout(finish, 8000);
+    noStartTimer = setTimeout(() => { if (!sawBusy) finish(); }, 600);
     window.addEventListener('pos-loading-state', onState);
   });
 }
@@ -169,6 +194,13 @@ async function reloadForPeriodChange() {
     window.dispatchEvent(new CustomEvent('pos-period-change'));
     if (state.connected) await loadShopData();
     if (omniCycle) await omniCycle;
+    if (state.connected) {
+      if (state.role === 'owner') {
+        if (state.adsCampaignsLoaded || state.currentView === 'ads') { state.adsCampaignsLoaded = false; await loadAdsCampaigns().catch(() => {}); }
+        if (state.currentView === 'health') { state.healthLoaded = false; state.returnsLoaded = false; await ensureHealthLoaded().catch(() => {}); }
+      }
+      if (state.currentView === 'tasks') renderTaskCenter();
+    }
   } catch (error) {
     errorMessage = error.message || 'Gagal memuat data.';
   } finally {
@@ -277,7 +309,13 @@ async function openProductDetailModal(product) {
   document.querySelectorAll('[data-model-delete]').forEach((button) => {
     button.addEventListener('click', async () => {
       const modelId = Number(button.dataset.modelDelete);
-      if (!window.confirm('Hapus variasi ini dari produk Shopee? Pastikan stoknya kosong/tidak dijual lagi.')) return;
+      const okDelete = await uiConfirm({
+        title: 'Hapus variasi?',
+        message: 'Hapus variasi ini dari produk Shopee? Pastikan stoknya kosong/tidak dijual lagi.',
+        confirmText: 'Hapus variasi',
+        danger: true,
+      });
+      if (!okDelete) return;
       button.disabled = true;
       try {
         const res = await fetch('/api/products/model/delete', {
@@ -324,7 +362,12 @@ async function openProductDetailModal(product) {
         statusEl.textContent = 'Tidak ada perubahan.';
         return;
       }
-      if (!window.confirm(`Simpan perubahan ${stockList.length ? `${stockList.length} stok` : ''}${stockList.length && priceList.length ? ' dan ' : ''}${priceList.length ? `${priceList.length} harga` : ''} ke Shopee?`)) return;
+      const okSaveModels = await uiConfirm({
+        title: 'Simpan perubahan ke Shopee?',
+        message: `Kirim perubahan ${stockList.length ? `${stockList.length} stok` : ''}${stockList.length && priceList.length ? ' dan ' : ''}${priceList.length ? `${priceList.length} harga` : ''} ke toko Shopee.`,
+        confirmText: 'Simpan ke Shopee',
+      });
+      if (!okSaveModels) return;
       saveBtn.disabled = true;
       statusEl.textContent = 'Menyimpan ke Shopee...';
       try {
@@ -741,21 +784,31 @@ async function loadConnectionStatus() {
       renderOnboarding();
     }
     if (status.connected) {
+      window.__shopeeBootLoading = true;
       refreshUnreadBadge();
       loadReturns().catch(() => {});
+      if (state.role === 'owner') loadAdsCampaigns().catch(() => {});
       try {
         await loadShopData();
       } catch (error) {
         $('#data-source').textContent = `Gagal memuat data Shopee: ${error.message}`;
+      } finally {
+        window.__shopeeBootLoading = false;
       }
+      if (state.currentView === 'tasks') renderTaskCenter();
     } else {
+      window.__shopeeBootLoading = false;
       state.shopeeLoaded = false;
       state.products = [];
       state.selectedProduct = '';
       render();
+      renderTaskCenter();
     }
   } catch {
+    window.__shopeeBootLoading = false;
     $('#data-source').textContent = 'Gagal memuat status toko Shopee.';
+  } finally {
+    window.dispatchEvent(new CustomEvent('pos-connection-checked'));
   }
 }
 
@@ -878,6 +931,73 @@ $('#shop-select').addEventListener('change', async (event) => {
   }
 });
 
+function savePeriodState() {
+  try {
+    localStorage.setItem(PERIOD_STORAGE_KEY, JSON.stringify({ days: state.days, from: state.from || '', to: state.to || '' }));
+  } catch { /* abaikan */ }
+}
+
+function restorePeriodState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PERIOD_STORAGE_KEY) || 'null');
+    if (!saved) return;
+    if (saved.from && saved.to && saved.from <= saved.to) {
+      state.from = saved.from;
+      state.to = saved.to;
+      const fromInput = $('#date-from');
+      const toInput = $('#date-to');
+      if (fromInput) fromInput.value = saved.from;
+      if (toInput) toInput.value = saved.to;
+      document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
+    } else if (Number(saved.days) > 0) {
+      const days = Number(saved.days);
+      state.days = days;
+      state.from = '';
+      state.to = '';
+      document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.days) === days));
+    }
+  } catch { /* localStorage bisa diblokir */ }
+}
+
+function globalPeriodRange() {
+  if (state.from && state.to) return { from: state.from, to: state.to };
+  const days = Math.max(1, Number(state.days || 7));
+  return { from: todayInputDate(-(days - 1)), to: todayInputDate(0) };
+}
+
+function syncPeriodPickers() {
+  const { from, to } = globalPeriodRange();
+  const pairs = [['#ads-camp-start', from], ['#ads-camp-end', to], ['#tiktok-order-start', from], ['#tiktok-order-end', to]];
+  for (const [selector, value] of pairs) {
+    const input = $(selector);
+    if (input) input.value = value;
+  }
+  const hourly = $('#ads-hourly-date');
+  if (hourly) hourly.value = to;
+}
+
+async function applyDateRange() {
+  const from = $('#date-from')?.value;
+  const to = $('#date-to')?.value;
+  if (!from || !to) return;
+  if (from > to) {
+    toast('Tanggal mulai harus sebelum tanggal akhir.', 'error');
+    return;
+  }
+  document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
+  state.from = from;
+  state.to = to;
+  savePeriodState();
+  syncPeriodPickers();
+  await reloadForPeriodChange();
+}
+
+let dateApplyTimer = null;
+function scheduleDateApply() {
+  clearTimeout(dateApplyTimer);
+  dateApplyTimer = setTimeout(() => { applyDateRange(); }, 350);
+}
+
 document.querySelectorAll('.period-chips .chip').forEach((chip) => {
   chip.addEventListener('click', async () => {
     document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
@@ -889,24 +1009,18 @@ document.querySelectorAll('.period-chips .chip').forEach((chip) => {
     const toInput = $('#date-to');
     if (fromInput) fromInput.value = '';
     if (toInput) toInput.value = '';
+    savePeriodState();
+    syncPeriodPickers();
     await reloadForPeriodChange();
   });
 });
 
-$('#apply-date-button').addEventListener('click', async () => {
-  const from = $('#date-from').value;
-  const to = $('#date-to').value;
-  if (!from || !to) return;
-  if (from > to) {
-    const source = $('#data-source');
-    if (source) source.textContent = 'Tanggal mulai harus sebelum tanggal akhir.';
-    return;
-  }
-  document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
-  state.from = from;
-  state.to = to;
-  await reloadForPeriodChange();
-});
+$('#date-from')?.addEventListener('change', scheduleDateApply);
+$('#date-to')?.addEventListener('change', scheduleDateApply);
+$('#apply-date-button')?.addEventListener('click', applyDateRange);
+$('#ads-camp-start')?.addEventListener('change', () => { state.adsCampaignsLoaded = false; if (state.currentView === 'ads') loadAdsCampaigns(); });
+$('#ads-camp-end')?.addEventListener('change', () => { state.adsCampaignsLoaded = false; if (state.currentView === 'ads') loadAdsCampaigns(); });
+$('#ads-keyword-product')?.addEventListener('change', () => { if (state.currentView === 'ads') loadAdsKeywords(); });
 
 $('#save-hpp-button').addEventListener('click', async () => {
   const items = {};
@@ -1342,7 +1456,7 @@ function formatChatTime(value, { withDate = true } = {}) {
 
 async function refreshUnreadBadge() {
   const badge = $('#chat-nav-badge');
-  if (!badge || !state.connected) return;
+  if (!state.connected) return;
   try {
     const res = await fetch('/api/chat/conversations?type=unread&direction=latest&page_size=50');
     if (!res.ok) return;
@@ -2233,6 +2347,8 @@ function renderGlobalSearch() {
         const searchInput = $('#product-search');
         if (searchInput) searchInput.value = value;
         renderProductTable();
+        state.activeSubtab.products = 'products-list';
+        saveSubtabState();
         setActiveView('products');
       } else if (type === 'order') {
         state.orderSearch = value;
@@ -2284,6 +2400,7 @@ async function loadAdsCampaigns() {
     state.adsCampaignsLoaded = true;
     renderAdsCampaigns(data);
     renderCampaignHistory();
+    if (state.currentView === 'tasks') renderTaskCenter();
   } catch (error) {
     if (statusEl) statusEl.textContent = error.message || 'Gagal memuat campaign iklan.';
   } finally {
@@ -2357,27 +2474,62 @@ function renderAdsCampaigns(data = {}) {
         edit_action: action,
         mode: campaign.adType === 'gms' ? 'gms' : 'manual',
       };
+      const perf = campaign.performance || {};
+      const contextNote = `Spend ${rupiah(perf.expense || 0)} · GMV ${rupiah(perf.broadGmv || 0)} · ROAS ${(Number(perf.broadRoas || perf.directRoas || 0) || 0).toFixed(2)}x`;
       if (action === 'change_budget') {
-        const next = window.prompt(`Budget harian baru untuk "${campaign.name}" (Rp):`, String(campaign.budget || ''));
+        const current = Number(campaign.budget || 0);
+        const next = await uiPrompt({
+          title: 'Ubah budget harian',
+          message: `${campaign.name} — ${contextNote}. Ubah maksimal 1× per hari dan bertahap ±10–20% agar tidak merusak fase belajar.`,
+          label: 'Budget harian baru (Rp)',
+          type: 'number',
+          value: String(current),
+          min: 1,
+          step: 1000,
+          inputmode: 'numeric',
+          hint: current > 0 ? `Rentang aman saat ini: ${rupiah(Math.round(current * 0.8))} – ${rupiah(Math.round(current * 1.2))}` : '',
+          confirmText: 'Simpan budget',
+          validate: (value) => {
+            if (!Number.isFinite(value) || value <= 0) return 'Budget harus angka lebih besar dari 0.';
+            if (current > 0 && Math.abs(value - current) / current > 0.2001) return 'Perubahan budget maksimal 20% dari nilai saat ini.';
+            return '';
+          },
+        });
         if (next === null) return;
-        const value = Number(next);
-        if (!Number.isFinite(value) || value <= 0) {
-          statusEl.textContent = 'Budget harus angka lebih besar dari 0.';
-          return;
-        }
-        payload.daily_budget = value;
+        payload.daily_budget = Number(next);
       }
       if (action === 'change_roas_target') {
-        const next = window.prompt(`Target ROAS baru untuk "${campaign.name}":`, String(campaign.roasTarget || ''));
+        const current = Number(campaign.roasTarget || 0);
+        const next = await uiPrompt({
+          title: 'Ubah target ROAS',
+          message: `${campaign.name} — ${contextNote}. Ubah maksimal 1× per hari dan bertahap; perubahan setting mereset fase belajar 7 hari.`,
+          label: 'Target ROAS baru',
+          type: 'number',
+          value: String(current || ''),
+          min: 0.01,
+          step: 0.1,
+          inputmode: 'decimal',
+          hint: current > 0 ? `Rentang aman saat ini: ${(current * 0.8).toFixed(1)} – ${(current * 1.2).toFixed(1)}` : '',
+          confirmText: 'Simpan target',
+          validate: (value) => {
+            if (!Number.isFinite(value) || value <= 0) return 'Target ROAS harus angka lebih besar dari 0.';
+            if (current > 0 && Math.abs(value - current) / current > 0.2001) return 'Perubahan target ROAS maksimal 20% dari nilai saat ini.';
+            return '';
+          },
+        });
         if (next === null) return;
-        const value = Number(next);
-        if (!Number.isFinite(value) || value <= 0) {
-          statusEl.textContent = 'Target ROAS harus angka lebih besar dari 0.';
-          return;
-        }
-        payload.roas_target = value;
+        payload.roas_target = Number(next);
       }
-      if ((action === 'pause' || action === 'resume') && !window.confirm(`${action === 'pause' ? 'Pause' : 'Lanjutkan'} campaign "${campaign.name}"?`)) return;
+      if (action === 'pause' || action === 'resume') {
+        const label = action === 'pause' ? 'Pause' : 'Lanjutkan';
+        const ok = await uiConfirm({
+          title: `${label} campaign?`,
+          message: `${campaign.name} — ${contextNote}. ${action === 'pause' ? 'Campaign akan berhenti mengeluarkan biaya.' : 'Campaign akan mulai berjalan lagi.'} Jangan on/off berulang dalam sehari.`,
+          confirmText: label,
+          danger: action === 'pause',
+        });
+        if (!ok) return;
+      }
       button.disabled = true;
       if (statusEl) statusEl.textContent = 'Mengirim perubahan ke Shopee Ads...';
       try {
@@ -2586,6 +2738,7 @@ $('#ads-payload-copy').addEventListener('click', async () => {
 $('#ads-recommendations-load-button').addEventListener('click', loadAdsRecommendations);
 $('#ads-keywords-load-button').addEventListener('click', loadAdsKeywords);
 $('#ads-hourly-load-button').addEventListener('click', loadAdsHourly);
+$('#ads-hourly-date')?.addEventListener('change', loadAdsHourly);
 
 /* Health, returns & reviews */
 const HEALTH_METRICS = {
@@ -2757,8 +2910,22 @@ async function loadReviews() {
         button.addEventListener('click', async () => {
           const commentId = Number(button.dataset.reviewReply);
           const existing = comments.find((c) => String(c.commentId) === String(commentId));
-          const replyText = window.prompt('Tulis balasan publik untuk ulasan ini (maks 500 karakter):', existing?.reply || 'Terima kasih sudah berbelanja di Anyostore, Kak 🙏');
-          if (!replyText || !replyText.trim()) return;
+          const values = await uiForm({
+            title: existing?.reply ? 'Ubah balasan ulasan' : 'Balas ulasan',
+            message: `Balasan publik untuk ${item.user || 'pembeli'} (${rating}★). Maksimal 500 karakter.`,
+            fields: [{
+              name: 'reply',
+              label: 'Balasan publik',
+              type: 'textarea',
+              rows: 4,
+              maxlength: 500,
+              required: true,
+              value: existing?.reply || 'Terima kasih sudah berbelanja di Anyostore, Kak 🙏',
+            }],
+            confirmText: existing?.reply ? 'Simpan balasan' : 'Kirim balasan',
+          });
+          if (!values || !String(values.reply || '').trim()) return;
+          const replyText = String(values.reply).trim();
           button.disabled = true;
           try {
             const res = await fetch('/api/products/reply-comment', {
@@ -2873,7 +3040,18 @@ $('#bulk-hpp-button').addEventListener('click', async () => {
     $('#hpp-status').textContent = 'Tidak ada produk yang bisa diisi.';
     return;
   }
-  const input = window.prompt(`Isi HPP (Rp) untuk ${rows.length} produk yang sedang tampil:`, '90000');
+  const input = await uiPrompt({
+    title: 'Isi HPP cepat',
+    message: `Isi HPP (Rp) untuk ${rows.length} produk yang sedang tampil.`,
+    label: 'HPP per produk (Rp)',
+    type: 'number',
+    value: '90000',
+    min: 0,
+    step: 100,
+    inputmode: 'numeric',
+    confirmText: 'Terapkan ke produk',
+    validate: (number) => (!Number.isFinite(number) || number < 0 ? 'HPP harus angka 0 atau lebih.' : ''),
+  });
   if (input === null) return;
   const value = Number(input);
   if (!Number.isFinite(value) || value < 0) {
@@ -2931,6 +3109,7 @@ async function loadProductHealthScores({ refresh = false } = {}) {
       }
     }
     const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+    state.productHealthLoaded = true;
     const rows = products.map((product) => {
       const review = reviewMap[String(product.id)] || {};
       const orders = Number(product.orders7d || 0);
@@ -3002,6 +3181,14 @@ async function loadProductHealthScores({ refresh = false } = {}) {
 
 $('#product-health-refresh-button').addEventListener('click', () => loadProductHealthScores({ refresh: true }));
 
+window.addEventListener('pos-data-refreshed', () => {
+  state.productHealthLoaded = false;
+  if (state.currentView === 'products' && state.activeSubtab.products === 'products-health') {
+    state.productHealthLoaded = true;
+    loadProductHealthScores({ refresh: false });
+  }
+});
+
 /* Task center */
 function computeTasks() {
   const tasks = [];
@@ -3034,7 +3221,7 @@ function computeTasks() {
     tasks.push({
       severity: 'Sedang', title: `${lowStock.length} produk stok menipis (1-5 pcs)`,
       detail: lowStock.slice(0, 4).map((p) => String(p.name).slice(0, 30)).join(', '),
-      actions: [{ label: 'Filter Produk', view: 'products', filter: 'low' }],
+      actions: [{ label: 'Filter Produk', view: 'products', filter: 'low', subtab: 'products-list' }],
     });
   }
   if (state.audit?.issues?.length) {
@@ -3056,7 +3243,7 @@ function computeTasks() {
     tasks.push({
       severity: 'Sedang', title: `${lowProducts.length} produk order turun >=50%`,
       detail: lowProducts.slice(0, 3).map((p) => String(p.name).slice(0, 28)).join(', '),
-      actions: [{ label: 'Skor Produk', view: 'products' }, { label: 'Optimal Judul', view: 'titles' }],
+      actions: [{ label: 'Skor Produk', view: 'products', subtab: 'products-health' }, { label: 'Optimal Judul', view: 'titles' }],
     });
   }
   const stockDiff = (state.products || []).filter((p) => p.posStock !== null && p.posStock !== undefined && Number(p.stock || 0) > Number(p.posStock || 0));
@@ -3064,7 +3251,39 @@ function computeTasks() {
     tasks.push({
       severity: 'Tinggi', title: `${stockDiff.length} produk berisiko oversell (stok Shopee > POS)`,
       detail: 'Sinkronkan stok POS atau kurangi stok Shopee.',
-      actions: [{ label: 'Lihat Selisih Stok', view: 'products' }],
+      actions: [{ label: 'Lihat Selisih Stok', view: 'products', subtab: 'products-diff' }],
+    });
+  }
+  const adsCampaigns = state.adsCampaigns || [];
+  if (state.role === 'owner' && adsCampaigns.length) {
+    const todayWib = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    const boncos = adsCampaigns.filter((campaign) => {
+      const perf = campaign.performance || {};
+      const spend = Number(perf.expense || 0);
+      const roas = Number(perf.broadRoas || perf.directRoas || 0);
+      const target = Number(campaign.roasTarget || 0);
+      if (campaign.status !== 'ongoing' || spend <= 0) return false;
+      const record = state.adsEditHistory[String(campaign.campaignId)] || {};
+      if (record.lastEditDate === todayWib) return false;
+      return roas <= 0 || (target > 0 && roas < target * 0.6);
+    });
+    if (boncos.length) {
+      const zeroOrder = boncos.filter((campaign) => Number(campaign.performance?.broadGmv || 0) <= 0).length;
+      tasks.push({
+        severity: zeroOrder ? 'Tinggi' : 'Sedang',
+        title: `${boncos.length} campaign iklan boncos${zeroOrder ? ` (${zeroOrder} tanpa order)` : ''}`,
+        detail: boncos.slice(0, 3).map((campaign) => `${String(campaign.name || '').slice(0, 28)} (${Number(campaign.performance?.broadRoas || campaign.performance?.directRoas || 0).toFixed(2)}x)`).join(', '),
+        actions: [{ label: 'Buka Iklan', view: 'ads', subtab: 'ads-campaigns' }],
+      });
+    }
+  }
+  const adSpend = Number(state.finance?.adSpend || 0);
+  if (state.role === 'owner' && adSpend > 0 && state.finance?.adsStatus && String(state.finance.adsStatus).startsWith('Boncos')) {
+    tasks.push({
+      severity: 'Sedang',
+      title: 'Biaya iklan melebihi margin produk',
+      detail: `Status iklan: ${state.finance.adsStatus}. Cek ROAS dan hentikan campaign yang tidak menghasilkan.`,
+      actions: [{ label: 'Lihat Iklan', view: 'ads' }],
     });
   }
   return tasks;
@@ -3099,6 +3318,10 @@ function renderTaskCenter() {
         if (filterEl) filterEl.value = 'low';
         renderProductTable();
       }
+      if (action.subtab && SUBTABS[action.view]) {
+        state.activeSubtab[action.view] = action.subtab;
+        saveSubtabState();
+      }
       setActiveView(action.view);
       if (action.view === 'products' && action.filter !== 'low') loadBoostProducts();
       setTimeout(() => {
@@ -3111,7 +3334,14 @@ function renderTaskCenter() {
 
 $('#task-refresh-button').addEventListener('click', async () => {
   await refreshUnreadBadge();
+  if (state.role === 'owner' && state.connected) {
+    await Promise.allSettled([
+      loadAdsCampaigns(),
+      state.returnsLoaded ? Promise.resolve() : loadReturns(),
+    ]);
+  }
   renderTaskCenter();
+  toast('Daftar tugas diperbarui.', 'success');
 });
 
 /* Promo & voucher center */
@@ -3328,7 +3558,13 @@ function renderPromoList() {
   });
   listEl.querySelectorAll('[data-promo-end]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!window.confirm('Akhiri promo ini sekarang?')) return;
+      const okEnd = await uiConfirm({
+        title: `Akhiri ${config.label}?`,
+        message: 'Promo akan dihentikan sekarang dan tidak bisa dilanjutkan otomatis.',
+        confirmText: 'Akhiri promo',
+        danger: true,
+      });
+      if (!okEnd) return;
       try {
         const res = await fetch(config.endPath, {
           method: 'POST',
@@ -3346,25 +3582,44 @@ function renderPromoList() {
   });
   listEl.querySelectorAll('[data-promo-additem]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const itemIdInput = window.prompt('Masukkan Item ID produk:');
-      if (!itemIdInput) return;
-      const itemId = Number(itemIdInput);
+      const productOptions = (state.products || []).filter((p) => /^\d+$/.test(String(p.id))).slice(0, 200).map((p) => ({
+        value: String(p.id),
+        label: `${String(p.name || '').slice(0, 60)} · stok ${p.stock ?? '-'}`,
+      }));
+      const fields = [
+        productOptions.length
+          ? { name: 'item_id', label: `Produk (${config.label})`, type: 'select', options: productOptions, required: true }
+          : { name: 'item_id', label: 'Item ID produk', type: 'number', required: true, min: 1, step: 1, inputmode: 'numeric' },
+      ];
+      if (state.promoTab === 'discount') {
+        fields.push({ name: 'discount_percentage', label: 'Diskon (%)', type: 'number', value: '10', min: 1, max: 99, step: 1, required: true, inputmode: 'numeric' });
+      } else if (state.promoTab === 'flash') {
+        fields.push({ name: 'flash_price', label: 'Harga flash sale (Rp)', type: 'number', value: '50000', min: 1, step: 100, required: true, inputmode: 'numeric' });
+      } else if (state.promoTab !== 'bundle') {
+        $('#promo-status').textContent = 'Tambah item tidak tersedia untuk jenis promo ini.';
+        return;
+      }
+      const values = await uiForm({
+        title: `Tambah item ke ${config.label}`,
+        message: 'Pilih produk yang sudah terhubung ke Shopee. Setelah ditambahkan, promo tetap perlu diaktifkan sesuai jadwal.',
+        fields,
+        confirmText: 'Tambah item',
+      });
+      if (!values) return;
+      const itemId = Number(values.item_id);
       if (!Number.isSafeInteger(itemId) || itemId <= 0) {
         $('#promo-status').textContent = 'Item ID tidak valid.';
         return;
       }
       let payload;
       if (state.promoTab === 'discount') {
-        const pct = Number(window.prompt('Diskon persen (contoh: 10):', '10') || 10);
+        const pct = Number(values.discount_percentage || 10);
         payload = { discount_id: Number(btn.dataset.promoAdditem), item_list: [{ item_id: itemId, model_list: [{ model_id: 0, discount_percentage: pct }] }] };
       } else if (state.promoTab === 'bundle') {
         payload = { bundle_deal_id: Number(btn.dataset.promoAdditem), item_list: [{ item_id: itemId, model_quantity: 1 }] };
       } else if (state.promoTab === 'flash') {
-        const price = Number(window.prompt('Harga flash sale (Rp):', '50000') || 0);
+        const price = Number(values.flash_price || 0);
         payload = { flash_sale_id: Number(btn.dataset.promoAdditem), items: [{ item_id: itemId, purchase_limit: 1, flash_price: price }] };
-      } else {
-        $('#promo-status').textContent = 'Tambah item tidak tersedia untuk jenis promo ini.';
-        return;
       }
       try {
         const res = await fetch(config.itemPath, {
@@ -3582,7 +3837,13 @@ $('#backup-file').addEventListener('change', async (event) => {
   try {
     const parsed = JSON.parse(await file.text());
     const data = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-    if (!window.confirm('Import data backup ini akan menimpa data dashboard yang sesuai. Lanjutkan?')) return;
+    const okImport = await uiConfirm({
+      title: 'Import data backup?',
+      message: 'Import data backup ini akan menimpa data dashboard yang sesuai (HPP, iklan, opex, pengaturan). Lanjutkan?',
+      confirmText: 'Import sekarang',
+      danger: true,
+    });
+    if (!okImport) return;
     const res = await fetch('/api/backup/import', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -3836,7 +4097,13 @@ function renderBundleSuggestions() {
   container.querySelectorAll('[data-bundle-create]').forEach((button) => {
     button.addEventListener('click', async () => {
       const item = suggestions[Number(button.dataset.bundleCreate)];
-      if (!item || !window.confirm('Buat Paket Diskon untuk 2 produk ini di Shopee?')) return;
+      if (!item) return;
+      const okBundle = await uiConfirm({
+        title: 'Buat Bundle Deal?',
+        message: `Buat Paket Diskon di Shopee untuk "${String(item.slow.name).slice(0, 40)}" + "${String(item.partner.name).slice(0, 40)}"?`,
+        confirmText: 'Buat Bundle',
+      });
+      if (!okBundle) return;
       button.disabled = true;
       statusEl.textContent = 'Membuat Bundle Deal...';
       try {
@@ -4300,11 +4567,126 @@ $('#integration-check-button').addEventListener('click', loadIntegrationStatus);
 $('#integration-modal-close').addEventListener('click', () => { $('#integration-modal').hidden = true; });
 $('#integration-modal').addEventListener('click', (event) => { if (event.target === $('#integration-modal')) $('#integration-modal').hidden = true; });
 
-function setActiveView(view) {
-  const target = VIEW_META[view] ? view : 'overview';
+const SUBTABS = {
+  ads: [
+    { id: 'ads-overview', label: 'Biaya Iklan' },
+    { id: 'ads-campaigns', label: 'Campaign' },
+    { id: 'ads-insights', label: 'Rekomendasi & Keyword' },
+  ],
+  products: [
+    { id: 'products-list', label: 'Daftar Produk' },
+    { id: 'products-boost', label: 'Boost' },
+    { id: 'products-sim', label: 'Kalkulator' },
+    { id: 'products-diff', label: 'Selisih POS' },
+    { id: 'products-snapshot', label: 'Stok Harian' },
+    { id: 'products-health', label: 'Skor Produk' },
+    { id: 'products-trend', label: 'Tren Order' },
+  ],
+};
+const SUBTAB_JUMPS = {
+  ads: [
+    { view: 'promos', label: 'Promo & Voucher' },
+    { view: 'affiliate', label: 'Affiliate' },
+    { view: 'video', label: 'Shopee Video' },
+  ],
+  products: [
+    { view: 'titles', label: 'Judul & Keyword' },
+  ],
+};
+const SUBTAB_STORAGE_KEY = 'shopee_dashboard_subtabs';
+
+function loadSubtabState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SUBTAB_STORAGE_KEY) || '{}');
+    for (const view of Object.keys(SUBTABS)) {
+      if (raw[view] && SUBTABS[view].some((tab) => tab.id === raw[view])) state.activeSubtab[view] = raw[view];
+    }
+  } catch { /* localStorage bisa diblokir */ }
+}
+
+function saveSubtabState() {
+  try { localStorage.setItem(SUBTAB_STORAGE_KEY, JSON.stringify(state.activeSubtab)); } catch { /* abaikan */ }
+}
+
+function renderSubnav(view) {
+  const nav = $('#subnav');
+  if (!nav) return;
+  const tabs = SUBTABS[view];
+  if (!tabs) {
+    nav.hidden = true;
+    nav.innerHTML = '';
+    return;
+  }
+  const active = state.activeSubtab[view] || tabs[0].id;
+  const jumps = SUBTAB_JUMPS[view] || [];
+  nav.hidden = false;
+  nav.innerHTML = tabs.map((tab) => `<button type="button" class="subnav-chip${tab.id === active ? ' active' : ''}" data-subtab-target="${escapeHtml(tab.id)}" role="tab" aria-selected="${tab.id === active ? 'true' : 'false'}">${escapeHtml(tab.label)}</button>`).join('')
+    + (jumps.length ? `<span class="subnav-divider" aria-hidden="true"></span>${jumps.map((jump) => `<button type="button" class="subnav-link" data-jump-view="${escapeHtml(jump.view)}">${escapeHtml(jump.label)} →</button>`).join('')}` : '');
+}
+
+function applySubtab(view) {
+  const tabs = SUBTABS[view];
+  if (!tabs) return;
+  const active = state.activeSubtab[view] || tabs[0].id;
+  document.querySelectorAll('[data-subtab]').forEach((section) => {
+    const container = section.closest('[data-views]');
+    const views = (container?.dataset.views || '').split(/\s+/);
+    if (!views.includes(view)) return;
+    section.hidden = view !== state.currentView || section.dataset.subtab !== active;
+  });
+  document.querySelectorAll('#subnav [data-subtab-target]').forEach((button) => {
+    const on = button.dataset.subtabTarget === active;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+}
+
+document.addEventListener('click', (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const subtabButton = target.closest('[data-subtab-target]');
+  if (subtabButton) {
+    const view = state.currentView;
+    if (!SUBTABS[view]) return;
+    state.activeSubtab[view] = subtabButton.dataset.subtabTarget;
+    saveSubtabState();
+    applySubtab(view);
+    ensureSubtabData(view);
+    return;
+  }
+  const jumpButton = target.closest('[data-jump-view]');
+  if (jumpButton) {
+    setActiveView(jumpButton.dataset.jumpView, { scroll: true });
+  }
+});
+
+function ensureSubtabData(view) {
+  if (!state.connected || state.role !== 'owner') return;
+  const active = state.activeSubtab[view];
+  if (view === 'ads') {
+    populateAdsKeywordProducts();
+    if (!state.adsCampaignsLoaded) loadAdsCampaigns();
+    if (active === 'ads-insights' && !state.adsInsightsLoaded) {
+      state.adsInsightsLoaded = true;
+      loadAdsRecommendations();
+      loadAdsKeywords();
+      loadAdsHourly();
+    }
+  }
+  if (view === 'products' && active === 'products-health' && !state.productHealthLoaded) {
+    state.productHealthLoaded = true;
+    loadProductHealthScores({ refresh: false });
+  }
+}
+
+function setActiveView(view, { scroll = false } = {}) {
+  const target = VIEW_META[view] ? view : 'tasks';
   document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
     link.classList.toggle('active', link.dataset.view === target);
   });
+  const activeLink = document.querySelector(`.sidebar .nav-item[data-view="${target}"]`);
+  const moreBox = activeLink?.closest('details.nav-more');
+  document.querySelectorAll('details.nav-more').forEach((box) => { box.open = box === moreBox; });
   document.querySelectorAll('[data-views]').forEach((section) => {
     const allowed = (section.dataset.views || '').split(/\s+/).filter(Boolean);
     section.hidden = !allowed.includes(target);
@@ -4312,17 +4694,30 @@ function setActiveView(view) {
   $('#page-title').textContent = VIEW_META[target].title;
   $('#page-subtitle').textContent = VIEW_META[target].subtitle;
   state.currentView = target;
+  try { localStorage.setItem(VIEW_STORAGE_KEY, target); } catch { /* abaikan */ }
+  if (location.hash !== `#${target}`) {
+    history.replaceState(null, '', `${location.pathname}${location.search}#${target}`);
+  }
+  renderSubnav(target);
+  applySubtab(target);
   window.dispatchEvent(new CustomEvent('pos-view-change', { detail: target }));
+  if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (target === 'tasks') {
+    renderTaskCenter();
+    if (state.connected && state.role === 'owner') {
+      if (!state.adsCampaignsLoaded) loadAdsCampaigns().catch(() => {});
+      if (!state.returnsLoaded) loadReturns().catch(() => {});
+    }
+  }
   if (!state.connected) return;
-  if (target === 'tasks') renderTaskCenter();
   if (target === 'inbox') ensureInboxLoaded();
   if (target === 'promos' && state.role === 'owner') {
     renderPromoForm();
-    loadPromoList();
+    if (!state.promoLoaded) loadPromoList();
+    else renderPromoList();
     renderBundleSuggestions();
   }
   if (target === 'ads') {
-    populateAdsKeywordProducts();
     if (!state.adsCampaignsLoaded) loadAdsCampaigns();
   }
   if (target === 'health') ensureHealthLoaded();
@@ -4330,6 +4725,7 @@ function setActiveView(view) {
     loadBoostProducts();
     loadProductSnapshots();
   }
+  ensureSubtabData(target);
 }
 
 $('#theme-toggle-button').addEventListener('click', () => {
@@ -4363,23 +4759,43 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-$('#chat-save-template-button').addEventListener('click', () => {
+$('#chat-save-template-button').addEventListener('click', async () => {
   const text = $('#chat-reply-input').value.trim();
   const statusEl = $('#chat-status');
   if (!text) {
     statusEl.textContent = 'Tulis isi balasan dulu sebelum menyimpan template.';
     return;
   }
-  const label = window.prompt('Nama template balasan:', text.slice(0, 24));
-  if (!label || !label.trim()) return;
-  const category = window.prompt('Kategori template (Umum / Produk / Pengiriman / Bayar):', 'Umum') || 'Umum';
-  state.quickReplies.push({ label: label.trim().slice(0, 30), category: category.trim().slice(0, 24) || 'Umum', text, custom: true });
+  const values = await uiForm({
+    title: 'Simpan template balasan',
+    message: 'Template akan muncul sebagai chip balasan cepat di halaman chat.',
+    fields: [
+      { name: 'label', label: 'Nama template', type: 'text', value: text.slice(0, 24), maxlength: 30, required: true },
+      {
+        name: 'category',
+        label: 'Kategori',
+        type: 'select',
+        value: 'Umum',
+        options: ['Umum', 'Produk', 'Pengiriman', 'Bayar'].map((item) => ({ value: item, label: item })),
+      },
+    ],
+    confirmText: 'Simpan template',
+  });
+  if (!values || !String(values.label || '').trim()) return;
+  state.quickReplies.push({ label: String(values.label).trim().slice(0, 30), category: String(values.category || 'Umum').trim().slice(0, 24) || 'Umum', text, custom: true });
   saveQuickReplies();
   renderQuickReplies();
-  statusEl.textContent = `Template "${label.trim()}" tersimpan.`;
+  statusEl.textContent = `Template "${String(values.label).trim()}" tersimpan.`;
+  toast('Template balasan tersimpan.', 'success');
 });
-$('#chat-reset-templates-button').addEventListener('click', () => {
-  if (!window.confirm('Reset semua template balasan ke bawaan?')) return;
+$('#chat-reset-templates-button').addEventListener('click', async () => {
+  const okReset = await uiConfirm({
+    title: 'Reset template balasan?',
+    message: 'Semua template kustom akan dihapus dan dikembalikan ke bawaan.',
+    confirmText: 'Reset template',
+    danger: true,
+  });
+  if (!okReset) return;
   state.quickReplies = DEFAULT_QUICK_REPLIES.map((item) => ({ ...item }));
   saveQuickReplies();
   renderQuickReplies();
@@ -4395,15 +4811,26 @@ $('#review-product-select').addEventListener('change', loadReviews);
 document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((link) => {
   link.addEventListener('click', (event) => {
     event.preventDefault();
-    setActiveView(link.dataset.view);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (link.closest('details.nav-more')) link.closest('details').open = false;
+    setActiveView(link.dataset.view, { scroll: true });
   });
+});
+
+window.addEventListener('hashchange', () => {
+  const hashView = (location.hash || '').replace(/^#/, '').split('?')[0];
+  if (VIEW_META[hashView] && hashView !== state.currentView) setActiveView(hashView);
 });
 
 loadQuickReplies();
 applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'auto');
-const initialHashView = (location.hash || '').replace(/^#/, '').split('?')[0];
-setActiveView(VIEW_META[initialHashView] ? initialHashView : 'omnichannel');
+loadSubtabState();
+restorePeriodState();
+syncPeriodPickers();
+let initialView = (location.hash || '').replace(/^#/, '').split('?')[0];
+if (!VIEW_META[initialView]) {
+  try { initialView = localStorage.getItem(VIEW_STORAGE_KEY) || 'tasks'; } catch { initialView = 'tasks'; }
+}
+setActiveView(VIEW_META[initialView] ? initialView : 'tasks');
 
 $('#connect-button').addEventListener('click', () => { window.location.href = '/api/auth/start'; });
 
@@ -4429,6 +4856,7 @@ function showDashboard() {
   $('#login-screen').hidden = true;
   $('#dashboard-shell').hidden = false;
   render();
+  showInitialSkeletons();
   window.dispatchEvent(new CustomEvent('pos-dashboard-shown'));
 }
 

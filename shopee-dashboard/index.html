@@ -2,7 +2,6 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -39,47 +38,35 @@
 
     <div class="app-shell" id="dashboard-shell" hidden>
       <aside class="sidebar" id="sidebar">
-        <div class="rail" role="tablist" aria-label="Grup menu">
-          <div class="rail-mark" aria-hidden="true">A</div>
-          <button type="button" class="rail-btn active" data-rail-group="workspace" role="tab" aria-selected="true" aria-label="Workspace" title="Workspace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
-          <button type="button" class="rail-btn" data-rail-group="operations" role="tab" aria-selected="false" aria-label="Operasional" title="Operasional"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 5H5l1-5Z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M9 12h6"/></svg></button>
-          <button type="button" class="rail-btn owner-only" data-rail-group="growth" role="tab" aria-selected="false" aria-label="Pertumbuhan" title="Pertumbuhan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l4 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg></button>
-          <button type="button" class="rail-btn" data-rail-group="catalog" role="tab" aria-selected="false" aria-label="Katalog" title="Katalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></button>
-          <button type="button" class="rail-btn" data-rail-group="channels" role="tab" aria-selected="false" aria-label="Kanal" title="Kanal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1-4H5L4 9Z"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg></button>
-          <button type="button" class="rail-btn rail-tools" data-rail-group="tools" role="tab" aria-selected="false" aria-label="Alat dan pengaturan" title="Alat &amp; pengaturan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
-        </div>
         <div class="flyout" id="sidebar-flyout">
           <div class="flyout-head"><strong>Anyostore</strong><span>Seller Hub</span></div>
           <div class="flyout-group active" data-rail-panel="workspace">
-            <p class="nav-group-label">Workspace</p>
-            <a class="nav-item active" href="#omnichannel" data-view="omnichannel"><span class="nav-label">Omnichannel</span></a>
-            <a class="nav-item" href="#tasks" data-view="tasks"><span class="nav-label">Pusat Tugas</span><span class="nav-badge" id="task-nav-badge" hidden>0</span></a>
-            <a class="nav-item owner-only" href="#finance" data-view="finance"><span class="nav-label">Keuangan &amp; Laba</span></a>
-          </div>
-          <div class="flyout-group" data-rail-panel="operations">
-            <p class="nav-group-label">Operasional</p>
-            <a class="nav-item" href="#orders" data-view="orders"><span class="nav-label">Pesanan &amp; Retur</span></a>
+            <p class="nav-group-label">Kerja Harian</p>
+            <a class="nav-item active" href="#tasks" data-view="tasks"><span class="nav-label">Hari Ini</span><span class="nav-badge" id="task-nav-badge" hidden>0</span></a>
+            <a class="nav-item" href="#orders" data-view="orders"><span class="nav-label">Pesanan</span></a>
             <a class="nav-item" href="#inbox" data-view="inbox"><span class="nav-label">Chat &amp; Follow-up</span><span class="nav-badge" id="chat-nav-badge" hidden>0</span></a>
-            <a class="nav-item owner-only" href="#health" data-view="health"><span class="nav-label">Kesehatan &amp; Ulasan</span></a>
+            <a class="nav-item" href="#products" data-view="products"><span class="nav-label">Produk &amp; Stok</span></a>
+            <a class="nav-item owner-only" href="#ads" data-view="ads"><span class="nav-label">Iklan &amp; Promo</span></a>
+            <a class="nav-item owner-only" href="#finance" data-view="finance"><span class="nav-label">Keuangan &amp; Laba</span></a>
+            <details class="nav-more" id="nav-more">
+              <summary>Menu lainnya</summary>
+              <div class="nav-more-list">
+                <p class="nav-group-label">Semua kanal</p>
+                <a class="nav-item" href="#omnichannel" data-view="omnichannel"><span class="nav-label">Omnichannel</span></a>
+                <a class="nav-item" href="#overview" data-view="overview"><span class="nav-label">Ringkasan Shopee</span></a>
+                <a class="nav-item owner-only" href="#tiktok" data-view="tiktok"><span class="nav-label">TikTok Shop</span></a>
+                <p class="nav-group-label">Pertumbuhan</p>
+                <a class="nav-item owner-only" href="#promos" data-view="promos"><span class="nav-label">Promo &amp; Voucher</span></a>
+                <a class="nav-item owner-only" href="#affiliate" data-view="affiliate"><span class="nav-label">Shopee Affiliate</span></a>
+                <a class="nav-item owner-only" href="#video" data-view="video"><span class="nav-label">Shopee Video</span></a>
+                <p class="nav-group-label">Operasional</p>
+                <a class="nav-item owner-only" href="#health" data-view="health"><span class="nav-label">Kesehatan &amp; Ulasan</span></a>
+                <p class="nav-group-label">Katalog</p>
+                <a class="nav-item" href="#titles" data-view="titles"><span class="nav-label">Judul &amp; Keyword</span></a>
+              </div>
+            </details>
           </div>
-          <div class="flyout-group" data-rail-panel="growth">
-            <p class="nav-group-label">Pertumbuhan</p>
-            <a class="nav-item owner-only" href="#promos" data-view="promos"><span class="nav-label">Promo &amp; Voucher</span></a>
-            <a class="nav-item owner-only" href="#ads" data-view="ads"><span class="nav-label">Iklan &amp; ROAS</span></a>
-            <a class="nav-item owner-only" href="#affiliate" data-view="affiliate"><span class="nav-label">Shopee Affiliate</span></a>
-            <a class="nav-item owner-only" href="#video" data-view="video"><span class="nav-label">Shopee Video</span></a>
-          </div>
-          <div class="flyout-group" data-rail-panel="catalog">
-            <p class="nav-group-label">Katalog</p>
-            <a class="nav-item" href="#products" data-view="products"><span class="nav-label">Produk &amp; HPP</span></a>
-            <a class="nav-item" href="#titles" data-view="titles"><span class="nav-label">Judul &amp; Keyword</span></a>
-          </div>
-          <div class="flyout-group" data-rail-panel="channels">
-            <p class="nav-group-label">Kanal</p>
-            <a class="nav-item" href="#overview" data-view="overview"><span class="nav-label">Ringkasan Shopee</span></a>
-            <a class="nav-item owner-only" href="#tiktok" data-view="tiktok"><span class="nav-label">TikTok Shop</span></a>
-          </div>
-          <div class="flyout-group" data-rail-panel="tools">
+          <div class="flyout-group active" data-rail-panel="tools">
             <p class="nav-group-label">Alat &amp; pengaturan</p>
             <div class="sidebar-account">
               <button id="pos-sync-button" type="button" class="nav-action owner-only">Sinkron POS</button>
@@ -108,7 +95,7 @@
       </aside>
 
       <nav class="mobile-bottom-nav" aria-label="Navigasi utama mobile">
-        <button type="button" class="mobile-tab active" data-mobile-view="omnichannel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Omni</span></button>
+        <button type="button" class="mobile-tab active" data-mobile-view="tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="m8 9 1.5 1.5L12 8M8 14h8"/></svg><span>Hari Ini</span></button>
         <button type="button" class="mobile-tab" data-mobile-view="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 5H5l1-5Z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M9 12h6"/></svg><span>Pesanan</span></button>
         <button type="button" class="mobile-tab" data-mobile-view="inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/><path d="M8 10h8M8 14h5"/></svg><span>Chat</span></button>
         <button type="button" class="mobile-tab" data-mobile-view="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>Produk</span></button>
@@ -139,12 +126,12 @@
         <header class="topbar">
           <div class="topbar-title">
             <p class="topbar-date" id="current-date"></p>
-            <h1 id="page-title">Omnichannel</h1>
-            <p class="subhead" id="page-subtitle">Ringkasan pesanan, produk, dan status sinkron Shopee dan TikTok Shop.</p>
+            <h1 id="page-title">Hari Ini</h1>
+            <p class="subhead" id="page-subtitle">Semua hal yang perlu ditindaklanjuti hari ini dalam satu daftar.</p>
           </div>
           <div class="topbar-actions">
             <div class="global-search">
-              <input id="global-search" type="search" class="search-input" placeholder="Cari halaman, produk, order..." aria-label="Pencarian global" autocomplete="off" />
+              <input id="global-search" type="search" class="search-input" placeholder="Cari halaman, produk, order...  ( / )" aria-label="Pencarian global" autocomplete="off" />
               <div id="global-search-results" class="search-results" hidden></div>
             </div>
             <select id="shop-select" class="select-input" aria-label="Pilih toko"><option value="">Belum ada toko</option></select>
@@ -391,7 +378,7 @@
             <div class="panel-heading">
               <div>
                 <h2>Yang Perlu Ditindaklanjuti Hari Ini</h2>
-                <p class="panel-description">Gabungan order urgent, order belum bayar, chat belum dibaca, stok menipis, temuan audit, retur, dan sinkronisasi POS.</p>
+                <p class="panel-description">Gabungan order urgent, order belum bayar, chat belum dibaca, stok menipis, temuan audit, retur, iklan boncos, dan sinkronisasi POS.</p>
               </div>
               <button id="task-refresh-button" type="button" class="button button-secondary">Muat ulang tugas</button>
             </div>
@@ -399,6 +386,8 @@
             <div id="task-list" class="task-list"></div>
           </div>
         </section>
+
+        <nav class="subnav" id="subnav" aria-label="Sub halaman" data-views="ads products"></nav>
 
         <section id="promos" class="section-block owner-only" data-views="promos">
           <div class="panel">
@@ -412,7 +401,7 @@
               <button type="button" class="segment" data-promo-tab="flash">Flash Sale</button>
               <button type="button" class="segment" data-promo-tab="follow">Follow Prize</button>
             </div>
-            <p id="promo-status" class="import-status">Pilih jenis promo lalu klik Muat.</p>
+            <p id="promo-status" class="import-status">Memuat daftar promo...</p>
             <div class="inline-actions" style="margin-bottom:10px">
               <select id="promo-filter" class="select-input" aria-label="Filter status promo">
                 <option value="all">Semua status</option>
@@ -420,7 +409,7 @@
                 <option value="upcoming">Akan datang</option>
                 <option value="expired">Berakhir</option>
               </select>
-              <button id="promo-load-button" type="button" class="button button-secondary">Muat daftar</button>
+              <button id="promo-load-button" type="button" class="button button-secondary">Muat ulang</button>
               <button id="promo-export-button" type="button" class="button button-ghost">Export CSV</button>
             </div>
             <details class="promo-create" id="promo-create-box">
@@ -456,7 +445,7 @@
               </div>
               <button id="bundle-suggest-load-button" type="button" class="button button-secondary">Muat rekomendasi</button>
             </div>
-            <p id="bundle-suggest-status" class="import-status">Klik Muat rekomendasi untuk melihat pasangan bundling.</p>
+            <p id="bundle-suggest-status" class="import-status">Menyiapkan rekomendasi bundling...</p>
             <div id="bundle-suggest-list" class="bundle-suggest-list"></div>
           </div>
         </section>
@@ -632,9 +621,9 @@
                 <h2>Performa Layanan &amp; Kualitas Toko</h2>
                 <p class="panel-description">Data diambil dari Shopee Account Health. Snapshot harian disimpan untuk melihat tren.</p>
               </div>
-              <button id="health-refresh-button" type="button" class="button button-secondary">Muat kesehatan</button>
+              <button id="health-refresh-button" type="button" class="button button-secondary">Muat ulang</button>
             </div>
-            <p id="health-status" class="import-status">Klik Muat kesehatan untuk mengambil metrik terbaru.</p>
+            <p id="health-status" class="import-status">Memuat metrik kesehatan...</p>
             <div id="health-summary" class="finance-grid"></div>
             <div id="health-metrics" class="table-wrap"></div>
             <div id="health-trend" class="health-trend"></div>
@@ -644,11 +633,11 @@
               <div class="panel-heading">
                 <div><h2>Daftar Retur Terbaru</h2></div>
                 <div class="inline-actions">
-                  <button id="returns-load-button" type="button" class="button button-ghost button-small">Muat retur</button>
+                  <button id="returns-load-button" type="button" class="button button-ghost button-small">Muat ulang</button>
                   <button id="export-returns-button" type="button" class="button button-ghost button-small">Export CSV</button>
                 </div>
               </div>
-              <p id="returns-status" class="import-status">Muat daftar retur dari Shopee.</p>
+              <p id="returns-status" class="import-status">Memuat daftar retur...</p>
               <div id="returns-table" class="table-wrap"></div>
             </section>
             <section class="panel">
@@ -656,11 +645,11 @@
                 <div><h2>Ulasan Produk</h2></div>
                 <div class="inline-actions">
                   <select id="review-product-select" class="select-input" aria-label="Pilih produk untuk ulasan"></select>
-                  <button id="reviews-load-button" type="button" class="button button-ghost button-small">Muat ulasan</button>
+                  <button id="reviews-load-button" type="button" class="button button-ghost button-small">Muat ulang</button>
                   <button id="export-reviews-button" type="button" class="button button-ghost button-small">Export CSV</button>
                 </div>
               </div>
-              <p id="reviews-status" class="import-status">Pilih produk lalu klik Muat ulasan.</p>
+              <p id="reviews-status" class="import-status">Memuat ulasan produk...</p>
               <div id="review-insights" class="review-insights"></div>
               <div id="reviews-list" class="review-list"></div>
             </section>
@@ -668,7 +657,7 @@
         </section>
 
         <section id="ads" class="section-block owner-only" data-views="ads">
-          <div class="panel">
+          <div class="panel" data-subtab="ads-overview">
             <div class="panel-heading">
               <div><h2>Monitoring Biaya Iklan Shopee</h2><p class="panel-description">Semua angka biaya iklan otomatis menghitung PPN 11%.</p></div>
               <div class="inline-actions">
@@ -695,7 +684,7 @@
               <table><thead><tr><th>Tanggal</th><th>Biaya Iklan (incl. PPN 11%)</th><th>GMV Iklan</th><th>ROAS</th><th>ACOS</th></tr></thead><tbody id="ads-table-body"></tbody></table>
             </div>
           </div>
-          <div class="panel campaign-panel">
+          <div class="panel campaign-panel" data-subtab="ads-campaigns">
             <div class="panel-heading">
               <div>
                 <h2>Kelola Campaign Shopee Ads</h2>
@@ -705,25 +694,25 @@
                 <label class="field field-inline"><span>Mulai</span><input id="ads-camp-start" type="date" aria-label="Tanggal mulai campaign" /></label>
                 <label class="field field-inline"><span>Akhir</span><input id="ads-camp-end" type="date" aria-label="Tanggal akhir campaign" /></label>
                 <label class="checkbox-row"><input id="ads-camp-all" type="checkbox" /> Termasuk selesai</label>
-                <button id="ads-campaigns-load-button" type="button" class="button button-secondary">Muat campaign</button>
+                <button id="ads-campaigns-load-button" type="button" class="button button-secondary">Muat ulang campaign</button>
                 <button id="ads-campaign-export-button" type="button" class="button button-ghost">Export CSV</button>
               </div>
             </div>
-            <p id="ads-campaign-status" class="import-status">Klik Muat campaign untuk menampilkan daftar campaign iklan.</p>
+            <p id="ads-campaign-status" class="import-status">Memuat campaign iklan...</p>
             <div id="ads-campaign-summary" class="metric-row"></div>
             <div id="ads-campaign-table" class="table-wrap"></div>
             <h3 class="subheading">Riwayat perubahan campaign</h3>
             <div id="ads-campaign-history" class="table-wrap"><p class="empty-state">Belum ada riwayat perubahan.</p></div>
           </div>
-          <div class="panel ads-insights-panel">
+          <div class="panel ads-insights-panel" data-subtab="ads-insights">
             <div class="panel-heading">
               <div>
                 <h2>Produk, Keyword &amp; Performa per Jam</h2>
                 <p class="panel-description">Gunakan rekomendasi produk dan keyword dari Shopee Ads untuk menyusun campaign berikutnya.</p>
               </div>
-              <button id="ads-recommendations-load-button" type="button" class="button button-secondary">Muat rekomendasi produk</button>
+              <button id="ads-recommendations-load-button" type="button" class="button button-secondary">Muat ulang rekomendasi</button>
             </div>
-            <p id="ads-insights-status" class="import-status">Klik tombol untuk memuat rekomendasi iklan.</p>
+            <p id="ads-insights-status" class="import-status">Memuat rekomendasi iklan...</p>
             <div id="ads-recommendations" class="table-wrap"></div>
             <div class="inline-actions" style="margin-top:14px">
               <select id="ads-keyword-product" class="select-input" aria-label="Pilih produk untuk keyword"></select>
@@ -799,7 +788,7 @@
           </div>
         </section>
 
-        <section id="products" class="panel section-block" data-views="products">
+        <section id="products" class="panel section-block" data-views="products" data-subtab="products-list">
           <div class="panel-heading">
             <div><h2>Produk, Stok POS &amp; Laba</h2></div>
             <div class="inline-actions owner-only">
@@ -829,7 +818,7 @@
           </div>
         </section>
 
-        <section class="panel boost-panel" data-views="products">
+        <section class="panel boost-panel" data-views="products" data-subtab="products-boost">
           <div class="panel-heading">
             <div>
               <h2>Boost Produk Otomatis 24 Jam</h2>
@@ -850,7 +839,7 @@
           <div id="boost-result" class="table-wrap"></div>
         </section>
 
-        <section class="panel simulator-panel" data-views="products">
+        <section class="panel simulator-panel" data-views="products" data-subtab="products-sim">
           <div class="panel-heading">
             <div>
               <h2>Kalkulator Harga, Laba &amp; Batas Diskon</h2>
@@ -873,7 +862,7 @@
           <p id="sim-note" class="import-status"></p>
         </section>
 
-        <section class="panel stock-diff-panel" data-views="products">
+        <section class="panel stock-diff-panel" data-views="products" data-subtab="products-diff">
           <div class="panel-heading">
             <div>
               <h2>Selisih Stok Shopee vs POS</h2>
@@ -885,7 +874,7 @@
           <div id="stock-diff-table" class="table-wrap"></div>
         </section>
 
-        <section class="panel snapshot-panel" data-views="products">
+        <section class="panel snapshot-panel" data-views="products" data-subtab="products-snapshot">
           <div class="panel-heading">
             <div>
               <h2>Grafik Stok &amp; Order Harian</h2>
@@ -902,19 +891,19 @@
           <div id="snapshot-table" class="table-wrap"></div>
         </section>
 
-        <section class="panel health-score-panel" data-views="products">
+        <section class="panel health-score-panel" data-views="products" data-subtab="products-health">
           <div class="panel-heading">
             <div>
               <h2>Skor Prioritas Restock &amp; Promosi</h2>
               <p class="panel-description">Gabungan ulasan pembeli, retur, tren penjualan, dan stok. Data ulasan di-cache 7 hari.</p>
             </div>
-            <button id="product-health-refresh-button" type="button" class="button button-secondary">Hitung / refresh skor</button>
+            <button id="product-health-refresh-button" type="button" class="button button-secondary">Hitung ulang skor</button>
           </div>
-          <p id="product-health-status" class="import-status">Klik Hitung skor untuk melihat prioritas per produk.</p>
+          <p id="product-health-status" class="import-status">Menghitung skor produk...</p>
           <div id="product-health-table" class="table-wrap"><p class="empty-state">Belum dihitung.</p></div>
         </section>
 
-        <section class="panel trend-panel" data-views="products">
+        <section class="panel trend-panel" data-views="products" data-subtab="products-trend">
           <div class="panel-heading">
             <div><h2>Tren order per produk</h2></div>
             <span class="section-note">Periode ini dibanding periode sebelumnya</span>
@@ -1209,6 +1198,23 @@
         </form>
       </section>
     </div>
+
+    <div id="action-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="action-modal-title" hidden>
+      <section class="modal-card">
+        <div class="modal-header">
+          <h2 id="action-modal-title">Konfirmasi</h2>
+          <button id="action-modal-close" type="button" class="link-button modal-close" aria-label="Tutup">&times;</button>
+        </div>
+        <p id="action-modal-message" class="import-status"></p>
+        <div id="action-modal-fields" class="action-modal-fields"></div>
+        <p id="action-modal-error" class="login-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button id="action-modal-cancel" type="button" class="button button-ghost">Batal</button>
+          <button id="action-modal-confirm" type="button" class="button button-primary">Lanjutkan</button>
+        </div>
+      </section>
+    </div>
+    <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
     <script type="module" src="./src/app.js"></script>
     <script type="module" src="./src/tiktok.js"></script>

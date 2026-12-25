@@ -6,6 +6,7 @@ let pendingReload = false;
 let scheduleTimer = null;
 let periodFallbackTimer = null;
 let hasLoadedOnce = false;
+let appShopeeEvent = null;
 let orderChannelFilter = 'all';
 let shopeeCache = null;
 let latest = {
@@ -131,7 +132,7 @@ async function getJson(url) {
 }
 
 function currentView() {
-  return document.querySelector('.sidebar .nav-item.active[data-view]')?.dataset.view || 'omnichannel';
+  return document.querySelector('.sidebar .nav-item.active[data-view]')?.dataset.view || 'tasks';
 }
 
 function isOmnichannelActive() {
@@ -143,6 +144,8 @@ function goToView(view) {
   if (view === 'tiktok' && !isOwnerUser()) return;
   const nav = document.querySelector(`.sidebar .nav-item[data-view="${view}"]`);
   if (nav) {
+    const more = nav.closest('details.nav-more');
+    if (more) more.open = true;
     nav.click();
     return;
   }
@@ -671,9 +674,9 @@ function setOmniBusy(busy, firstLoad = false, error = '') {
   if (busy && updated) updated.textContent = 'Memuat data...';
   if (busy && firstLoad) {
     const body = $('#omni-orders-body');
-    if (body) body.innerHTML = Array.from({ length: 4 }, () => '<tr class="skeleton-row"><td colspan="5"><span class="skeleton-bar"></span></td></tr>').join('');
+    if (body && !body.querySelector('tr:not(.skeleton-row)')) body.innerHTML = Array.from({ length: 4 }, () => '<tr class="skeleton-row"><td colspan="5"><span class="skeleton-bar"></span></td></tr>').join('');
     const list = $('#omni-health-list');
-    if (list) list.innerHTML = Array.from({ length: 3 }, () => '<li class="skeleton-row"><span class="skeleton-bar"></span></li>').join('');
+    if (list && !list.querySelector('li:not(.skeleton-row)')) list.innerHTML = Array.from({ length: 3 }, () => '<li class="skeleton-row"><span class="skeleton-bar"></span></li>').join('');
   }
 }
 
@@ -694,6 +697,11 @@ async function loadOmnichannel({ force = false } = {}) {
     pendingReload = true;
     return;
   }
+  // Tunggu app.js selesai memuat /api/shop/overview pertama kali agar tidak dobel fetch.
+  if (!force && window.__shopeeBootLoading && !appShopeeEvent && !hasLoadedOnce) {
+    setTimeout(() => { if (isOmnichannelActive()) scheduleLoad(); }, 800);
+    return;
+  }
   loading = true;
   const firstLoad = !hasLoadedOnce;
   setOmniBusy(true, firstLoad);
@@ -712,11 +720,15 @@ async function loadOmnichannel({ force = false } = {}) {
     const period = readPeriod();
     const pKey = periodKey(period);
     const cache = force ? null : cachedShopeeFor(period);
+    const appData = !force && appShopeeEvent && appShopeeEvent.meta?.periodKey === pKey && appShopeeEvent.shopId === ($('#shop-select')?.value || '')
+      ? appShopeeEvent
+      : null;
     const useShopee = Boolean(shopeeStatus?.connected);
     let shopeePromise = Promise.resolve(null);
     if (useShopee) {
       if (cache?.payload) shopeePromise = Promise.resolve(cache.payload);
       else if (cache?.error) shopeePromise = Promise.resolve({ __error: cache.error });
+      else if (appData) shopeePromise = Promise.resolve(appData.shopee ? appData.shopee : { __error: appData.error || 'Gagal memuat data Shopee.' });
       else {
         const params = new URLSearchParams(buildShopeeQuery(period));
         if (force) params.set('refresh', '1');
@@ -844,6 +856,12 @@ window.addEventListener('pos-data-refreshed', (event) => {
       meta: { periodKey: meta.periodKey || '', shopId: meta.shopId || '' },
       at: Date.now(),
     };
+    appShopeeEvent = {
+      shopee: detail.shopee || null,
+      error: detail.error || '',
+      meta: { periodKey: meta.periodKey || '', shopId: meta.shopId || '' },
+      shopId: meta.shopId || '',
+    };
   }
   if (!isOmnichannelActive()) return;
   clearTimeout(periodFallbackTimer);
@@ -864,6 +882,12 @@ window.addEventListener('pos-dashboard-shown', () => {
   setActiveChannelTab(currentView());
   if (isOmnichannelActive()) scheduleLoad();
   else syncChannelStatus();
+});
+
+window.addEventListener('pos-connection-checked', () => {
+  setActiveChannelTab(currentView());
+  if (isOmnichannelActive()) scheduleLoad();
+  else if (currentView() === 'overview' || currentView() === 'tiktok') syncChannelStatus();
 });
 
 window.addEventListener('pos-session-expired', () => {

@@ -1,3 +1,5 @@
+import { uiConfirm, toast } from './ui.js';
+
 const $ = (selector) => document.querySelector(selector);
 
 let loaded = false;
@@ -462,7 +464,7 @@ document.addEventListener('click', async (event) => {
       loaded = false;
       await loadTikTokView();
     } catch (error) {
-      alert(error.message);
+      toast(error.message, 'error');
     } finally {
       selectButton.disabled = false;
     }
@@ -474,13 +476,20 @@ document.addEventListener('click', async (event) => {
     return;
   }
   if (event.target.closest('#tiktok-disconnect-button')) {
-    if (!confirm('Putuskan semua toko TikTok Shop dari dashboard?')) return;
+    const okDisconnect = await uiConfirm({
+      title: 'Putuskan TikTok Shop?',
+      message: 'Semua toko TikTok Shop akan diputus dari dashboard. Sinkronisasi POS dan pesanan berhenti sampai dihubungkan ulang.',
+      confirmText: 'Putuskan',
+      danger: true,
+    });
+    if (!okDisconnect) return;
     try {
       await tiktokApi('/api/tiktok/auth/disconnect', { method: 'POST', body: JSON.stringify({}) });
       loaded = false;
       await loadTikTokView();
+      toast('TikTok Shop diputuskan.', 'success');
     } catch (error) {
-      alert(error.message);
+      toast(error.message, 'error');
     }
   }
 });

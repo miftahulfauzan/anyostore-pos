@@ -5,10 +5,10 @@ const PALETTE_KEY = 'shopee_dashboard_palette';
 const PALETTES = ['paper', 'denim', 'sage', 'clay'];
 const VIEW_GROUP = {
   omnichannel: 'workspace', tasks: 'workspace', finance: 'workspace',
-  orders: 'operations', inbox: 'operations', health: 'operations',
-  promos: 'growth', ads: 'growth', affiliate: 'growth', video: 'growth',
-  products: 'catalog', titles: 'catalog',
-  overview: 'channels', tiktok: 'channels',
+  orders: 'workspace', inbox: 'workspace', health: 'workspace',
+  promos: 'workspace', ads: 'workspace', affiliate: 'workspace', video: 'workspace',
+  products: 'workspace', titles: 'workspace',
+  overview: 'workspace', tiktok: 'workspace',
 };
 
 function goToView(view) {
@@ -17,18 +17,12 @@ function goToView(view) {
 }
 
 function currentView() {
-  return document.querySelector('.sidebar .nav-item.active[data-view]')?.dataset.view || 'omnichannel';
+  return document.querySelector('.sidebar .nav-item.active[data-view]')?.dataset.view || 'tasks';
 }
 
-function activateGroup(group) {
-  $$('.rail-btn[data-rail-group]').forEach((button) => {
-    const active = button.dataset.railGroup === group;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-selected', active ? 'true' : 'false');
-  });
-  $$('.flyout-group[data-rail-panel]').forEach((panel) => {
-    panel.classList.toggle('active', panel.dataset.railPanel === group);
-  });
+function activateGroup() {
+  // Semua grup menu ditampilkan sekaligus (navigasi utama + alat & pengaturan).
+  $$('.flyout-group[data-rail-panel]').forEach((panel) => panel.classList.add('active'));
 }
 
 function setActiveMobileTab(view) {
@@ -39,7 +33,7 @@ function setActiveMobileTab(view) {
     item.classList.toggle('active', item.dataset.sheetView === view);
   });
   const more = $('#mobile-more-button');
-  if (more) more.classList.toggle('active', !['omnichannel', 'orders', 'inbox', 'products'].includes(view));
+  if (more) more.classList.toggle('active', !['tasks', 'orders', 'inbox', 'products'].includes(view));
 }
 
 function closeSheet() {
@@ -74,16 +68,7 @@ function populateSheet() {
   $$('.flyout-group[data-rail-panel]').forEach((panel) => {
     const group = panel.dataset.railPanel;
     if (group === 'tools') return;
-    const items = $$('.nav-item[data-view]', panel);
-    if (!items.length) return;
-    const label = panel.querySelector('.nav-group-label')?.textContent.trim() || group;
-    const section = document.createElement('section');
-    const heading = document.createElement('p');
-    heading.className = 'mobile-sheet-group-label';
-    heading.textContent = label;
-    const grid = document.createElement('div');
-    grid.className = 'mobile-sheet-grid';
-    for (const item of items) {
+    const makeButton = (item) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `mobile-sheet-item${item.classList.contains('owner-only') ? ' owner-only' : ''}${item.classList.contains('active') ? ' active' : ''}`;
@@ -102,10 +87,43 @@ function populateSheet() {
         goToView(item.dataset.view);
         closeSheet();
       });
-      grid.appendChild(button);
-    }
-    section.append(heading, grid);
-    navContainer.appendChild(section);
+      return button;
+    };
+    let currentHeading = '';
+    let grid = null;
+    const pushSection = (label) => {
+      const section = document.createElement('section');
+      const heading = document.createElement('p');
+      heading.className = 'mobile-sheet-group-label';
+      heading.textContent = label;
+      grid = document.createElement('div');
+      grid.className = 'mobile-sheet-grid';
+      section.append(heading, grid);
+      navContainer.appendChild(section);
+    };
+    const walk = (node) => {
+      for (const child of node.children) {
+        if (child.classList.contains('nav-group-label')) {
+          currentHeading = child.textContent.trim() || 'Menu';
+          pushSection(currentHeading);
+          continue;
+        }
+        if (child.matches('.nav-item[data-view]')) {
+          if (!grid) pushSection(currentHeading || 'Menu');
+          grid.appendChild(makeButton(child));
+          continue;
+        }
+        if (child.tagName === 'DETAILS' || child.tagName === 'DIV') {
+          const nestedList = child.querySelector('.nav-more-list');
+          if (nestedList) {
+            walk(nestedList);
+          } else if (child.children.length) {
+            walk(child);
+          }
+        }
+      }
+    };
+    walk(panel);
   });
 
   toolsContainer.innerHTML = '';
@@ -142,10 +160,6 @@ function applyPalette(name) {
     if (select) select.value = palette;
   }
 }
-
-$$('.rail-btn[data-rail-group]').forEach((button) => {
-  button.addEventListener('click', () => activateGroup(button.dataset.railGroup));
-});
 
 $$('.mobile-tab[data-mobile-view]').forEach((tab) => {
   tab.addEventListener('click', () => goToView(tab.dataset.mobileView));
