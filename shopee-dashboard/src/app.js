@@ -74,6 +74,108 @@ const rupiah = (value) => `Rp${format(Math.round(Number(value || 0)))}`;
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
 
+const loadingSources = new Map();
+let loadingError = '';
+let loadingHideTimer = null;
+
+function setDataLoadingControlsDisabled(disabled) {
+  document.querySelectorAll('.period-chips .chip, #apply-date-button, #date-from, #date-to, #refresh-button, #shop-select').forEach((control) => {
+    control.disabled = disabled;
+  });
+}
+
+function renderDataLoadingState() {
+  const container = $('#data-loading');
+  const text = $('#data-loading-text');
+  if (!container || !text) return;
+  clearTimeout(loadingHideTimer);
+  if (loadingSources.size > 0) {
+    container.hidden = false;
+    container.dataset.state = 'loading';
+    text.textContent = loadingSources.get('period') || 'Memuat data...';
+    document.body.classList.add('data-loading');
+    setDataLoadingControlsDisabled(true);
+    return;
+  }
+  document.body.classList.remove('data-loading');
+  setDataLoadingControlsDisabled(false);
+  container.hidden = false;
+  if (loadingError) {
+    container.dataset.state = 'error';
+    text.textContent = `Gagal memuat: ${loadingError}`;
+    loadingHideTimer = setTimeout(() => { container.hidden = true; }, 5000);
+  } else {
+    container.dataset.state = 'done';
+    const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+    text.textContent = `Selesai, data diperbarui ${time}`;
+    loadingHideTimer = setTimeout(() => { container.hidden = true; }, 2500);
+  }
+  loadingError = '';
+}
+
+function setLoadingSource(source, busy, { message = '', error = '' } = {}) {
+  if (busy) {
+    loadingSources.set(source, message || 'Memuat data...');
+    if (loadingSources.size === 1) loadingError = '';
+    renderDataLoadingState();
+    return;
+  }
+  const wasBusy = loadingSources.has(source);
+  loadingSources.delete(source);
+  if (error) loadingError = error;
+  if (wasBusy) renderDataLoadingState();
+}
+
+window.addEventListener('pos-loading-state', (event) => {
+  const detail = event.detail || {};
+  if (!detail.source) return;
+  setLoadingSource(detail.source, Boolean(detail.busy), { message: detail.message || '', error: detail.error || '' });
+});
+
+function waitForOmnichannelCycle() {
+  return new Promise((resolve) => {
+    let sawBusy = false;
+    let finished = false;
+    let noStartTimer = null;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.removeEventListener('pos-loading-state', onState);
+      clearTimeout(fallbackTimer);
+      clearTimeout(noStartTimer);
+      resolve();
+    };
+    const onState = (event) => {
+      const detail = event.detail || {};
+      if (detail.source !== 'omnichannel') return;
+      if (detail.busy) {
+        sawBusy = true;
+        clearTimeout(noStartTimer);
+      } else if (sawBusy) {
+        finish();
+      }
+    };
+    const fallbackTimer = setTimeout(finish, 15000);
+    noStartTimer = setTimeout(() => { if (!sawBusy) finish(); }, 1200);
+    window.addEventListener('pos-loading-state', onState);
+  });
+}
+
+async function reloadForPeriodChange() {
+  const omniCycle = state.currentView === 'omnichannel' ? waitForOmnichannelCycle() : null;
+  setLoadingSource('period', true, { message: 'Memuat data periode...' });
+  let errorMessage = '';
+  try {
+    window.dispatchEvent(new CustomEvent('pos-period-change'));
+    if (state.connected) await loadShopData();
+    if (omniCycle) await omniCycle;
+  } catch (error) {
+    errorMessage = error.message || 'Gagal memuat data.';
+  } finally {
+    setLoadingSource('period', false, { error: errorMessage });
+  }
+}
+
 function renderStats() {
   const totalOrders = state.products.reduce((sum, product) => sum + Number(product.orders7d || 0), 0);
   const previousOrders = state.products.reduce((sum, product) => sum + Number(product.ordersPrevious7d || 0), 0);
@@ -565,6 +667,7 @@ function currentShopeePeriodMeta() {
 }
 
 async function loadShopData({ refresh = false } = {}) {
+  window.dispatchEvent(new CustomEvent('pos-loading-state', { detail: { source: 'shopee', busy: true } }));
   const params = new URLSearchParams();
   if (state.activeShopId) params.set('shopId', state.activeShopId);
   if (state.from && state.to) {
@@ -602,10 +705,12 @@ async function loadShopData({ refresh = false } = {}) {
     $('#finance-period-note').textContent = `Periode${periodLabel}`;
     $('#data-source').textContent = `Data Shopee diperbarui ${new Date(payload.fetchedAt).toLocaleString('id-ID')}.`;
     window.dispatchEvent(new CustomEvent('pos-data-refreshed', { detail: { shopee: payload, meta: currentShopeePeriodMeta() } }));
+    window.dispatchEvent(new CustomEvent('pos-loading-state', { detail: { source: 'shopee', busy: false } }));
   } catch (error) {
     if (error.message !== 'Sesi berakhir.') {
       window.dispatchEvent(new CustomEvent('pos-data-refreshed', { detail: { error: error.message || 'Gagal memuat data Shopee.', meta: currentShopeePeriodMeta() } }));
     }
+    window.dispatchEvent(new CustomEvent('pos-loading-state', { detail: { source: 'shopee', busy: false, error: error.message === 'Sesi berakhir.' ? '' : (error.message || 'Gagal memuat data Shopee.') } }));
     throw error;
   }
 }
@@ -724,17 +829,22 @@ $('#refresh-button').addEventListener('click', async () => {
   if (button.disabled) return;
   const originalLabel = button.dataset.label || button.textContent;
   button.dataset.label = originalLabel;
-  button.disabled = true;
-  button.textContent = 'Memperbarui...';
+  const omniCycle = state.currentView === 'omnichannel' ? waitForOmnichannelCycle() : null;
+  setLoadingSource('period', true, { message: 'Memuat ulang data...' });
+  let errorMessage = '';
   try {
+    button.textContent = 'Memperbarui...';
     if (state.connected) await loadShopData({ refresh: true });
     window.dispatchEvent(new CustomEvent('pos-data-refresh-requested'));
+    if (omniCycle) await omniCycle;
     button.textContent = 'Diperbarui';
     setTimeout(() => { button.textContent = originalLabel; }, 1200);
   } catch (error) {
-    $('#data-source').textContent = error.message;
+    errorMessage = error.message || 'Gagal memuat data.';
+    $('#data-source').textContent = errorMessage;
     button.textContent = originalLabel;
   } finally {
+    setLoadingSource('period', false, { error: errorMessage });
     button.disabled = false;
   }
 });
@@ -742,19 +852,30 @@ $('#refresh-button').addEventListener('click', async () => {
 $('#shop-select').addEventListener('change', async (event) => {
   const shopId = event.target.value;
   if (!shopId) return;
-  state.activeShopId = shopId;
-  await fetch('/api/shops/select', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ shopId }),
-  });
-  $('.sidebar-footer small').textContent = shopId === 'all' ? 'Mode gabungan' : `Shop ID ${shopId}`;
-  state.adsCampaignsLoaded = false;
-  state.healthLoaded = false;
-  state.returnsLoaded = false;
-  await loadShopData();
-  if (state.currentView === 'ads') await loadAdsCampaigns();
-  if (state.currentView === 'health') await ensureHealthLoaded();
+  const omniCycle = state.currentView === 'omnichannel' ? waitForOmnichannelCycle() : null;
+  setLoadingSource('period', true, { message: 'Memuat data toko...' });
+  let errorMessage = '';
+  try {
+    state.activeShopId = shopId;
+    await fetch('/api/shops/select', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ shopId }),
+    });
+    $('.sidebar-footer small').textContent = shopId === 'all' ? 'Mode gabungan' : `Shop ID ${shopId}`;
+    state.adsCampaignsLoaded = false;
+    state.healthLoaded = false;
+    state.returnsLoaded = false;
+    await loadShopData();
+    if (state.currentView === 'ads') await loadAdsCampaigns();
+    if (state.currentView === 'health') await ensureHealthLoaded();
+    if (omniCycle) await omniCycle;
+  } catch (error) {
+    errorMessage = error.message || 'Gagal memuat data.';
+    $('#data-source').textContent = errorMessage;
+  } finally {
+    setLoadingSource('period', false, { error: errorMessage });
+  }
 });
 
 document.querySelectorAll('.period-chips .chip').forEach((chip) => {
@@ -768,8 +889,7 @@ document.querySelectorAll('.period-chips .chip').forEach((chip) => {
     const toInput = $('#date-to');
     if (fromInput) fromInput.value = '';
     if (toInput) toInput.value = '';
-    window.dispatchEvent(new CustomEvent('pos-period-change'));
-    if (state.connected) await loadShopData().catch(() => {});
+    await reloadForPeriodChange();
   });
 });
 
@@ -785,8 +905,7 @@ $('#apply-date-button').addEventListener('click', async () => {
   document.querySelectorAll('.period-chips .chip').forEach((c) => c.classList.remove('active'));
   state.from = from;
   state.to = to;
-  window.dispatchEvent(new CustomEvent('pos-period-change'));
-  if (state.connected) await loadShopData().catch(() => {});
+  await reloadForPeriodChange();
 });
 
 $('#save-hpp-button').addEventListener('click', async () => {

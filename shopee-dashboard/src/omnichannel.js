@@ -656,7 +656,8 @@ function renderErrorBanner(errors) {
   banner.hidden = false;
 }
 
-function setOmniBusy(busy, firstLoad = false) {
+function setOmniBusy(busy, firstLoad = false, error = '') {
+  window.dispatchEvent(new CustomEvent('pos-loading-state', { detail: { source: 'omnichannel', busy: Boolean(busy), error: busy ? '' : error } }));
   const section = $('#omnichannel');
   if (section) section.setAttribute('aria-busy', busy ? 'true' : 'false');
   const button = $('#omni-refresh-button');
@@ -754,7 +755,7 @@ async function loadOmnichannel({ force = false } = {}) {
     errors = [error.message || 'Gagal memuat data omnichannel.'];
   } finally {
     loading = false;
-    setOmniBusy(false);
+    setOmniBusy(false, false, errors.join('; '));
     if (hasLoadedOnce) renderOmnichannel();
     renderErrorBanner(errors);
     if (pendingReload) {
