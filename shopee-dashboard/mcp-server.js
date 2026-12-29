@@ -299,6 +299,22 @@ const TOOLS = [
     },
   },
   {
+    name: 'shopee_orders_detail',
+    description: 'Ambil detail pesanan Shopee (termasuk buyer_user_id, total_amount, item_list, order_status) untuk follow-up pembeli.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order_sn_list: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Daftar order_sn (maks 50).',
+        },
+      },
+      required: ['order_sn_list'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'shopee_unpaid_followup',
     description: 'Kirim follow-up chat otomatis ke pembeli order UNPAID (maks 2x per order, jeda 6 jam, hanya 08.00-21.00 WIB). Gunakan dry_run=true untuk pratinjau tanpa mengirim.',
     inputSchema: {
@@ -907,6 +923,10 @@ export function createDashboardClient({ baseUrl = BASE_URL, username = USERNAME,
         if (args.page_size !== undefined) params.set('page_size', String(args.page_size));
         const qs = params.toString();
         return request(`/api/orders/list${qs ? `?${qs}` : ''}`);
+      }
+      if (name === 'shopee_orders_detail') {
+        const list = Array.isArray(args.order_sn_list) ? args.order_sn_list.join(',') : String(args.order_sn_list || '');
+        return request(`/api/orders/detail?order_sn_list=${encodeURIComponent(list)}`);
       }
       if (name === 'shopee_unpaid_followup') {
         return request('/api/orders/unpaid-followup', { method: 'POST', body: { dry_run: Boolean(args.dry_run) } });
