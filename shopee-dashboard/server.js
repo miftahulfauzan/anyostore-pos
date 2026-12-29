@@ -1509,6 +1509,22 @@ async function routeApi(req, res, url) {
       return json(res, 502, { error: error.message || 'Gagal mengambil daftar pesanan.' });
     }
   }
+  if (url.pathname === '/api/orders/detail') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Metode tidak diizinkan.' });
+    if (!isOwner) return json(res, 403, { error: 'Hanya akun admin yang dapat mengakses detail pesanan.' });
+    const raw = String(url.searchParams.get('order_sn_list') || '').trim();
+    const orderSnList = raw.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 50);
+    if (!orderSnList.length) return json(res, 400, { error: 'order_sn_list wajib diisi (dipisah koma).' });
+    const allIds = Object.keys(tokenState.shops || {});
+    if (!allIds.length) return json(res, 401, { error: 'Toko belum terhubung.' });
+    const shop = await ensureValidToken(url.searchParams.get('shopId') || tokenState.activeShopId || allIds[0]);
+    if (!shop) return json(res, 401, { error: 'Toko belum terhubung.' });
+    try {
+      return json(res, 200, await clientFor(shop).getOrderDetail(orderSnList));
+    } catch (error) {
+      return json(res, 502, { error: error.message || 'Gagal mengambil detail pesanan.' });
+    }
+  }
   if (url.pathname.startsWith('/api/orders/')) {
     const rest = url.pathname.slice('/api/orders/'.length);
     const [orderSn, action] = rest.split('/');
