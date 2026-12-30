@@ -3,9 +3,11 @@ import 'dart:convert';
 // ignore_for_file: prefer_const_constructors
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'api_client.dart';
 import 'app_ui.dart';
+import 'auth_store.dart';
 import 'branch_scope.dart';
 import 'offline_status.dart';
 import 'offline_store.dart';
@@ -389,6 +391,19 @@ class _HistoryTabState extends State<HistoryTab> {
         (detail['payment_method'] ?? '').toString().toUpperCase();
     final payments =
         ((detail['payments'] as List?) ?? []).whereType<Map>().toList();
+    final txNotes = (detail['notes'] ?? '').toString().trim();
+    int? currentUserId;
+    try {
+      currentUserId = context.read<AuthStore>().userId;
+    } on ProviderNotFoundException {
+      currentUserId = null;
+    }
+    final txUserId = int.tryParse('${detail['user_id']}');
+    final canEditNotes = !isOffline &&
+        (_isOwner || (currentUserId != null && txUserId == currentUserId));
+    final canEditPaymentMethod = !isOffline &&
+        _isOwner &&
+        !['cancelled', 'refunded'].contains(status);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -595,6 +610,63 @@ class _HistoryTabState extends State<HistoryTab> {
                         ],
                       ),
                     ),
+                    if (txNotes.isNotEmpty || canEditNotes) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                        decoration: BoxDecoration(
+                          color: taskSurface(ctx),
+                          border: Border.all(color: taskBorder(ctx)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const AppEyebrow(
+                                    'Catatan Transaksi',
+                                    padding: EdgeInsets.only(bottom: 3),
+                                  ),
+                                  Text(
+                                    txNotes.isEmpty
+                                        ? 'Belum ada catatan.'
+                                        : txNotes,
+                                    style: TextStyle(
+                                      fontSize: TaskTypography.secondary,
+                                      color: txNotes.isEmpty
+                                          ? taskMuted(ctx)
+                                          : ink(ctx),
+                                      fontStyle: txNotes.isEmpty
+                                          ? FontStyle.italic
+                                          : FontStyle.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (canEditNotes)
+                              TextButton.icon(
+                                onPressed: () {
+                                  Navigator.pop(ctx);
+                                  _editTransactionNotes(id, detail);
+                                },
+                                icon: const Icon(Icons.edit_note_outlined,
+                                    size: 16),
+                                label: Text(
+                                    txNotes.isEmpty ? 'Tambah' : 'Ubah'),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 34),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 6,
@@ -609,6 +681,17 @@ class _HistoryTabState extends State<HistoryTab> {
                             icon: const Icon(Icons.edit_calendar_outlined,
                                 size: 16),
                             label: const Text('Ubah tanggal'),
+                            style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 38)),
+                          ),
+                        if (canEditPaymentMethod)
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _editPaymentMethod(id, detail);
+                            },
+                            icon: const Icon(Icons.payments_outlined, size: 16),
+                            label: const Text('Ubah metode'),
                             style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 38)),
                           ),
@@ -720,12 +803,280 @@ class _HistoryTabState extends State<HistoryTab> {
           'tx-detail-$id', jsonEncode({...detail, 'transaction_date': date}));
       if (!mounted) return;
       _load(silent: true);
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tanggal transaksi diperbarui')));
+      showAppToast(context, 'Tanggal transaksi diperbarui.',
+          kind: AppToastKind.success);
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
+      }
+    }
+  }
+
+  Future<void> _editTransactionNotes(
+      int id, Map<String, dynamic> detail) async {
+    final ctrl = TextEditingController(
+      text: (detail['notes'] ?? '').toString().trim(),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Catatan Transaksi'),
+        content: AppHairlineFormGroup(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          children: [
+            AppField(
+              controller: ctrl,
+              label: 'Catatan',
+              hint: 'Tulis catatan transaksi…',
+              maxLines: 4,
+              hairline: true,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    final nextNotes = ctrl.text.trim();
+    ctrl.dispose();
+    if (saved != true || !mounted) return;
+    try {
+      await widget.api.updateTransactionNotes(
+        id,
+        nextNotes.isEmpty ? null : nextNotes,
+        branchId: int.tryParse('${detail['branch_id']}'),
+      );
+      await OfflineStore.cacheSet(
+        'tx-detail-$id',
+        jsonEncode({...detail, 'notes': nextNotes.isEmpty ? null : nextNotes}),
+      );
+      if (!mounted) return;
+      _load(silent: true);
+      showAppToast(context, 'Catatan transaksi diperbarui.',
+          kind: AppToastKind.success);
+    } on ApiException catch (e) {
+      if (mounted) {
+        showAppToast(context, e.message, kind: AppToastKind.error);
+      }
+    }
+  }
+
+  Future<void> _editPaymentMethod(int id, Map<String, dynamic> detail) async {
+    const methodOptions = <(String, String)>[
+      ('cash', 'Tunai (Cash)'),
+      ('qris', 'QRIS'),
+      ('transfer', 'Transfer'),
+      ('debit', 'Debit'),
+    ];
+    final grandTotal = asNum(detail['grand_total']);
+    final currentMethod =
+        (detail['payment_method'] ?? 'cash').toString().toLowerCase();
+    final existingPayments =
+        ((detail['payments'] as List?) ?? []).whereType<Map>().toList();
+    var isSplit = currentMethod == 'split' || existingPayments.length > 1;
+    var selected = methodOptions.any((m) => m.$1 == currentMethod)
+        ? currentMethod
+        : 'cash';
+    var splitMethod1 = existingPayments.isNotEmpty
+        ? (existingPayments[0]['payment_method'] ?? 'cash')
+            .toString()
+            .toLowerCase()
+        : selected;
+    var splitMethod2 = existingPayments.length > 1
+        ? (existingPayments[1]['payment_method'] ?? 'qris')
+            .toString()
+            .toLowerCase()
+        : (splitMethod1 == 'qris' ? 'cash' : 'qris');
+    final amt1Ctrl = TextEditingController(
+      text: existingPayments.length > 1
+          ? '${asNum(existingPayments[0]['amount']).round()}'
+          : '${grandTotal.round()}',
+    );
+    final amt2Ctrl = TextEditingController(
+      text: existingPayments.length > 1
+          ? '${asNum(existingPayments[1]['amount']).round()}'
+          : '0',
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final a1 = double.tryParse(amt1Ctrl.text.replaceAll('.', '')) ?? 0;
+          final a2 = double.tryParse(amt2Ctrl.text.replaceAll('.', '')) ?? 0;
+          final splitSum = a1 + a2;
+          final splitValid = !isSplit || (splitSum - grandTotal).abs() < 1;
+          return AlertDialog(
+            title: const Text('Ubah Metode Pembayaran'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Satu metode'),
+                        selected: !isSplit,
+                        showCheckmark: false,
+                        onSelected: (_) =>
+                            setDialogState(() => isSplit = false),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Split payment'),
+                        selected: isSplit,
+                        showCheckmark: false,
+                        onSelected: (_) => setDialogState(() => isSplit = true),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (!isSplit) ...[
+                    const AppEyebrow(
+                      'Pilih Metode Baru',
+                      padding: EdgeInsets.only(bottom: 6),
+                    ),
+                    AppSelectField<String>(
+                      value: selected,
+                      items: [
+                        for (final m in methodOptions)
+                          DropdownMenuItem<String>(
+                              value: m.$1, child: Text(m.$2)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selected = v);
+                      },
+                    ),
+                  ] else ...[
+                    const AppEyebrow(
+                      'Pembayaran 1',
+                      padding: EdgeInsets.only(bottom: 6),
+                    ),
+                    AppSelectField<String>(
+                      value: splitMethod1,
+                      items: [
+                        for (final m in methodOptions)
+                          DropdownMenuItem<String>(
+                              value: m.$1, child: Text(m.$2)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => splitMethod1 = v);
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    AppField(
+                      controller: amt1Ctrl,
+                      label: 'Nominal 1 (Rp)',
+                      keyboard: TextInputType.number,
+                      onChanged: (_) => setDialogState(() {}),
+                      hairline: true,
+                    ),
+                    const SizedBox(height: 8),
+                    const AppEyebrow(
+                      'Pembayaran 2',
+                      padding: EdgeInsets.only(bottom: 6),
+                    ),
+                    AppSelectField<String>(
+                      value: splitMethod2,
+                      items: [
+                        for (final m in methodOptions)
+                          DropdownMenuItem<String>(
+                              value: m.$1, child: Text(m.$2)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => splitMethod2 = v);
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    AppField(
+                      controller: amt2Ctrl,
+                      label: 'Nominal 2 (Rp)',
+                      keyboard: TextInputType.number,
+                      onChanged: (_) => setDialogState(() {}),
+                      hairline: true,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Total split: ${fmtRp(splitSum)} / ${fmtRp(grandTotal)}',
+                      style: TextStyle(
+                        fontSize: TaskTypography.secondary,
+                        fontWeight: FontWeight.w700,
+                        color: splitValid ? kTaskTeal : kTaskTerracotta,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    'Nominal transaksi: ${fmtRp(grandTotal)}',
+                    style: TextStyle(
+                      fontSize: TaskTypography.secondary,
+                      color: taskMuted(ctx),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: splitValid ? () => Navigator.pop(ctx, true) : null,
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final a1Val = double.tryParse(amt1Ctrl.text.replaceAll('.', '')) ?? 0;
+    final a2Val = double.tryParse(amt2Ctrl.text.replaceAll('.', '')) ?? 0;
+    amt1Ctrl.dispose();
+    amt2Ctrl.dispose();
+    if (saved != true || !mounted) return;
+    try {
+      final splitList = <Map<String, dynamic>>[
+        if (a1Val > 0) {'payment_method': splitMethod1, 'amount': a1Val},
+        if (a2Val > 0) {'payment_method': splitMethod2, 'amount': a2Val},
+      ];
+      await widget.api.updateTransactionPaymentMethod(
+        id,
+        paymentMethod: isSplit ? 'split' : selected,
+        amountPaid: grandTotal,
+        payments: isSplit ? splitList : null,
+        branchId: int.tryParse('${detail['branch_id']}'),
+      );
+      await OfflineStore.cacheSet(
+        'tx-detail-$id',
+        jsonEncode({
+          ...detail,
+          'payment_method': isSplit ? 'split' : selected,
+          'payments': isSplit
+              ? splitList
+              : [
+                  {
+                    'payment_method': selected,
+                    'amount': grandTotal,
+                  }
+                ],
+        }),
+      );
+      if (!mounted) return;
+      _load(silent: true);
+      showAppToast(context, 'Metode pembayaran diperbarui.',
+          kind: AppToastKind.success);
+    } on ApiException catch (e) {
+      if (mounted) {
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }

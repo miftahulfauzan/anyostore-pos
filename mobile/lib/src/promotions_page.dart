@@ -88,26 +88,25 @@ class _PromotionsPageState extends State<PromotionsPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  AppField(
-                      controller: code,
-                      label: 'Kode promo',
-                      hint: 'GAJIAN25',
-                      icon: Icons.tag_rounded,
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: name,
-                      label: 'Nama promo',
-                      icon: Icons.local_offer_outlined,
-                      textInputAction: TextInputAction.next),
+                  AppHairlineFormGroup(
+                    children: [
+                      AppField(
+                          controller: code,
+                          label: 'Kode promo',
+                          hint: 'GAJIAN25',
+                          icon: Icons.tag_rounded,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      AppField(
+                          controller: name,
+                          label: 'Nama promo',
+                          icon: Icons.local_offer_outlined,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                    ],
+                  ),
                   const SizedBox(height: 12),
-                  Text('Jenis diskon',
-                      style: TextStyle(
-                          fontSize: TaskTypography.micro,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .5,
-                          color: taskMuted(ctx))),
-                  const SizedBox(height: 6),
+                  const AppEyebrow('Jenis diskon'),
                   Wrap(
                     spacing: 6,
                     children: [
@@ -125,30 +124,35 @@ class _PromotionsPageState extends State<PromotionsPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: value,
-                      label: 'Nilai diskon',
-                      icon: Icons.percent_rounded,
-                      keyboard: TextInputType.number),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: minPurchase,
-                      label: 'Min. pembelian (opsional)',
-                      icon: Icons.shopping_bag_outlined,
-                      keyboard: TextInputType.number),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: maxDiscount,
-                      label: 'Maks diskon (opsional)',
-                      icon: Icons.speed_outlined,
-                      keyboard: TextInputType.number),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: usageLimit,
-                      label: 'Batas pemakaian (opsional)',
-                      icon: Icons.repeat_rounded,
-                      keyboard: TextInputType.number),
+                  const SizedBox(height: 10),
+                  AppHairlineFormGroup(
+                    children: [
+                      AppField(
+                          controller: value,
+                          label: 'Nilai diskon',
+                          icon: Icons.percent_rounded,
+                          keyboard: TextInputType.number,
+                          hairline: true),
+                      AppField(
+                          controller: minPurchase,
+                          label: 'Min. pembelian (opsional)',
+                          icon: Icons.shopping_bag_outlined,
+                          keyboard: TextInputType.number,
+                          hairline: true),
+                      AppField(
+                          controller: maxDiscount,
+                          label: 'Maks diskon (opsional)',
+                          icon: Icons.speed_outlined,
+                          keyboard: TextInputType.number,
+                          hairline: true),
+                      AppField(
+                          controller: usageLimit,
+                          label: 'Batas pemakaian (opsional)',
+                          icon: Icons.repeat_rounded,
+                          keyboard: TextInputType.number,
+                          hairline: true),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -156,11 +160,8 @@ class _PromotionsPageState extends State<PromotionsPage> {
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(ctx, false),
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 46),
                             foregroundColor: taskMuted(ctx),
                             side: BorderSide(color: taskBorder(ctx)),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11)),
                           ),
                           child: const Text('Batal'),
                         ),
@@ -169,11 +170,6 @@ class _PromotionsPageState extends State<PromotionsPage> {
                       Expanded(
                         child: FilledButton(
                           onPressed: () => Navigator.pop(ctx, true),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 46),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11)),
-                          ),
                           child: const Text('Simpan'),
                         ),
                       ),
@@ -190,8 +186,8 @@ class _PromotionsPageState extends State<PromotionsPage> {
     if (code.text.trim().isEmpty ||
         name.text.trim().isEmpty ||
         value.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kode, nama, dan nilai wajib diisi')));
+      showAppToast(context, 'Kode, nama, dan nilai wajib diisi.',
+          kind: AppToastKind.error);
       return;
     }
     try {
@@ -212,8 +208,7 @@ class _PromotionsPageState extends State<PromotionsPage> {
       if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -224,8 +219,7 @@ class _PromotionsPageState extends State<PromotionsPage> {
       if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -383,11 +377,15 @@ class _PromotionsPageState extends State<PromotionsPage> {
                           actionLabel: 'Buat promo pertama',
                           onAction: _form,
                         )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-                          children: [
-                            for (final row in _rows) _promoCard(row),
-                          ],
+                      : RefreshIndicator(
+                          onRefresh: _load,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                            children: [
+                              for (final row in _rows) _promoCard(row),
+                            ],
+                          ),
                         ),
         ),
       ],

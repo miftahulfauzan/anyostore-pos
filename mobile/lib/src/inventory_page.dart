@@ -2959,11 +2959,22 @@ class _TransferSectionState extends State<_TransferSection> {
         ),
         const SizedBox(height: 8),
         TextField(
-          decoration: appFieldDecoration(context,
-              label: 'Keterangan', icon: Icons.edit_note_outlined),
+          decoration: appHairlineFieldDecoration(
+            context,
+            hint: 'Keterangan transfer…',
+          ).copyWith(
+            labelText: 'Keterangan',
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ),
+          style: TextStyle(
+              fontSize: 13.5, fontWeight: FontWeight.w600, color: ink(context)),
           onChanged: (v) => _notes = v,
         ),
         const SizedBox(height: 12),
+        AppEyebrow(
+          'Keranjang Transfer · ${_items.length} produk · ${_items.fold<int>(0, (sum, row) => sum + (asNum(row['quantity']).toInt()))} pcs',
+          padding: const EdgeInsets.only(bottom: 6),
+        ),
         FilledButton.icon(
           onPressed: _pickItem,
           icon: const Icon(Icons.add),

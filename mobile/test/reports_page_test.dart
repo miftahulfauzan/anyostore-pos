@@ -210,10 +210,10 @@ void main() {
     expect(find.text('50,00%'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('reports-period-selector')));
     await tester.pumpAndSettle();
-    expect(find.text('Kemarin'), findsOneWidget);
+    expect(find.text('Kemarin'), findsWidgets);
     expect(find.text('Bulan lalu'), findsOneWidget);
     expect(find.text('Rentang tanggal'), findsOneWidget);
-    await tester.tap(find.text('Kemarin'));
+    await tester.tap(find.text('Kemarin').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Buka filter'));
@@ -355,6 +355,15 @@ void main() {
       expect(find.descendant(of: group, matching: find.text(entry.key)),
           findsOneWidget);
       if (entry.key == 'Transaksi') {
+        // Default collapsed mengikuti PWA #11; gulir penuh lalu ketuk untuk membuka.
+        expect(find.descendant(of: group, matching: find.text('Lihat PDF')),
+            findsNothing);
+        final header = find.descendant(
+            of: group, matching: find.text(entry.key));
+        await tester.ensureVisible(header);
+        await tester.pumpAndSettle();
+        await tester.tap(header);
+        await tester.pumpAndSettle();
         expect(find.descendant(of: group, matching: find.text('Lihat PDF')),
             findsOneWidget);
         expect(find.descendant(of: group, matching: find.text('Cetak')),

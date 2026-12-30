@@ -227,8 +227,9 @@ ThemeData buildAnyostoreTheme({Brightness brightness = Brightness.light}) {
         // bukan biru aksen terang.
         backgroundColor: dark ? const Color(0xFF2E5D8F) : scheme.primary,
         foregroundColor: dark ? Colors.white : scheme.onPrimary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        minimumSize: const Size(0, 50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         textStyle: const TextStyle(
             fontSize: TaskTypography.button,
             fontWeight: FontWeight.w700,
@@ -239,16 +240,21 @@ ThemeData buildAnyostoreTheme({Brightness brightness = Brightness.light}) {
       style: OutlinedButton.styleFrom(
         foregroundColor: dark ? scheme.primary : kTaskDark,
         side: BorderSide(color: dark ? kTaskDarkBorder : kTaskBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         textStyle: const TextStyle(
-            fontSize: 15, fontWeight: FontWeight.w700, fontFamily: fontFamily),
+            fontSize: TaskTypography.button,
+            fontWeight: FontWeight.w700,
+            fontFamily: fontFamily),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: dark ? scheme.primary : kTaskDark,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         textStyle: const TextStyle(
             fontWeight: FontWeight.w600, fontFamily: fontFamily),
       ),
@@ -287,8 +293,24 @@ ThemeData buildAnyostoreTheme({Brightness brightness = Brightness.light}) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: kTaskDark,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 4,
+      backgroundColor: dark ? const Color(0xFF182538) : const Color(0xFFEEF2F7),
+      contentTextStyle: TextStyle(
+        color: dark ? const Color(0xFFF1F5F9) : const Color(0xFF102A43),
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+        fontFamily: fontFamily,
+      ),
+      actionTextColor: dark ? const Color(0xFF93C5FD) : kTaskDark,
+      closeIconColor: dark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+      insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: dark ? const Color(0x5994A3B8) : const Color(0xFFA8B8CC),
+          width: 1.5,
+        ),
+      ),
     ),
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 450),

@@ -35,6 +35,10 @@ class _FinancePageState extends State<FinancePage> {
   String _categoryId = '';
   String _paymentMethod = '';
   final _search = TextEditingController();
+  final _quickAmount = TextEditingController();
+  final _quickName = TextEditingController();
+  bool _showQuickForm = false;
+  bool _quickSaving = false;
   bool _searchOpen = false;
   int _page = 1;
   int _totalPages = 1;
@@ -97,7 +101,71 @@ class _FinancePageState extends State<FinancePage> {
     FinancePage.reloadTick.removeListener(_onReloadTick);
     if (_isOwner) BranchScope.active.removeListener(_onBranchChanged);
     _search.dispose();
+    _quickAmount.dispose();
+    _quickName.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitQuickEntry() async {
+    final amountText = _quickAmount.text.trim();
+    final amountVal = double.tryParse(amountText.replaceAll('.', '')) ?? 0;
+    if (amountVal <= 0) {
+      showAppToast(context, 'Masukkan nominal lebih dari 0.',
+          kind: AppToastKind.error);
+      return;
+    }
+    setState(() => _quickSaving = true);
+    final matchingCats =
+        _categories.where((c) => (c['type'] ?? '') == _tab).toList();
+    final body = {
+      'category_id': matchingCats.isEmpty
+          ? null
+          : int.tryParse('${matchingCats.first['id']}'),
+      'name': _quickName.text.trim(),
+      'amount': amountVal,
+      'payment_method': 'cash',
+      'expense_date': todayWib(),
+      'notes': '',
+      'type': _tab,
+      if (widget.api.activeBranchId != null)
+        'branch_id': widget.api.activeBranchId,
+    };
+    try {
+      try {
+        await widget.api.createExpense(body);
+        if (mounted) {
+          showAppToast(
+            context,
+            _tab == 'income'
+                ? 'Pemasukan cepat tersimpan.'
+                : 'Pengeluaran cepat tersimpan.',
+            kind: AppToastKind.success,
+          );
+        }
+      } on ApiException catch (e) {
+        if (!e.isNetwork) rethrow;
+        await OfflineStore.insertExpense(body);
+        if (mounted) {
+          showAppToast(
+            context,
+            'Disimpan offline. Akan tersinkron otomatis.',
+            kind: AppToastKind.info,
+          );
+        }
+      }
+      _quickAmount.clear();
+      _quickName.clear();
+      if (mounted) {
+        setState(() => _showQuickForm = false);
+        _load();
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        showAppToast(context, e.message, kind: AppToastKind.error);
+      }
+    } finally {
+      if (mounted) setState(() => _quickSaving = false);
+    }
   }
 
   Future<List<Map<String, dynamic>>> _offlineRows({
@@ -315,72 +383,89 @@ class _FinancePageState extends State<FinancePage> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _categories.where((c) => (c['type'] ?? '') == type).isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.only(bottom: 8),
-                        child: Text(
-                            'Kategori: Umum (otomatis). Kategori belum tersedia offline',
-                            style:
-                                TextStyle(fontSize: TaskTypography.secondary)),
-                      )
-                    : AppSelectField<int?>(
-                        value: categoryId,
-                        decoration: const InputDecoration(
-                            labelText: 'Kategori',
-                            border: OutlineInputBorder()),
-                        items: [
-                          for (final c in _categories)
-                            if ((c['type'] ?? '') == type)
-                              DropdownMenuItem<int?>(
-                                  value: int.tryParse('${c['id']}'),
-                                  child: Text(c['name']?.toString() ?? '')),
+                AppHairlineFormGroup(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: _categories
+                              .where((c) => (c['type'] ?? '') == type)
+                              .isEmpty
+                          ? const Text(
+                              'Kategori: Umum (otomatis). Kategori belum tersedia offline',
+                              style:
+                                  TextStyle(fontSize: TaskTypography.secondary))
+                          : AppSelectField<int?>(
+                              value: categoryId,
+                              decoration: appFieldDecoration(
+                                ctx,
+                                label: 'Kategori',
+                                icon: Icons.label_outline_rounded,
+                              ),
+                              items: [
+                                for (final c in _categories)
+                                  if ((c['type'] ?? '') == type)
+                                    DropdownMenuItem<int?>(
+                                        value: int.tryParse('${c['id']}'),
+                                        child:
+                                            Text(c['name']?.toString() ?? '')),
+                              ],
+                              onChanged: (v) =>
+                                  setDialogState(() => categoryId = v),
+                            ),
+                    ),
+                    AppField(
+                      controller: amount,
+                      label: 'Nominal (Rp)',
+                      hint: '0',
+                      icon: Icons.payments_outlined,
+                      keyboard: TextInputType.number,
+                      hairline: true,
+                    ),
+                    AppField(
+                      controller: name,
+                      label: 'Keterangan (opsional)',
+                      hint: 'Contoh: Listrik bulan ini',
+                      icon: Icons.subject_rounded,
+                      hairline: true,
+                    ),
+                    AppField(
+                      controller: date,
+                      label: 'Tanggal (YYYY-MM-DD)',
+                      icon: Icons.calendar_today_outlined,
+                      hairline: true,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: AppSelectField<String>(
+                        value: method,
+                        decoration: appFieldDecoration(
+                          ctx,
+                          label: 'Metode',
+                          icon: Icons.account_balance_wallet_outlined,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'cash', child: Text('Tunai')),
+                          DropdownMenuItem(
+                              value: 'transfer', child: Text('Transfer')),
+                          DropdownMenuItem(value: 'debit', child: Text('Debit')),
                         ],
-                        onChanged: (v) => setDialogState(() => categoryId = v),
+                        onChanged: (v) =>
+                            setDialogState(() => method = v ?? 'cash'),
                       ),
-                const SizedBox(height: 8),
-                TextField(
-                    controller: name,
-                    decoration: const InputDecoration(
-                        labelText: 'Keterangan (opsional)',
-                        border: OutlineInputBorder())),
-                const SizedBox(height: 8),
-                TextField(
-                    controller: amount,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                        labelText: 'Nominal',
-                        border: OutlineInputBorder(),
-                        prefixText: 'Rp ')),
-                const SizedBox(height: 8),
-                TextField(
-                    controller: date,
-                    decoration: const InputDecoration(
-                        labelText: 'Tanggal (YYYY-MM-DD)',
-                        border: OutlineInputBorder())),
-                const SizedBox(height: 8),
-                AppSelectField<String>(
-                  value: method,
-                  decoration: const InputDecoration(
-                      labelText: 'Metode', border: OutlineInputBorder()),
-                  items: const [
-                    DropdownMenuItem(value: 'cash', child: Text('Tunai')),
-                    DropdownMenuItem(
-                        value: 'transfer', child: Text('Transfer')),
-                    DropdownMenuItem(value: 'debit', child: Text('Debit')),
+                    ),
+                    AppField(
+                      controller: notes,
+                      label: 'Catatan (opsional)',
+                      hint: 'Tambahan info bila perlu…',
+                      icon: Icons.notes_rounded,
+                      maxLines: 3,
+                      hairline: true,
+                    ),
                   ],
-                  onChanged: (v) => setDialogState(() => method = v ?? 'cash'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: notes,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Catatan (opsional)',
-                    border: OutlineInputBorder(),
-                    alignLabelWithHint: true,
-                  ),
                 ),
               ],
             ),
@@ -406,8 +491,8 @@ class _FinancePageState extends State<FinancePage> {
     date.dispose();
     if (saved != true || !mounted) return;
     if (amountText.isEmpty || dateText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Nominal dan tanggal wajib diisi')));
+      showAppToast(context, 'Nominal dan tanggal wajib diisi.',
+          kind: AppToastKind.error);
       return;
     }
     try {
@@ -432,17 +517,18 @@ class _FinancePageState extends State<FinancePage> {
           // Offline: simpan ke antrean lokal, muncul kuning, sync nanti.
           await OfflineStore.insertExpense(body);
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text(
-                    'Disimpan offline. Data akan tersinkron saat internet kembali.')));
+            showAppToast(
+              context,
+              'Disimpan offline. Data akan tersinkron saat internet kembali.',
+              kind: AppToastKind.info,
+            );
           }
         }
       }
       if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -1086,6 +1172,84 @@ class _FinancePageState extends State<FinancePage> {
               _load();
             },
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: _showQuickForm
+              ? GlassCard(
+                  radius: 14,
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppEyebrow(
+                              _tab == 'income'
+                                  ? 'Catat Cepat Pemasukan'
+                                  : 'Catat Cepat Pengeluaran',
+                              padding: EdgeInsets.zero,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Tutup form cepat',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () =>
+                                setState(() => _showQuickForm = false),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                        ],
+                      ),
+                      AppHairlineFormGroup(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        children: [
+                          AppField(
+                            controller: _quickAmount,
+                            label: 'Nominal (Rp)',
+                            hint: '0',
+                            icon: Icons.payments_outlined,
+                            keyboard: TextInputType.number,
+                            hairline: true,
+                          ),
+                          AppField(
+                            controller: _quickName,
+                            label: 'Keterangan (opsional)',
+                            hint: _tab == 'income'
+                                ? 'Contoh: Pendapatan lain'
+                                : 'Contoh: Beli lakban / bensin',
+                            icon: Icons.subject_rounded,
+                            hairline: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        onPressed: _quickSaving ? null : _submitQuickEntry,
+                        icon: _quickSaving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.check_rounded, size: 18),
+                        label: Text(_tab == 'income'
+                            ? 'Simpan Pemasukan'
+                            : 'Simpan Pengeluaran'),
+                      ),
+                    ],
+                  ),
+                )
+              : OutlinedButton.icon(
+                  onPressed: () => setState(() => _showQuickForm = true),
+                  icon:
+                      Icon(Icons.bolt_rounded, size: 18, color: _financeAccent),
+                  label: Text(_tab == 'income'
+                      ? 'Catat cepat pemasukan (inline)'
+                      : 'Catat cepat pengeluaran (inline)'),
+                ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),

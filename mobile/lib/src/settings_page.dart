@@ -622,9 +622,11 @@ class _SettingsPageState extends State<SettingsPage> {
     String? helper,
     TextInputType? keyboard,
   }) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: taskBorder(context)),
+    final hairline = UnderlineInputBorder(
+      borderSide: BorderSide(
+        color: _dark ? const Color(0xFF293548) : const Color(0xFFEEF2F6),
+        width: 1,
+      ),
     );
     return TextField(
       controller: controller,
@@ -632,27 +634,38 @@ class _SettingsPageState extends State<SettingsPage> {
       maxLines: maxLines,
       keyboardType: keyboard,
       inputFormatters: formatters,
-      style: TextStyle(fontSize: 12, color: ink(context)),
+      style: TextStyle(
+          fontSize: 13.5, fontWeight: FontWeight.w600, color: ink(context)),
       decoration: InputDecoration(
-        labelText: label,
+        labelText: label.toUpperCase(),
         hintText: hint,
         helperText: helper,
         isDense: true,
-        filled: true,
-        fillColor: _dark ? const Color(0xFF162132) : const Color(0xFFFBFCFE),
+        filled: false,
+        fillColor: Colors.transparent,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIcon: icon == null
             ? null
-            : Icon(icon, size: 17, color: taskMuted(context)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-        border: border,
-        enabledBorder: border,
-        focusedBorder: border.copyWith(
-            borderSide: BorderSide(
-                color: Theme.of(context).colorScheme.primary, width: 1.6)),
-        labelStyle: TextStyle(fontSize: 11.5, color: taskMuted(context)),
+            : Icon(icon, size: 16, color: taskMuted(context)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+        border: hairline,
+        enabledBorder: hairline,
+        focusedBorder: UnderlineInputBorder(
+          borderSide: BorderSide(
+            color: _dark ? kTaskAccentDark : kTaskDark,
+            width: 1.5,
+          ),
+        ),
+        labelStyle: TextStyle(
+          fontSize: TaskTypography.micro,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.66,
+          color: _dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+        ),
         hintStyle: TextStyle(
-            fontSize: 11.5, color: taskMuted(context).withValues(alpha: .72)),
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: taskMuted(context).withValues(alpha: .72)),
         helperStyle: TextStyle(
             fontSize: TaskTypography.micro, color: taskMuted(context)),
       ),

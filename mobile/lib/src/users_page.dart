@@ -117,67 +117,75 @@ class _UsersPageState extends State<UsersPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  AppField(
-                      controller: name,
-                      label: 'Nama',
-                      icon: Icons.person_outline,
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: username,
-                      label: 'Username',
-                      hint: 'contoh: nining',
-                      icon: Icons.alternate_email,
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: email,
-                      label: 'Email',
-                      icon: Icons.mail_outline,
-                      keyboard: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next),
-                  if (existing == null) ...[
-                    const SizedBox(height: 8),
-                    AppField(
-                        controller: password,
-                        label: 'Password (min. 8)',
-                        icon: Icons.lock_outline,
-                        obscure: true),
-                  ],
-                  const SizedBox(height: 8),
-                  AppSelectField<String>(
-                    value: role,
-                    decoration: appFieldDecoration(ctx,
-                        label: 'Role',
-                        icon: Icons.admin_panel_settings_outlined),
-                    items: [
-                      for (final r in roles)
-                        DropdownMenuItem(
-                            value: r, child: Text(r.toUpperCase())),
+                  AppHairlineFormGroup(
+                    children: [
+                      AppField(
+                          controller: name,
+                          label: 'Nama',
+                          icon: Icons.person_outline,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      AppField(
+                          controller: username,
+                          label: 'Username',
+                          hint: 'contoh: nining',
+                          icon: Icons.alternate_email,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      AppField(
+                          controller: email,
+                          label: 'Email',
+                          icon: Icons.mail_outline,
+                          keyboard: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      if (existing == null)
+                        AppField(
+                            controller: password,
+                            label: 'Password (min. 8)',
+                            icon: Icons.lock_outline,
+                            obscure: true,
+                            hairline: true),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: AppSelectField<String>(
+                          value: role,
+                          decoration: appFieldDecoration(ctx,
+                              label: 'Role',
+                              icon: Icons.admin_panel_settings_outlined),
+                          items: [
+                            for (final r in roles)
+                              DropdownMenuItem(
+                                  value: r, child: Text(r.toUpperCase())),
+                          ],
+                          onChanged: (v) =>
+                              setSheet(() => role = v ?? 'kasir'),
+                        ),
+                      ),
+                      if (widget.isOwner)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: AppSelectField<int?>(
+                            value: branchId,
+                            decoration: appFieldDecoration(ctx,
+                                label: 'Toko', icon: Icons.storefront_outlined),
+                            items: [
+                              for (final b in _branches)
+                                DropdownMenuItem<int?>(
+                                    value: int.tryParse('${b['id']}'),
+                                    child: Text(b['name']?.toString() ?? '')),
+                            ],
+                            onChanged: (v) => setSheet(() => branchId = v),
+                          ),
+                        ),
+                      AppField(
+                          controller: pin,
+                          label: 'PIN 6 digit (opsional)',
+                          icon: Icons.pin_outlined,
+                          keyboard: TextInputType.number,
+                          hairline: true),
                     ],
-                    onChanged: (v) => setSheet(() => role = v ?? 'kasir'),
                   ),
-                  if (widget.isOwner) ...[
-                    const SizedBox(height: 8),
-                    AppSelectField<int?>(
-                      value: branchId,
-                      decoration: appFieldDecoration(ctx,
-                          label: 'Toko', icon: Icons.storefront_outlined),
-                      items: [
-                        for (final b in _branches)
-                          DropdownMenuItem<int?>(
-                              value: int.tryParse('${b['id']}'),
-                              child: Text(b['name']?.toString() ?? '')),
-                      ],
-                      onChanged: (v) => setSheet(() => branchId = v),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: pin,
-                      label: 'PIN 6 digit (opsional)',
-                      icon: Icons.pin_outlined,
-                      keyboard: TextInputType.number),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -185,11 +193,8 @@ class _UsersPageState extends State<UsersPage> {
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(ctx, false),
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 46),
                             foregroundColor: taskMuted(ctx),
                             side: BorderSide(color: taskBorder(ctx)),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11)),
                           ),
                           child: const Text('Batal'),
                         ),
@@ -198,11 +203,6 @@ class _UsersPageState extends State<UsersPage> {
                       Expanded(
                         child: FilledButton(
                           onPressed: () => Navigator.pop(ctx, true),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 46),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11)),
-                          ),
                           child: const Text('Simpan'),
                         ),
                       ),
@@ -219,8 +219,8 @@ class _UsersPageState extends State<UsersPage> {
     if (name.text.trim().isEmpty ||
         username.text.trim().isEmpty ||
         email.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Nama, username, dan email wajib diisi')));
+      showAppToast(context, 'Nama, username, dan email wajib diisi.',
+          kind: AppToastKind.error);
       return;
     }
     final body = <String, dynamic>{
@@ -233,8 +233,8 @@ class _UsersPageState extends State<UsersPage> {
     };
     if (existing == null) {
       if (password.text.length < 8) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Password minimal 8 karakter')));
+        showAppToast(context, 'Password minimal 8 karakter.',
+            kind: AppToastKind.error);
         return;
       }
       body['password'] = password.text;
@@ -248,8 +248,7 @@ class _UsersPageState extends State<UsersPage> {
       if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -260,11 +259,17 @@ class _UsersPageState extends State<UsersPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Reset password ${row['name']}'),
-        content: AppField(
-            controller: controller,
-            label: 'Password baru (min. 8)',
-            icon: Icons.lock_outline,
-            obscure: true),
+        content: AppHairlineFormGroup(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          children: [
+            AppField(
+                controller: controller,
+                label: 'Password baru (min. 8)',
+                icon: Icons.lock_outline,
+                obscure: true,
+                hairline: true),
+          ],
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -282,13 +287,12 @@ class _UsersPageState extends State<UsersPage> {
     try {
       await widget.api.resetPassword(int.parse('${row['id']}'), passwordText);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Password direset')));
+        showAppToast(context, 'Password berhasil direset.',
+            kind: AppToastKind.success);
       }
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -299,8 +303,7 @@ class _UsersPageState extends State<UsersPage> {
       if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -476,11 +479,15 @@ class _UsersPageState extends State<UsersPage> {
                           actionLabel: 'Tambah pegawai',
                           onAction: _form,
                         )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-                          children: [
-                            for (final row in _rows) _userCard(row),
-                          ],
+                      : RefreshIndicator(
+                          onRefresh: _load,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                            children: [
+                              for (final row in _rows) _userCard(row),
+                            ],
+                          ),
                         ),
         ),
       ],

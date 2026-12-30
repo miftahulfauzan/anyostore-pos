@@ -195,22 +195,36 @@ class _ProductFormPageState extends State<ProductFormPage> {
 
   InputDecoration _dec(String label,
       {String? prefix, Widget? suffix, bool multi = false}) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: taskBorder(context)),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final hairline = UnderlineInputBorder(
+      borderSide: BorderSide(
+        color: dark ? const Color(0xFF293548) : const Color(0xFFEEF2F6),
+        width: 1,
+      ),
     );
     return InputDecoration(
-      labelText: label,
+      labelText: label.toUpperCase(),
+      labelStyle: TextStyle(
+        fontSize: TaskTypography.micro,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.66,
+        color: dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+      ),
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       prefixText: prefix,
       suffixIcon: suffix,
-      filled: true,
-      fillColor: taskSurface(context),
+      filled: false,
+      fillColor: Colors.transparent,
       contentPadding:
-          EdgeInsets.symmetric(horizontal: 14, vertical: multi ? 18 : 14),
-      enabledBorder: border,
-      focusedBorder: border.copyWith(
-          borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.primary, width: 2)),
+          EdgeInsets.symmetric(horizontal: 2, vertical: multi ? 14 : 10),
+      border: hairline,
+      enabledBorder: hairline,
+      focusedBorder: UnderlineInputBorder(
+        borderSide: BorderSide(
+          color: dark ? kTaskAccentDark : kTaskDark,
+          width: 1.5,
+        ),
+      ),
     );
   }
 
@@ -340,7 +354,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
 
   void _snack(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    showAppToast(context, msg, kind: AppToastKind.info);
   }
 
   @override

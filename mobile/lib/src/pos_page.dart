@@ -2349,14 +2349,46 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
         systemOverlayStyle: SystemUiOverlayStyle.light,
         surfaceTintColor: Colors.transparent,
         actions: [
-          if (!isGudang && _tab == 0)
-            Tooltip(
-              message: 'Buka Draft',
-              child: IconButton(
-                onPressed: _resumeCart,
-                icon: const Icon(Icons.description_outlined, size: 18),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isGudang && _tab == 0)
+                    Tooltip(
+                      message: 'Buka Draft',
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _resumeCart,
+                          child: const SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Icon(
+                              Icons.description_outlined,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const AppNotificationHistoryButton(onDarkBar: true),
+                ],
               ),
             ),
+          ),
         ],
       ),
       // Sidebar juga bisa dibuka dengan geser dari tepi kiri layar. Zona geser

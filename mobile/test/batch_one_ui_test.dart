@@ -108,7 +108,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Tambah Pelanggan'), findsOneWidget);
-    expect(find.text('Tipe harga'), findsOneWidget);
+    expect(find.text('TIPE HARGA'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, 'Grosir Seri'), findsOneWidget);
   });
 

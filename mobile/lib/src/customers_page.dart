@@ -107,46 +107,45 @@ class _CustomersPageState extends State<CustomersPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  AppField(
-                      controller: name,
-                      label: 'Nama pelanggan',
-                      icon: Icons.person_outline,
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: phone,
-                      label: 'No. HP',
-                      icon: Icons.phone_outlined,
-                      keyboard: TextInputType.phone,
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: email,
-                      label: 'Email',
-                      icon: Icons.mail_outline,
-                      keyboard: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: address,
-                      label: 'Alamat',
-                      icon: Icons.location_on_outlined,
-                      maxLines: 2,
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 8),
-                  AppField(
-                      controller: expedition,
-                      label: 'Ekspedisi',
-                      hint: 'JNE / J&T / SiCepat / Ambil di toko',
-                      icon: Icons.local_shipping_outlined),
+                  AppHairlineFormGroup(
+                    children: [
+                      AppField(
+                          controller: name,
+                          label: 'Nama pelanggan',
+                          icon: Icons.person_outline,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      AppField(
+                          controller: phone,
+                          label: 'No. HP',
+                          icon: Icons.phone_outlined,
+                          keyboard: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      AppField(
+                          controller: email,
+                          label: 'Email',
+                          icon: Icons.mail_outline,
+                          keyboard: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      AppField(
+                          controller: address,
+                          label: 'Alamat',
+                          icon: Icons.location_on_outlined,
+                          maxLines: 2,
+                          textInputAction: TextInputAction.next,
+                          hairline: true),
+                      AppField(
+                          controller: expedition,
+                          label: 'Ekspedisi',
+                          hint: 'JNE / J&T / SiCepat / Ambil di toko',
+                          icon: Icons.local_shipping_outlined,
+                          hairline: true),
+                    ],
+                  ),
                   const SizedBox(height: 12),
-                  Text('Tipe harga',
-                      style: TextStyle(
-                          fontSize: TaskTypography.micro,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .5,
-                          color: taskMuted(ctx))),
-                  const SizedBox(height: 6),
+                  const AppEyebrow('Tipe harga'),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
@@ -171,11 +170,8 @@ class _CustomersPageState extends State<CustomersPage> {
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(ctx, false),
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 46),
                             foregroundColor: taskMuted(ctx),
                             side: BorderSide(color: taskBorder(ctx)),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11)),
                           ),
                           child: const Text('Batal'),
                         ),
@@ -184,11 +180,6 @@ class _CustomersPageState extends State<CustomersPage> {
                       Expanded(
                         child: FilledButton(
                           onPressed: () => Navigator.pop(ctx, true),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 46),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11)),
-                          ),
                           child: const Text('Simpan'),
                         ),
                       ),
@@ -203,8 +194,8 @@ class _CustomersPageState extends State<CustomersPage> {
     );
     if (saved != true || !mounted) return;
     if (name.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Nama pelanggan wajib diisi')));
+      showAppToast(context, 'Nama pelanggan wajib diisi.',
+          kind: AppToastKind.error);
       return;
     }
     final body = {
@@ -224,8 +215,7 @@ class _CustomersPageState extends State<CustomersPage> {
       if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -254,8 +244,7 @@ class _CustomersPageState extends State<CustomersPage> {
       if (mounted) _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showAppToast(context, e.message, kind: AppToastKind.error);
       }
     }
   }
@@ -423,11 +412,15 @@ class _CustomersPageState extends State<CustomersPage> {
                           actionLabel: 'Tambah pelanggan',
                           onAction: _edit,
                         )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-                          children: [
-                            for (final row in _rows) _customerCard(row),
-                          ],
+                      : RefreshIndicator(
+                          onRefresh: _load,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                            children: [
+                              for (final row in _rows) _customerCard(row),
+                            ],
+                          ),
                         ),
         ),
       ],

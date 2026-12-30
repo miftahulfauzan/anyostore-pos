@@ -242,7 +242,7 @@ void main() {
           await tester
               .tap(find.byKey(const ValueKey('reports-period-selector')));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Kemarin'));
+          await tester.tap(find.text('Kemarin').last);
           await tester.pumpAndSettle();
           if (dashboard) {
             // Dashboard uses the shared drawer branch selection, not a local filter.

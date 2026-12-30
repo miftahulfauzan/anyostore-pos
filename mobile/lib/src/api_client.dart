@@ -227,11 +227,19 @@ class ApiClient {
   Future<List<dynamic>> products({
     required int branchId,
     String search = '',
+  }) =>
+      productsByStatus(branchId: branchId, search: search, status: 'active');
+
+  Future<List<dynamic>> productsByStatus({
+    required int branchId,
+    String search = '',
+    String status = 'active',
   }) async {
     final res = await get('/products', {
       'limit': '500',
       'include_wholesale': '1',
       'branch_id': '$branchId',
+      if (status.isNotEmpty) 'status': status,
       if (search.isNotEmpty) 'search': search,
     });
     return (res['data'] as List?) ?? [];
@@ -442,6 +450,30 @@ class ApiClient {
   }) =>
       put('/transactions/$id/date', {
         'transaction_date': transactionDate,
+        if (branchId != null) 'branch_id': branchId,
+      });
+
+  Future<Map<String, dynamic>> updateTransactionNotes(
+    int id,
+    String? notes, {
+    int? branchId,
+  }) =>
+      put('/transactions/$id/notes', {
+        'notes': notes,
+        if (branchId != null) 'branch_id': branchId,
+      });
+
+  Future<Map<String, dynamic>> updateTransactionPaymentMethod(
+    int id, {
+    required String paymentMethod,
+    num? amountPaid,
+    List<Map<String, dynamic>>? payments,
+    int? branchId,
+  }) =>
+      put('/transactions/$id/payment-method', {
+        'payment_method': paymentMethod,
+        if (amountPaid != null) 'amount_paid': amountPaid,
+        if (payments != null) 'payments': payments,
         if (branchId != null) 'branch_id': branchId,
       });
 

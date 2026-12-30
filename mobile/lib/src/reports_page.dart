@@ -654,31 +654,33 @@ class _ReportsPageState extends State<ReportsPage> {
       child: GlassCard(
         key: const ValueKey('reports-filter-bar'),
         padding: const EdgeInsets.all(12),
-        radius: 20,
+        radius: 16,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Expanded(child: _buildPeriodSelector(context)),
+                Expanded(
+                  child: _buildPeriodSelector(context),
+                ),
                 if (!widget.dashboardMode) ...[
                   const SizedBox(width: 8),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: taskSurface(context),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: taskBorder(context)),
                     ),
                     child: IconButton(
                       key: const ValueKey('reports-filter-button'),
                       onPressed: _openFilterSheet,
-                      icon: const Icon(Icons.tune_outlined),
+                      icon: const Icon(Icons.tune_outlined, size: 20),
                       tooltip: 'Buka filter',
                       color: ink(context),
                     ),
                   ),
                 ],
-                if (!widget.dashboardMode) const SizedBox(width: 8),
+                if (!widget.dashboardMode) const SizedBox(width: 4),
                 if (!widget.dashboardMode)
                   IconButton(
                     onPressed: _export,
@@ -1487,6 +1489,10 @@ class _ReportsPageState extends State<ReportsPage> {
           ]),
         ],
       ),
+      const AppEyebrow(
+        'Rincian Periode',
+        padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
+      ),
       _ReportDetailAccordion(
         key: const ValueKey('reports-detail-transactions'),
         title: 'Transaksi',
@@ -1495,7 +1501,6 @@ class _ReportsPageState extends State<ReportsPage> {
         color: kTaskDark,
         count:
             '${transactions.length + _reportList('cancellations').length} transaksi',
-        initiallyExpanded: true,
         onPdf: () => _exportDetailPdf('transactions'),
         onPrint: () => _printDetail('transactions'),
         child: _transactionsDetail(),
@@ -2673,7 +2678,6 @@ class _ReportDetailAccordion extends StatefulWidget {
     required this.child,
     required this.onPdf,
     required this.onPrint,
-    this.initiallyExpanded = false,
   });
 
   final String title;
@@ -2684,14 +2688,13 @@ class _ReportDetailAccordion extends StatefulWidget {
   final Widget child;
   final VoidCallback onPdf;
   final VoidCallback onPrint;
-  final bool initiallyExpanded;
 
   @override
   State<_ReportDetailAccordion> createState() => _ReportDetailAccordionState();
 }
 
 class _ReportDetailAccordionState extends State<_ReportDetailAccordion> {
-  late bool _expanded = widget.initiallyExpanded;
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {

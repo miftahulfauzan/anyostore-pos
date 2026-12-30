@@ -31,6 +31,8 @@ class _ProductsPageState extends State<ProductsPage> {
   bool _isOwner = false;
   List<Map<String, dynamic>> _branches = [];
   int? _branchId;
+  String _status = 'active'; // active | inactive | all
+  String _viewMode = 'list'; // list | grid
 
   int get _effectiveBranch => _branchId ?? widget.branchId;
 
@@ -67,8 +69,11 @@ class _ProductsPageState extends State<ProductsPage> {
       _error = null;
     });
     try {
-      final rows = await widget.api
-          .products(branchId: _effectiveBranch, search: _search.text.trim());
+      final rows = await widget.api.productsByStatus(
+        branchId: _effectiveBranch,
+        search: _search.text.trim(),
+        status: _status,
+      );
       if (!mounted) return;
       setState(() => _rows = rows.cast<Map<String, dynamic>>());
     } on ApiException catch (e) {
@@ -177,6 +182,9 @@ class _ProductsPageState extends State<ProductsPage> {
     final minStock =
         row['min_stock'] == null ? 5 : asNum(row['min_stock']).toInt();
     final status = appStockStyle(context, stock, minStock);
+    final isActive = row['is_active'] != false &&
+        row['is_active'] != 0 &&
+        '${row['is_active']}' != '0';
     final photo = _mediaUrl(row['photo_path']?.toString());
     final subtitle =
         [sku, category].where((part) => part.isNotEmpty).join(' · ');
@@ -244,10 +252,25 @@ class _ProductsPageState extends State<ProductsPage> {
                           color: taskMuted(context))),
                 ],
                 const SizedBox(height: 5),
-                AppStatusPill(
-                    label: '${status.label} · $stock',
-                    fg: status.fg,
-                    bg: status.bg),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  children: [
+                    AppStatusPill(
+                        label: '${status.label} · $stock',
+                        fg: status.fg,
+                        bg: status.bg),
+                    if (!isActive)
+                      Builder(builder: (chipCtx) {
+                        final inactive = appActiveStyle(chipCtx, false);
+                        return AppStatusPill(
+                          label: inactive.label,
+                          fg: inactive.fg,
+                          bg: inactive.bg,
+                        );
+                      }),
+                  ],
+                ),
               ],
             ),
           ),
@@ -266,6 +289,135 @@ class _ProductsPageState extends State<ProductsPage> {
               PopupMenuItem(value: 'print', child: Text('Cetak label harga')),
               PopupMenuItem(value: 'copy', child: Text('Salin produk')),
               PopupMenuItem(value: 'delete', child: Text('Hapus produk')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _productGridCard(Map<String, dynamic> row) {
+    final name = productDisplayName(row);
+    final stock = asNum(row['stock']).toInt();
+    final minStock =
+        row['min_stock'] == null ? 5 : asNum(row['min_stock']).toInt();
+    final status = appStockStyle(context, stock, minStock);
+    final isActive = row['is_active'] != false &&
+        row['is_active'] != 0 &&
+        '${row['is_active']}' != '0';
+    final photo = _mediaUrl(row['photo_path']?.toString());
+    return GlassCard(
+      radius: 14,
+      padding: EdgeInsets.zero,
+      onTap: () => _openForm(row),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(14)),
+              child: UiProductPhoto(
+                path: photo,
+                baseUrl: '',
+                fit: BoxFit.cover,
+                label: 'Foto $name',
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(9, 8, 9, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: TaskTypography.label,
+                    fontWeight: FontWeight.w800,
+                    color: ink(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  fmtRp(asNum(row['price'])),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: TaskTypography.secondary,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: kTaskDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 3,
+                  children: [
+                    AppStatusPill(
+                      label: '${status.label} · $stock',
+                      fg: status.fg,
+                      bg: status.bg,
+                    ),
+                    if (!isActive)
+                      Builder(builder: (chipCtx) {
+                        final inactive = appActiveStyle(chipCtx, false);
+                        return AppStatusPill(
+                          label: inactive.label,
+                          fg: inactive.fg,
+                          bg: inactive.bg,
+                        );
+                      }),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          const Divider(height: 1),
+          Row(
+            children: [
+              Expanded(
+                child: IconButton(
+                  tooltip: 'Edit produk',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _openForm(row),
+                  icon: Icon(Icons.edit_outlined, size: 17, color: ink(context)),
+                ),
+              ),
+              Expanded(
+                child: IconButton(
+                  tooltip: 'Cetak label',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _printLabel(row),
+                  icon: Icon(Icons.print_outlined, size: 17, color: ink(context)),
+                ),
+              ),
+              Expanded(
+                child: IconButton(
+                  tooltip: 'Salin produk',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _copy(row),
+                  icon: Icon(Icons.copy_outlined, size: 17, color: ink(context)),
+                ),
+              ),
+              Expanded(
+                child: IconButton(
+                  tooltip: 'Hapus produk',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _delete(row),
+                  icon: const Icon(Icons.delete_outline,
+                      size: 17, color: kTaskTerracotta),
+                ),
+              ),
             ],
           ),
         ],
@@ -311,6 +463,48 @@ class _ProductsPageState extends State<ProductsPage> {
                   onClear: _load,
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final opt in const [
+                            ('active', 'Aktif'),
+                            ('inactive', 'Nonaktif'),
+                            ('all', 'Semua'),
+                          ])
+                            ChoiceChip(
+                              label: Text(opt.$2),
+                              selected: _status == opt.$1,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              onSelected: (selected) {
+                                if (!selected || _status == opt.$1) return;
+                                setState(() => _status = opt.$1);
+                                _load();
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: _viewMode == 'list'
+                          ? 'Tampilan grid'
+                          : 'Tampilan daftar',
+                      onPressed: () => setState(() =>
+                          _viewMode = _viewMode == 'list' ? 'grid' : 'list'),
+                      icon: Icon(_viewMode == 'list'
+                          ? Icons.grid_view_rounded
+                          : Icons.view_list_rounded),
+                    ),
+                  ],
+                ),
+              ),
               if (!_loading && _error == null && _rows.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -349,18 +543,46 @@ class _ProductsPageState extends State<ProductsPage> {
                         : _rows.isEmpty
                             ? AppEmptyState(
                                 icon: Icons.inventory_2_outlined,
-                                title: 'Belum ada produk',
-                                message:
-                                    'Tambahkan produk pertama untuk mulai berjualan.',
-                                actionLabel: 'Tambah produk',
-                                onAction: () => _openForm(),
+                                title: _status == 'inactive'
+                                    ? 'Tidak ada produk nonaktif'
+                                    : 'Belum ada produk',
+                                message: _status == 'inactive'
+                                    ? 'Semua produk di cabang ini sedang aktif.'
+                                    : 'Tambahkan produk pertama untuk mulai berjualan.',
+                                actionLabel:
+                                    _status == 'inactive' ? null : 'Tambah produk',
+                                onAction:
+                                    _status == 'inactive' ? null : () => _openForm(),
                               )
-                            : ListView(
-                                padding:
-                                    const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                                children: [
-                                  for (final row in _rows) _productCard(row),
-                                ],
+                            : RefreshIndicator(
+                                onRefresh: _load,
+                                child: _viewMode == 'grid'
+                                    ? GridView.builder(
+                                        physics:
+                                            const AlwaysScrollableScrollPhysics(),
+                                        padding: const EdgeInsets.fromLTRB(
+                                            12, 10, 12, 12),
+                                        gridDelegate:
+                                            const SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 2,
+                                          mainAxisSpacing: 10,
+                                          crossAxisSpacing: 10,
+                                          childAspectRatio: 0.56,
+                                        ),
+                                        itemCount: _rows.length,
+                                        itemBuilder: (_, i) =>
+                                            _productGridCard(_rows[i]),
+                                      )
+                                    : ListView(
+                                        physics:
+                                            const AlwaysScrollableScrollPhysics(),
+                                        padding: const EdgeInsets.fromLTRB(
+                                            12, 10, 12, 12),
+                                        children: [
+                                          for (final row in _rows)
+                                            _productCard(row),
+                                        ],
+                                      ),
                               ),
               ),
               Padding(
