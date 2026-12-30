@@ -98,6 +98,14 @@ class InventoryApi extends ApiClient {
       fallbackProducts ?? const [];
 
   @override
+  Future<List<dynamic>> productsByStatus({
+    required int branchId,
+    String search = '',
+    String status = 'active',
+  }) =>
+      products(branchId: branchId, search: search);
+
+  @override
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body,
       {Map<String, String>? query}) async {
     posts.add((path, jsonDecode(jsonEncode(body)) as Map<String, dynamic>));

@@ -235,21 +235,22 @@ void main() {
         await tester.pumpAndSettle();
         final panel = tester.widget<Container>(find
             .ancestor(
-                of: find.widgetWithText(TextField, 'Warna'),
+                of: find.widgetWithText(TextField, 'WARNA'),
                 matching: find.byWidgetPredicate(
                     (w) => w is Container && w.decoration is BoxDecoration))
             .first);
         expect((panel.decoration as BoxDecoration).color,
             brightness == Brightness.dark ? kTaskDarkSurface : kTaskSurface);
+        final formListScroll =
+            find.descendant(of: form, matching: find.byType(Scrollable)).first;
         await tester.scrollUntilVisible(
-            find.descendant(of: form, matching: find.text('Foto Produk')).first,
+            find.descendant(of: form, matching: find.text('Foto Produk')),
             200,
-            scrollable: find.byType(Scrollable).last);
+            scrollable: formListScroll);
         expect(find.text('Tambah Foto'), findsOneWidget);
-        final formScroll = find.byType(Scrollable).last;
-        await tester.drag(formScroll, const Offset(0, -560));
+        await tester.drag(formListScroll, const Offset(0, -560));
         await tester.pumpAndSettle();
-        await tester.drag(formScroll, const Offset(0, -560));
+        await tester.drag(formListScroll, const Offset(0, -560));
         await tester.pumpAndSettle();
         expect(find.text('Simpan Produk').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
