@@ -112,11 +112,7 @@ class AppField extends StatelessWidget {
       textInputAction: textInputAction,
       style: TextStyle(fontSize: 13.5, color: ink(context)),
       decoration: appFieldDecoration(context,
-          label: label,
-          hint: hint,
-          icon: icon,
-          helper: helper,
-          suffix: suffix),
+          label: label, hint: hint, icon: icon, helper: helper, suffix: suffix),
     );
   }
 }
@@ -215,8 +211,7 @@ class _AppHairlineTextFieldState extends State<_AppHairlineTextField> {
     final dividerColor = _focused
         ? (dark ? kTaskAccentDark : kTaskDark)
         : (dark ? const Color(0xFF293548) : const Color(0xFFEEF2F6));
-    final labelColor =
-        dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final labelColor = dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     return AnimatedContainer(
       duration: kMotionFast,
       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -1346,8 +1341,7 @@ class AppEyebrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _isDark(context);
-    final labelColor =
-        dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final labelColor = dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     return Padding(
       padding: padding,
       child: Row(

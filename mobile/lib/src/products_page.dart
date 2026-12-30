@@ -387,7 +387,8 @@ class _ProductsPageState extends State<ProductsPage> {
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   onPressed: () => _openForm(row),
-                  icon: Icon(Icons.edit_outlined, size: 17, color: ink(context)),
+                  icon:
+                      Icon(Icons.edit_outlined, size: 17, color: ink(context)),
                 ),
               ),
               Expanded(
@@ -396,7 +397,8 @@ class _ProductsPageState extends State<ProductsPage> {
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   onPressed: () => _printLabel(row),
-                  icon: Icon(Icons.print_outlined, size: 17, color: ink(context)),
+                  icon:
+                      Icon(Icons.print_outlined, size: 17, color: ink(context)),
                 ),
               ),
               Expanded(
@@ -405,7 +407,8 @@ class _ProductsPageState extends State<ProductsPage> {
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   onPressed: () => _copy(row),
-                  icon: Icon(Icons.copy_outlined, size: 17, color: ink(context)),
+                  icon:
+                      Icon(Icons.copy_outlined, size: 17, color: ink(context)),
                 ),
               ),
               Expanded(
@@ -549,10 +552,12 @@ class _ProductsPageState extends State<ProductsPage> {
                                 message: _status == 'inactive'
                                     ? 'Semua produk di cabang ini sedang aktif.'
                                     : 'Tambahkan produk pertama untuk mulai berjualan.',
-                                actionLabel:
-                                    _status == 'inactive' ? null : 'Tambah produk',
-                                onAction:
-                                    _status == 'inactive' ? null : () => _openForm(),
+                                actionLabel: _status == 'inactive'
+                                    ? null
+                                    : 'Tambah produk',
+                                onAction: _status == 'inactive'
+                                    ? null
+                                    : () => _openForm(),
                               )
                             : RefreshIndicator(
                                 onRefresh: _load,

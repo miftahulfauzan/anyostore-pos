@@ -158,8 +158,7 @@ class _UsersPageState extends State<UsersPage> {
                               DropdownMenuItem(
                                   value: r, child: Text(r.toUpperCase())),
                           ],
-                          onChanged: (v) =>
-                              setSheet(() => role = v ?? 'kasir'),
+                          onChanged: (v) => setSheet(() => role = v ?? 'kasir'),
                         ),
                       ),
                       if (widget.isOwner)

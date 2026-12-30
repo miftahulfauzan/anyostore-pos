@@ -451,7 +451,8 @@ class _FinancePageState extends State<FinancePage> {
                           DropdownMenuItem(value: 'cash', child: Text('Tunai')),
                           DropdownMenuItem(
                               value: 'transfer', child: Text('Transfer')),
-                          DropdownMenuItem(value: 'debit', child: Text('Debit')),
+                          DropdownMenuItem(
+                              value: 'debit', child: Text('Debit')),
                         ],
                         onChanged: (v) =>
                             setDialogState(() => method = v ?? 'cash'),

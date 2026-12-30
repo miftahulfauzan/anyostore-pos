@@ -401,9 +401,8 @@ class _HistoryTabState extends State<HistoryTab> {
     final txUserId = int.tryParse('${detail['user_id']}');
     final canEditNotes = !isOffline &&
         (_isOwner || (currentUserId != null && txUserId == currentUserId));
-    final canEditPaymentMethod = !isOffline &&
-        _isOwner &&
-        !['cancelled', 'refunded'].contains(status);
+    final canEditPaymentMethod =
+        !isOffline && _isOwner && !['cancelled', 'refunded'].contains(status);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -655,8 +654,8 @@ class _HistoryTabState extends State<HistoryTab> {
                                 },
                                 icon: const Icon(Icons.edit_note_outlined,
                                     size: 16),
-                                label: Text(
-                                    txNotes.isEmpty ? 'Tambah' : 'Ubah'),
+                                label:
+                                    Text(txNotes.isEmpty ? 'Tambah' : 'Ubah'),
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(0, 34),
                                   padding: const EdgeInsets.symmetric(
