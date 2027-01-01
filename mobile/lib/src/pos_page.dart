@@ -2748,16 +2748,19 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
                       ),
                     ),
                   const AppNotificationHistoryButton(onDarkBar: true),
-                  if (auth.role == 'owner')
-                    Padding(
-                      padding: const EdgeInsets.only(right: 2),
-                      child: AppHeaderBranchAvatar(
-                        label: _activeBranchLabel(),
-                        logoUrl: _activeBranchLogoUrl(),
-                        onTap: _openBranchPickerSheet,
-                        tooltip: 'Pilih toko/gudang aktif',
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 2),
+                    child: AppHeaderBranchAvatar(
+                      label: _activeBranchLabel(),
+                      logoUrl: _activeBranchLogoUrl(),
+                      showChevron: auth.role == 'owner',
+                      onTap:
+                          auth.role == 'owner' ? _openBranchPickerSheet : null,
+                      tooltip: auth.role == 'owner'
+                          ? 'Pilih toko/gudang aktif'
+                          : _activeBranchLabel(),
                     ),
+                  ),
                 ],
               ),
             ),

@@ -277,7 +277,12 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           const Positioned.fill(child: SoftBlobs()),
           ListView(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.fromLTRB(
+              12,
+              12,
+              12,
+              24 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               _hero(auth),
               const SizedBox(height: 10),

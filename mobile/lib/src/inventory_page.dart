@@ -820,7 +820,12 @@ class _StockSectionState extends State<_StockSection> {
       radius: 12,
       padding: EdgeInsets.zero,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: EdgeInsets.fromLTRB(
+          0,
+          4,
+          0,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: rows.length,
         itemBuilder: (_, i) {
           final row = rows[i];
