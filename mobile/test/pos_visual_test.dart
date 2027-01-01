@@ -911,20 +911,19 @@ void main() {
             .ancestor(of: find.text('Tunai'), matching: find.byType(Container))
             .first);
         final selectedDecoration = selected.decoration as BoxDecoration;
-        final theme = app.buildAnyostoreTheme(brightness: brightness);
+        final expectedSelectedBg =
+            brightness == Brightness.dark ? const Color(0xFF2E5D8F) : kTaskDark;
         expect(selectedDecoration.borderRadius, BorderRadius.circular(12));
-        expect(selectedDecoration.color,
-            brightness == Brightness.dark ? kTaskDarkBg : kTaskSurfaceMuted);
-        expect(selectedDecoration.color, isNot(theme.colorScheme.primary));
-        expect(selectedDecoration.border!.top.color, theme.colorScheme.primary);
+        expect(selectedDecoration.color, expectedSelectedBg);
+        expect(selectedDecoration.border!.top.color, expectedSelectedBg);
         final selectedIcon =
-            tester.widget<Icon>(find.byIcon(Icons.payments_outlined));
+            tester.widget<Icon>(find.byIcon(Icons.payments_outlined).first);
         final selectedLabel = tester.widget<Text>(find.text('Tunai'));
-        expect(selectedIcon.color, theme.colorScheme.primary);
-        expect(selectedLabel.style!.color, theme.colorScheme.primary);
+        expect(selectedIcon.color, Colors.white);
+        expect(selectedLabel.style!.color, Colors.white);
         expect(
             _contrastRatio(
-                theme.colorScheme.primary, selectedDecoration.color!),
+                Colors.white, selectedDecoration.color!),
             greaterThan(4.5));
         expect(
             find.text('Selesaikan pembayaran').hitTestable(), findsOneWidget);

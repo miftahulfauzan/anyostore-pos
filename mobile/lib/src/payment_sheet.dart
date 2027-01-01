@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_ui.dart';
 import 'format.dart';
 import 'task_ui.dart';
 import 'ui_kit.dart';
@@ -192,6 +193,18 @@ class _PaymentSheetState extends State<PaymentSheet> {
     }
   }
 
+  List<double> _quickCashPresets(double total) {
+    final base = total.ceil().toDouble();
+    final candidates = <double>{
+      ((base / 50000).ceil() * 50000).toDouble(),
+      ((base / 100000).ceil() * 100000).toDouble(),
+      if (base < 500000) 500000,
+      if (base < 1000000) 1000000,
+    }.where((v) => v > base).toList()
+      ..sort();
+    return candidates.take(3).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSplit = _dualPayment && _selectedMethods.length > 1;
@@ -269,19 +282,87 @@ class _PaymentSheetState extends State<PaymentSheet> {
                     style: TextStyle(color: taskMuted(context))),
               ],
               const SizedBox(height: 12),
-              GlassCard(
-                radius: 20,
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: Theme.of(context).brightness == Brightness.dark
+                        ? const [Color(0xFF1B3556), Color(0xFF2E5D8F)]
+                        : const [kTaskDark, Color(0xFF2E5D8F)],
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x381E3A5F),
+                      blurRadius: 20,
+                      offset: Offset(0, 8),
+                    ),
+                  ],
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Total pembayaran',
-                        style: TextStyle(color: taskMuted(context))),
-                    const SizedBox(height: 4),
-                    Text(fmtRp(widget.grandTotal),
-                        style: TextStyle(
-                            color: ink(context),
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800)),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'TOTAL TAGIHAN',
+                            style: TextStyle(
+                              color: Color(0xCCFFFFFF),
+                              fontSize: TaskTypography.micro,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.24),
+                            ),
+                          ),
+                          child: Text(
+                            isSplit
+                                ? 'SPLIT'
+                                : (selectedMethod == null
+                                    ? '-'
+                                    : labels[selectedMethod]!.toUpperCase()),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      fmtRp(widget.grandTotal),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    const Text(
+                      'Siap diselesaikan',
+                      style: TextStyle(
+                        color: Color(0xCCFFFFFF),
+                        fontSize: TaskTypography.secondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -289,11 +370,12 @@ class _PaymentSheetState extends State<PaymentSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                        _dualPayment
-                            ? 'Pilih 2 metode atau lebih'
-                            : 'Pilih metode pembayaran',
-                        style: TextStyle(color: taskMuted(context))),
+                    child: AppEyebrow(
+                      _dualPayment
+                          ? 'Pilih 2 metode atau lebih'
+                          : 'Metode pembayaran',
+                      padding: EdgeInsets.zero,
+                    ),
                   ),
                   TextButton(
                     key: const ValueKey('payment-dual-toggle'),
@@ -344,20 +426,23 @@ class _PaymentSheetState extends State<PaymentSheet> {
                                 color: _selectedMethods.contains(method)
                                     ? (Theme.of(context).brightness ==
                                             Brightness.dark
-                                        ? kTaskDarkBg
-                                        : kTaskSurfaceMuted)
+                                        ? const Color(0xFF2E5D8F)
+                                        : kTaskDark)
                                     : taskSurface(context),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: _selectedMethods.contains(method)
-                                      ? Theme.of(context).colorScheme.primary
+                                      ? (Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? const Color(0xFF2E5D8F)
+                                          : kTaskDark)
                                       : taskBorder(context),
                                 ),
                               ),
                               child: Column(children: [
                                 Icon(icons[method],
                                     color: _selectedMethods.contains(method)
-                                        ? Theme.of(context).colorScheme.primary
+                                        ? Colors.white
                                         : taskMuted(context)),
                                 const SizedBox(height: 6),
                                 FittedBox(
@@ -365,12 +450,10 @@ class _PaymentSheetState extends State<PaymentSheet> {
                                   child: Text(labels[method]!,
                                       style: TextStyle(
                                           fontSize: 12,
-                                          fontWeight: FontWeight.w600,
+                                          fontWeight: FontWeight.w700,
                                           color:
                                               _selectedMethods.contains(method)
-                                                  ? Theme.of(context)
-                                                      .colorScheme
-                                                      .primary
+                                                  ? Colors.white
                                                   : ink(context))),
                                 ),
                               ]),
@@ -381,72 +464,200 @@ class _PaymentSheetState extends State<PaymentSheet> {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               if (isSplit) ...[
-                for (final method in _selectedMethods) ...[
-                  TextField(
-                    controller: _splitAmounts[method],
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: '${labels[method]} (Rp)',
-                      prefixText: 'Rp ',
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  if (method != 'cash') ...[
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _splitReferences[method],
-                      decoration: InputDecoration(
-                        labelText: 'Referensi ${labels[method]} (opsional)',
+                AppHairlineFormGroup(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  children: [
+                    for (final method in _selectedMethods) ...[
+                      AppField(
+                        controller: _splitAmounts[method]!,
+                        label: '${labels[method]} (Rp)',
+                        icon: icons[method],
+                        keyboard: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                        hairline: true,
                       ),
-                    ),
+                      if (method != 'cash')
+                        AppField(
+                          controller: _splitReferences[method]!,
+                          label: 'Referensi ${labels[method]} (opsional)',
+                          icon: Icons.tag_rounded,
+                          hairline: true,
+                        ),
+                    ],
                   ],
-                  const SizedBox(height: 10),
-                ],
-                Text(
-                  !_splitAmountsValid
-                      ? 'Isi nominal setiap metode.'
-                      : _splitTotal == widget.grandTotal
-                          ? 'Total pas: ${fmtRp(_splitTotal)}'
-                          : _splitTotal < widget.grandTotal
-                              ? 'Kurang ${fmtRp(widget.grandTotal - _splitTotal)}'
-                              : 'Lebih ${fmtRp(_splitTotal - widget.grandTotal)}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color:
-                        _splitAmountsValid && _splitTotal == widget.grandTotal
-                            ? (Theme.of(context).brightness == Brightness.dark
-                                ? kTaskDarkInk
-                                : kTaskStockGood)
-                            : taskMuted(context),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: _splitAmountsValid &&
+                            (_splitTotal - widget.grandTotal).abs() <= 0.005
+                        ? (Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0x2E86EFAC)
+                            : const Color(0xFFDCFCE7))
+                        : (Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0x2EFDA4AF)
+                            : const Color(0xFFFFE4E6)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    !_splitAmountsValid
+                        ? 'Isi nominal setiap metode.'
+                        : (_splitTotal - widget.grandTotal).abs() <= 0.005
+                            ? 'Total pas: ${fmtRp(_splitTotal)}'
+                            : _splitTotal < widget.grandTotal
+                                ? 'Kurang ${fmtRp(widget.grandTotal - _splitTotal)}'
+                                : 'Lebih ${fmtRp(_splitTotal - widget.grandTotal)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: _splitAmountsValid &&
+                              (_splitTotal - widget.grandTotal).abs() <= 0.005
+                          ? (Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF86EFAC)
+                              : const Color(0xFF137A43))
+                          : (Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFFFDA4AF)
+                              : const Color(0xFFBE123C)),
+                    ),
                   ),
                 ),
               ] else if (selectedMethod == 'cash') ...[
-                TextField(
-                  controller: _amountCtrl,
-                  onChanged: (_) => setState(() {}),
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Tunai diterima',
-                    prefixText: 'Rp ',
-                  ),
+                AppHairlineFormGroup(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  children: [
+                    AppField(
+                      controller: _amountCtrl,
+                      label: 'Tunai diterima (Rp)',
+                      icon: Icons.payments_outlined,
+                      onChanged: (_) => setState(() {}),
+                      keyboard: TextInputType.number,
+                      hairline: true,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
-                Text('Kembalian: ${fmtRp(change)}',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ActionChip(
+                      label: const Text('Uang pas'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() {
+                        _amountCtrl.text = widget.grandTotal.ceil().toString();
+                        _error = null;
+                      }),
+                    ),
+                    for (final preset in _quickCashPresets(widget.grandTotal))
+                      ActionChip(
+                        label: Text(fmtRp(preset)),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => setState(() {
+                          _amountCtrl.text = preset.toInt().toString();
+                          _error = null;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: _paid >= widget.grandTotal - 0.005
+                        ? (Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0x2E86EFAC)
+                            : const Color(0xFFDCFCE7))
+                        : (Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0x2EFDA4AF)
+                            : const Color(0xFFFFE4E6)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _paid >= widget.grandTotal - 0.005
+                            ? 'Kembalian'
+                            : 'Kurang',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: _paid >= widget.grandTotal - 0.005
+                              ? (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFF86EFAC)
+                                  : const Color(0xFF137A43))
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFFFDA4AF)
+                                  : const Color(0xFFBE123C)),
+                        ),
+                      ),
+                      Text(
+                        fmtRp(_paid >= widget.grandTotal - 0.005
+                            ? change
+                            : widget.grandTotal - _paid),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: _paid >= widget.grandTotal - 0.005
+                              ? (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFF86EFAC)
+                                  : const Color(0xFF137A43))
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFFFDA4AF)
+                                  : const Color(0xFFBE123C)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ] else ...[
                 if (selectedMethod == null)
                   const Text('Pilih minimal satu metode pembayaran.')
                 else ...[
-                  Text(
-                      'Pembayaran ${labels[selectedMethod]}: ${fmtRp(widget.grandTotal)}'),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _referenceCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Referensi (opsional)',
-                    ),
+                  AppHairlineFormGroup(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Tagihan ${labels[selectedMethod]}',
+                              style: TextStyle(
+                                fontSize: TaskTypography.secondary,
+                                fontWeight: FontWeight.w600,
+                                color: taskMuted(context),
+                              ),
+                            ),
+                            Text(
+                              fmtRp(widget.grandTotal),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                                color: ink(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      AppField(
+                        controller: _referenceCtrl,
+                        label: 'Referensi (opsional)',
+                        icon: Icons.tag_rounded,
+                        hairline: true,
+                      ),
+                    ],
                   ),
                 ],
               ],
