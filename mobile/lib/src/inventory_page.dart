@@ -1666,15 +1666,17 @@ class _InOutFormState extends State<_InOutForm> {
               color: accent.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(10),
             ),
-            child:
-                Icon(Icons.shopping_basket_outlined, size: 19, color: accent),
+            child: Icon(Icons.shopping_cart_outlined, size: 19, color: accent),
           ),
           const SizedBox(width: 9),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Keranjang · ${_items.length} produk',
+                Text(
+                    widget.kind == 'incoming'
+                        ? 'Keranjang Masuk'
+                        : 'Keranjang Keluar',
                     style: TextStyle(
                         color: accent,
                         fontSize: TaskTypography.secondary,
@@ -1682,7 +1684,7 @@ class _InOutFormState extends State<_InOutForm> {
                 Text(
                     _items.isEmpty
                         ? 'Belum ada produk dipilih'
-                        : '$_totalQuantity pcs',
+                        : '${_items.length} produk · $_totalQuantity pcs',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1708,104 +1710,284 @@ class _InOutFormState extends State<_InOutForm> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: StatefulBuilder(
-          builder: (sheetContext, setSheetState) => Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: ConstrainedBox(
-              key: const ValueKey('inventory-inout-cart-sheet'),
-              constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(sheetContext).height * .62),
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final totalQty = _items.fold<int>(
+              0, (sum, row) => sum + asNum(row['quantity']).toInt());
+          return Container(
+            key: const ValueKey('inventory-inout-cart-sheet'),
+            height: MediaQuery.sizeOf(sheetContext).height * 0.92,
+            decoration: BoxDecoration(
+              color: pageBg(sheetContext),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('Keranjang · ${_items.length} produk',
-                            style: TextStyle(
-                                color: accent,
-                                fontSize: TaskTypography.largeBody,
-                                fontWeight: FontWeight.w800)),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(6, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: taskSurface(sheetContext),
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(24)),
+                      border: Border(
+                        bottom: BorderSide(color: taskBorder(sheetContext)),
                       ),
-                      Text('$_totalQuantity pcs',
-                          style: TextStyle(
-                              color: taskMuted(sheetContext),
-                              fontWeight: FontWeight.w700)),
-                      IconButton(
-                        onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close),
-                        tooltip: 'Tutup keranjang',
-                      ),
-                    ],
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 22),
+                          tooltip: 'Tutup keranjang',
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.kind == 'incoming'
+                                    ? 'Keranjang Masuk'
+                                    : 'Keranjang Keluar',
+                                style: TextStyle(
+                                  color: accent,
+                                  fontSize: TaskTypography.largeBody,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                '${_items.length} produk · $totalQty pcs',
+                                style: TextStyle(
+                                  color: taskMuted(sheetContext),
+                                  fontSize: TaskTypography.micro,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const Divider(height: 8),
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: _items.length,
-                      separatorBuilder: (_, __) => const Divider(height: 8),
-                      itemBuilder: (_, index) {
-                        final item = _items[index];
-                        final variant =
-                            (item['variant_label'] ?? '').toString();
-                        return Row(
+                  Expanded(
+                    child: _items.isEmpty
+                        ? const AppEmptyState(
+                            icon: Icons.shopping_cart_outlined,
+                            title: 'Keranjang kosong',
+                            message: 'Pilih produk dari katalog untuk dicatat.',
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _items.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (_, index) {
+                              final item = _items[index];
+                              final variant =
+                                  (item['variant_label'] ?? '').toString();
+                              final qty = asNum(item['quantity']).toInt();
+                              final cost = asNum(item['cost'] ?? 0);
+                              return AppListCard(
+                                margin: EdgeInsets.zero,
+                                child: Row(
+                                  children: [
+                                    _InventoryThumbnail(
+                                        path: _mediaUrl(
+                                            stockProductPhotoPath(item)),
+                                        size: const Size(44, 44)),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(productDisplayName(item),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                  fontSize:
+                                                      TaskTypography.secondary,
+                                                  fontWeight: FontWeight.w800)),
+                                          if (variant.isNotEmpty)
+                                            Text(variant,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                    fontSize:
+                                                        TaskTypography.micro,
+                                                    color: taskMuted(
+                                                        sheetContext))),
+                                          if (widget.kind == 'incoming' &&
+                                              cost > 0)
+                                            Text('Modal: ${fmtRp(cost)}',
+                                                style: TextStyle(
+                                                    fontSize:
+                                                        TaskTypography.micro,
+                                                    color: accent,
+                                                    fontWeight:
+                                                        FontWeight.w700)),
+                                        ],
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                              minWidth: 30, minHeight: 30),
+                                          onPressed: () {
+                                            setState(() {
+                                              if (qty <= 1) {
+                                                _items.removeAt(index);
+                                              } else {
+                                                item['quantity'] = qty - 1;
+                                              }
+                                            });
+                                            setSheetState(() {});
+                                          },
+                                          icon: const Icon(
+                                              Icons.remove_circle_outline,
+                                              size: 20),
+                                          tooltip: 'Kurangi jumlah',
+                                        ),
+                                        InkWell(
+                                          onTap: () async {
+                                            await _editItem(item,
+                                                withCost:
+                                                    widget.kind == 'incoming');
+                                            if (mounted) setSheetState(() {});
+                                          },
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 4),
+                                            child: Text(
+                                              '$qty',
+                                              style: const TextStyle(
+                                                fontSize: TaskTypography.body,
+                                                fontWeight: FontWeight.w800,
+                                                fontFeatures: [
+                                                  FontFeature.tabularFigures()
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                              minWidth: 30, minHeight: 30),
+                                          onPressed: () {
+                                            setState(() {
+                                              item['quantity'] = qty + 1;
+                                            });
+                                            setSheetState(() {});
+                                          },
+                                          icon: Icon(Icons.add_circle_outline,
+                                              size: 20, color: accent),
+                                          tooltip: 'Tambah jumlah',
+                                        ),
+                                      ],
+                                    ),
+                                    IconButton(
+                                      onPressed: () async {
+                                        await _editItem(item,
+                                            withCost:
+                                                widget.kind == 'incoming');
+                                        if (mounted) setSheetState(() {});
+                                      },
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 18),
+                                      tooltip: 'Ubah jumlah',
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    IconButton(
+                                      onPressed: () {
+                                        setState(() => _items.removeAt(index));
+                                        setSheetState(() {});
+                                      },
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 18, color: kTaskTerracotta),
+                                      tooltip: 'Hapus dari keranjang',
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    decoration: BoxDecoration(
+                      color: taskSurface(sheetContext),
+                      border: Border(
+                        top: BorderSide(color: taskBorder(sheetContext)),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _InventoryThumbnail(
-                                path: _mediaUrl(stockProductPhotoPath(item)),
-                                size: const Size(40, 40)),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(productDisplayName(item),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: TaskTypography.secondary,
-                                          fontWeight: FontWeight.w700)),
-                                  Text(
-                                      '${variant.isEmpty ? '' : '$variant · '}${item['quantity']} pcs',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                          fontSize: TaskTypography.micro,
-                                          color: taskMuted(sheetContext))),
+                            Text(
+                              'Total pcs',
+                              style: TextStyle(
+                                color: taskMuted(sheetContext),
+                                fontSize: TaskTypography.label,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '$totalQty pcs',
+                              style: TextStyle(
+                                color: ink(sheetContext),
+                                fontSize: TaskTypography.largeBody,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
                                 ],
                               ),
                             ),
-                            IconButton(
-                              onPressed: () async {
-                                await _editItem(item,
-                                    withCost: widget.kind == 'incoming');
-                                if (mounted) setSheetState(() {});
-                              },
-                              icon: const Icon(Icons.edit_outlined, size: 18),
-                              tooltip: 'Ubah jumlah',
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                setState(() => _items.removeAt(index));
-                                setSheetState(() {});
-                              },
-                              icon: const Icon(Icons.delete_outline, size: 18),
-                              tooltip: 'Hapus dari keranjang',
-                              visualDensity: VisualDensity.compact,
-                            ),
                           ],
-                        );
-                      },
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(50),
+                            backgroundColor: accent,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: (_saving || _items.isEmpty)
+                              ? null
+                              : () {
+                                  Navigator.pop(sheetContext);
+                                  _submit();
+                                },
+                          icon: const Icon(Icons.check_rounded, size: 19),
+                          label: Text(widget.kind == 'incoming'
+                              ? 'Simpan stok masuk'
+                              : 'Simpan stok keluar'),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -2143,14 +2325,34 @@ class _InOutFormState extends State<_InOutForm> {
                             ],
                             const SizedBox(height: 8),
                             TextField(
-                              decoration: appFieldDecoration(context,
-                                  label: 'Nomor batch / nota (opsional)'),
+                              decoration: appHairlineFieldDecoration(context,
+                                      hint: 'Contoh: BTH-001')
+                                  .copyWith(
+                                labelText: 'Nomor batch / nota (opsional)',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                              ),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: ink(context),
+                              ),
                               onChanged: (v) => _batch = v,
                             ),
                             const SizedBox(height: 8),
                             TextField(
-                              decoration: appFieldDecoration(context,
-                                  label: 'Keterangan'),
+                              decoration: appHairlineFieldDecoration(context,
+                                      hint: 'Catatan mutasi…')
+                                  .copyWith(
+                                labelText: 'Keterangan',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                              ),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: ink(context),
+                              ),
                               onChanged: (v) => _notes = v,
                             ),
                           ],
