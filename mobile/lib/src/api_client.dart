@@ -61,11 +61,15 @@ class ApiClient {
       };
 
   Uri _uri(String path, [Map<String, String>? query]) {
-    final q = {...?query};
+    final parsed = Uri.parse('$baseUrl$path');
+    final q = {
+      ...parsed.queryParameters,
+      ...?query,
+    };
     if (activeBranchId != null && !q.containsKey('branch_id')) {
       q['branch_id'] = '$activeBranchId';
     }
-    return Uri.parse('$baseUrl$path').replace(queryParameters: q);
+    return parsed.replace(queryParameters: q.isEmpty ? null : q);
   }
 
   Map<String, dynamic> _withBranch(Map<String, dynamic> body) {
