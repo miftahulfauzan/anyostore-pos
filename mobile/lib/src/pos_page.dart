@@ -3620,150 +3620,153 @@ class _CartSheetState extends State<_CartSheet> {
             setState(() {});
           }
 
-          return Padding(
-            padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 4,
-                      decoration: BoxDecoration(
-                          color: const Color(0xFFCBD5E1),
-                          borderRadius: BorderRadius.circular(999)),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text('Opsi transaksi',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 2),
-                  Text('Perubahan langsung tersimpan.',
-                      style: TextStyle(
-                          fontSize: TaskTypography.micro,
-                          color: taskMuted(context))),
-                  const SizedBox(height: 8),
-                  if (widget.customers.isNotEmpty)
-                    _optionField(
-                      icon: Icons.person_outline,
-                      tint: kTaskBlueLight,
-                      tintInk: kTaskAccent,
-                      title: 'Pelanggan',
-                      subtitle: 'Untuk komisi dan riwayat pembeli',
-                      child: AppSelectField<int?>(
-                        value: widget.customerId,
-                        decoration: const InputDecoration(
-                            isDense: true, border: OutlineInputBorder()),
-                        items: [
-                          const DropdownMenuItem<int?>(
-                              value: null, child: Text('Tanpa pelanggan')),
-                          for (final c in widget.customers)
-                            DropdownMenuItem<int?>(
-                                value: int.tryParse('${c['id']}'),
-                                child: Text('${c['name']}')),
-                        ],
-                        onChanged: (value) =>
-                            refresh(() => widget.onCustomerChanged(value)),
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFCBD5E1),
+                            borderRadius: BorderRadius.circular(999)),
                       ),
                     ),
-                  _optionField(
-                    icon: Icons.local_offer_outlined,
-                    tint: kTaskOrangeLight,
-                    tintInk: kTaskTerracotta,
-                    title: 'Diskon',
-                    subtitle: 'Potongan dari subtotal',
-                    trailing: _discount > 0 ? 'Hapus' : null,
-                    onTrailing: _discount > 0
-                        ? () => refresh(() {
-                              widget.discountController.clear();
-                              widget.onDiscountChanged('');
-                            })
-                        : null,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: widget.discountController,
-                          keyboardType: TextInputType.number,
-                          onChanged: (value) =>
-                              refresh(() => widget.onDiscountChanged(value)),
+                    const SizedBox(height: 12),
+                    const Text('Opsi transaksi',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text('Perubahan langsung tersimpan.',
+                        style: TextStyle(
+                            fontSize: TaskTypography.micro,
+                            color: taskMuted(context))),
+                    const SizedBox(height: 8),
+                    if (widget.customers.isNotEmpty)
+                      _optionField(
+                        icon: Icons.person_outline,
+                        tint: kTaskBlueLight,
+                        tintInk: kTaskAccent,
+                        title: 'Pelanggan',
+                        subtitle: 'Untuk komisi dan riwayat pembeli',
+                        child: AppSelectField<int?>(
+                          value: widget.customerId,
                           decoration: const InputDecoration(
-                            isDense: true,
-                            prefixText: 'Rp ',
-                            hintText: '0',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final amount in const [
-                              5000,
-                              10000,
-                              20000,
-                              50000
-                            ])
-                              ChoiceChip(
-                                label: Text('${amount ~/ 1000}rb'),
-                                selected: _discount == amount,
-                                onSelected: (_) => refresh(() {
-                                  widget.discountController.text = '$amount';
-                                  widget.onDiscountChanged('$amount');
-                                }),
-                              ),
+                              isDense: true, border: OutlineInputBorder()),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                                value: null, child: Text('Tanpa pelanggan')),
+                            for (final c in widget.customers)
+                              DropdownMenuItem<int?>(
+                                  value: int.tryParse('${c['id']}'),
+                                  child: Text('${c['name']}')),
                           ],
+                          onChanged: (value) =>
+                              refresh(() => widget.onCustomerChanged(value)),
                         ),
-                      ],
-                    ),
-                  ),
-                  _optionField(
-                    icon: Icons.notes_outlined,
-                    tint: kTaskStockGoodSurface,
-                    tintInk: kTaskStockGood,
-                    title: 'Catatan',
-                    subtitle: 'Langsung di sini, tanpa dialog',
-                    child: TextField(
-                      controller: widget.notesController,
-                      maxLines: 2,
-                      textInputAction: TextInputAction.newline,
-                      onChanged: (value) =>
-                          refresh(() => widget.onNotesChanged(value)),
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        hintText: 'Contoh: kirim ke toko cabang',
-                        border: OutlineInputBorder(),
+                      ),
+                    _optionField(
+                      icon: Icons.local_offer_outlined,
+                      tint: kTaskOrangeLight,
+                      tintInk: kTaskTerracotta,
+                      title: 'Diskon',
+                      subtitle: 'Potongan dari subtotal',
+                      trailing: _discount > 0 ? 'Hapus' : null,
+                      onTrailing: _discount > 0
+                          ? () => refresh(() {
+                                widget.discountController.clear();
+                                widget.onDiscountChanged('');
+                              })
+                          : null,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: widget.discountController,
+                            keyboardType: TextInputType.number,
+                            onChanged: (value) =>
+                                refresh(() => widget.onDiscountChanged(value)),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              prefixText: 'Rp ',
+                              hintText: '0',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final amount in const [
+                                5000,
+                                10000,
+                                20000,
+                                50000
+                              ])
+                                ChoiceChip(
+                                  label: Text('${amount ~/ 1000}rb'),
+                                  selected: _discount == amount,
+                                  onSelected: (_) => refresh(() {
+                                    widget.discountController.text = '$amount';
+                                    widget.onDiscountChanged('$amount');
+                                  }),
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  _optionField(
-                    icon: Icons.pause_circle_outline,
-                    tint: kTaskPurpleLight,
-                    tintInk: kTaskPurple,
-                    title: 'Tahan transaksi',
-                    subtitle: 'Simpan keranjang, lanjutkan nanti',
-                    trailing: widget.cart.isEmpty ? null : 'Tahan',
-                    onTrailing: widget.cart.isEmpty
-                        ? null
-                        : () {
-                            Navigator.of(sheetContext).pop();
-                            widget.onHold();
-                          },
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48)),
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    child: const Text('Selesai'),
-                  ),
-                ],
+                    _optionField(
+                      icon: Icons.notes_outlined,
+                      tint: kTaskStockGoodSurface,
+                      tintInk: kTaskStockGood,
+                      title: 'Catatan',
+                      subtitle: 'Langsung di sini, tanpa dialog',
+                      child: TextField(
+                        controller: widget.notesController,
+                        maxLines: 2,
+                        textInputAction: TextInputAction.newline,
+                        onChanged: (value) =>
+                            refresh(() => widget.onNotesChanged(value)),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'Contoh: kirim ke toko cabang',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    _optionField(
+                      icon: Icons.pause_circle_outline,
+                      tint: kTaskPurpleLight,
+                      tintInk: kTaskPurple,
+                      title: 'Tahan transaksi',
+                      subtitle: 'Simpan keranjang, lanjutkan nanti',
+                      trailing: widget.cart.isEmpty ? null : 'Tahan',
+                      onTrailing: widget.cart.isEmpty
+                          ? null
+                          : () {
+                              Navigator.of(sheetContext).pop();
+                              widget.onHold();
+                            },
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48)),
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      child: const Text('Selesai'),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
