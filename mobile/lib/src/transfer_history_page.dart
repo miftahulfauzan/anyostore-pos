@@ -140,9 +140,12 @@ class _TransferHistoryPageState extends State<TransferHistoryPage> {
                 maxLength: 255,
                 textCapitalization: TextCapitalization.sentences,
                 onChanged: (value) => reasonValue = value,
-                decoration: const InputDecoration(
+                decoration: appHairlineFieldDecoration(
+                  dialogContext,
+                  hint: 'Tulis alasan pembatalan…',
+                ).copyWith(
                   labelText: 'Alasan (opsional)',
-                  border: OutlineInputBorder(),
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                 ),
               ),
             ],

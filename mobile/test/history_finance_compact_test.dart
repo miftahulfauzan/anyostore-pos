@@ -323,7 +323,7 @@ void main() {
     final expectedDate = formatWibDate(todayWib());
     expect(find.textContaining(expectedDate), findsWidgets);
     expect(find.text('Total'), findsOneWidget);
-    expect(find.text('Cetak Ulang Struk'), findsOneWidget);
+    expect(find.text('Struk'), findsOneWidget);
     expect(find.byTooltip('Tutup'), findsOneWidget);
     expect(find.textContaining('20/'), findsNothing);
     expect(api.detailBranchId, 4,

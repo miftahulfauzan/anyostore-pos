@@ -730,45 +730,47 @@ class _HistoryTabState extends State<HistoryTab> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          printReceiptNow(context,
-                              () => loadReceiptForPrint(widget.api, id));
-                        },
-                        icon: const Icon(Icons.print_outlined, size: 18),
-                        label: const Text('Cetak Ulang Struk'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 44),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(11)),
-                        ),
-                      ),
-                    ),
-                    if (status == 'completed') ...[
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: widget.onReprintInvoice == null
-                              ? null
-                              : () async {
-                                  Navigator.pop(ctx);
-                                  await widget.onReprintInvoice!(id);
-                                },
-                          icon:
-                              const Icon(Icons.receipt_long_outlined, size: 18),
-                          label: const Text('Cetak Ulang Invoice'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 44),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11)),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              printReceiptNow(context,
+                                  () => loadReceiptForPrint(widget.api, id));
+                            },
+                            icon: const Icon(Icons.print_outlined, size: 17),
+                            label: const Text('Struk'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(11)),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        if (status == 'completed') ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: widget.onReprintInvoice == null
+                                  ? null
+                                  : () async {
+                                      Navigator.pop(ctx);
+                                      await widget.onReprintInvoice!(id);
+                                    },
+                              icon: const Icon(Icons.receipt_long_outlined,
+                                  size: 17),
+                              label: const Text('Invoice'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(11)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1876,6 +1878,20 @@ class _HistoryTabState extends State<HistoryTab> {
                           style: TextStyle(
                               fontSize: TaskTypography.micro,
                               color: taskMuted(context))),
+                      if ((row['notes'] ?? '').toString().trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Catatan: ${(row['notes'] ?? '').toString().trim()}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: TaskTypography.micro,
+                              color: taskMuted(context),
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

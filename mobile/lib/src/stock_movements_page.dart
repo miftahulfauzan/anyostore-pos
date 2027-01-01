@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'api_client.dart';
+import 'app_ui.dart';
 import 'format.dart';
 import 'task_ui.dart';
 import 'ui_kit.dart';
@@ -116,84 +117,125 @@ class _StockMovementsPageState extends State<StockMovementsPage> {
                                 message:
                                     'Perubahan stok pada periode ini akan tampil di sini.',
                                 icon: Icons.history)
-                            : ListView.separated(
-                                padding: const EdgeInsets.all(12),
-                                itemCount: _rows.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 8),
-                                itemBuilder: (_, i) {
-                                  final r = _rows[i];
-                                  final qty = asNum(r['qty']);
-                                  final positive = qty >= 0;
-                                  return GlassCard(
-                                    padding: const EdgeInsets.all(12),
-                                    radius: 20,
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 40,
-                                          height: 40,
-                                          decoration: BoxDecoration(
-                                            color: positive
-                                                ? const Color(0xffE7F4F1)
-                                                : const Color(0xffF8E9E4),
-                                            borderRadius:
-                                                BorderRadius.circular(13),
+                            : RefreshIndicator(
+                                onRefresh: _load,
+                                child: ListView.builder(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                                  itemCount: _rows.length + 1,
+                                  itemBuilder: (_, index) {
+                                    if (index == 0) {
+                                      return AppEyebrow(
+                                        'Pergerakan Stok · ${_rows.length} mutasi',
+                                        padding: const EdgeInsets.fromLTRB(
+                                            2, 2, 2, 8),
+                                      );
+                                    }
+                                    final r = _rows[index - 1];
+                                    final qty = asNum(r['qty']);
+                                    final positive = qty >= 0;
+                                    final typeLabel = _movementTypeLabel(
+                                        r['type']?.toString(), qty);
+                                    final dark = Theme.of(context).brightness ==
+                                        Brightness.dark;
+                                    final fg = positive
+                                        ? (dark
+                                            ? const Color(0xFF86EFAC)
+                                            : const Color(0xFF137A43))
+                                        : (dark
+                                            ? const Color(0xFFFDA4AF)
+                                            : const Color(0xFFBE123C));
+                                    final bg = positive
+                                        ? (dark
+                                            ? const Color(0x2E86EFAC)
+                                            : const Color(0xFFDCFCE7))
+                                        : (dark
+                                            ? const Color(0x2EFDA4AF)
+                                            : const Color(0xFFFFE4E6));
+                                    return AppListCard(
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: bg,
+                                              borderRadius:
+                                                  BorderRadius.circular(11),
+                                            ),
+                                            child: Icon(
+                                                positive
+                                                    ? Icons.south_west_rounded
+                                                    : Icons.north_east_rounded,
+                                                size: 18,
+                                                color: fg),
                                           ),
-                                          child: Icon(
-                                              positive
-                                                  ? Icons.south_west
-                                                  : Icons.north_east,
-                                              size: 18,
-                                              color: positive
-                                                  ? kTaskTeal
-                                                  : kTaskTerracotta),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                  r['product_name']
-                                                          ?.toString() ??
-                                                      '',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                      color: ink(context))),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                  '${_movementTypeLabel(r['type']?.toString(), qty)} · ${r['warehouse_name'] ?? ''} · ${formatWibDateTime(r['created_at'])}',
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize:
-                                                        TaskTypography.micro,
-                                                  )),
-                                            ],
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                          r['product_name']
+                                                                  ?.toString() ??
+                                                              '',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                              fontSize: 13,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              color: ink(
+                                                                  context))),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    AppStatusPill(
+                                                      label: typeLabel
+                                                          .toUpperCase(),
+                                                      fg: fg,
+                                                      bg: bg,
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                    '${r['warehouse_name'] ?? ''} · ${formatWibDateTime(r['created_at'])}',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize:
+                                                          TaskTypography.micro,
+                                                      color: taskMuted(context),
+                                                    )),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          '${positive ? '+' : ''}${qty.toStringAsFixed(0)}',
-                                          style: TextStyle(
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '${positive ? '+' : ''}${qty.toStringAsFixed(0)}',
+                                            style: TextStyle(
                                               fontSize: 15,
                                               fontWeight: FontWeight.w800,
-                                              color: positive
-                                                  ? kTaskTeal
-                                                  : kTaskTerracotta),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
+                                              color: fg,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures()
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
               ),
             ],

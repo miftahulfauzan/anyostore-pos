@@ -206,10 +206,7 @@ class MorePage extends StatelessWidget {
             ],
           ),
         ),
-        if (isOwner) ...[
-          const SizedBox(height: 12),
-          _BranchScopeCard(api: api),
-        ],
+        if (isOwner) const SizedBox(height: 4),
         const SizedBox(height: 10),
         _OfflineTile(api: api),
         const SizedBox(height: 4),

@@ -402,10 +402,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Buka Draft'));
     await tester.pumpAndSettle();
-    expect(find.text('Draft'), findsOneWidget);
-    expect(find.text('1 item · Rp275.000'), findsOneWidget);
+    expect(find.text('Draft Tersimpan (1)'), findsOneWidget);
+    expect(find.text('Rp275.000'), findsWidgets);
 
-    await tester.tap(find.text('1 item · Rp275.000'));
+    await tester.tap(find.text('Rp275.000').last);
     await tester.pumpAndSettle();
     expect(api.resumed, isTrue);
     expect(find.byKey(const ValueKey('cart-sheet-header')), findsOneWidget);

@@ -2227,7 +2227,12 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     return ListView(
       key: ValueKey('settings-detail-$section'),
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        12,
+        12,
+        24 + MediaQuery.of(context).padding.bottom,
+      ),
       children: children,
     );
   }

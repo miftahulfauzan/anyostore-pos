@@ -395,6 +395,168 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
     }
   }
 
+  String _activeBranchLabel() {
+    final targetId = BranchScope.active.value ?? _posBranchId ?? _branchId;
+    for (final b in _branches) {
+      if (int.tryParse('${b['id']}') == targetId) {
+        return b['name']?.toString() ?? 'Toko';
+      }
+    }
+    return _branches.isNotEmpty
+        ? (_branches.first['name']?.toString() ?? 'Toko')
+        : 'Toko';
+  }
+
+  String? _activeBranchLogoUrl() {
+    final targetId = BranchScope.active.value ?? _posBranchId ?? _branchId;
+    for (final b in _branches) {
+      if (int.tryParse('${b['id']}') == targetId) {
+        final raw = (b['logo'] ?? b['store_logo'] ?? '').toString().trim();
+        if (raw.isEmpty) return null;
+        return _api.mediaUrl(raw);
+      }
+    }
+    return null;
+  }
+
+  Future<void> _openBranchPickerSheet() async {
+    final activeId = BranchScope.active.value ?? _posBranchId ?? _branchId;
+    final activeBranches = _branches.where((b) {
+      final flag = b['is_active'];
+      return flag == null || flag == true || flag == 1 || '$flag' == '1';
+    }).toList();
+    if (activeBranches.isEmpty) {
+      showAppToast(context, 'Daftar toko/gudang belum termuat.',
+          kind: AppToastKind.info);
+      return;
+    }
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+        ),
+        decoration: BoxDecoration(
+          color: pageBg(ctx),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: taskMuted(ctx).withValues(alpha: .35),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: AppEyebrow(
+                        'Pilih Toko / Gudang Aktif',
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Tutup',
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                  itemCount: activeBranches.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 6),
+                  itemBuilder: (_, i) {
+                    final b = activeBranches[i];
+                    final id = int.tryParse('${b['id']}');
+                    final name = b['name']?.toString() ?? '-';
+                    final isGudangBranch =
+                        (b['type'] ?? '').toString().toLowerCase() == 'gudang';
+                    final prefix = isGudangBranch ? 'Gudang' : 'Toko';
+                    final address = (b['address'] ?? '').toString().trim();
+                    final selected = id != null && id == activeId;
+                    return AppListCard(
+                      margin: EdgeInsets.zero,
+                      tint: selected
+                          ? kTaskDark.withValues(alpha: 0.08)
+                          : taskSurface(ctx),
+                      onTap: id == null ? null : () => Navigator.pop(ctx, id),
+                      child: Row(
+                        children: [
+                          AppAvatar(
+                            text: appInitial(name),
+                            fg: Colors.white,
+                            bg: selected ? kTaskDark : const Color(0xFF475569),
+                            size: 36,
+                            radius: 99,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '$prefix · $name',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: TaskTypography.label,
+                                    fontWeight: FontWeight.w800,
+                                    color: ink(ctx),
+                                  ),
+                                ),
+                                if (address.isNotEmpty)
+                                  Text(
+                                    address,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: TaskTypography.micro,
+                                      color: taskMuted(ctx),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (selected)
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 20,
+                              color: kTaskTeal,
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      await BranchScope.request(context, picked);
+    }
+  }
+
   String _pageTitle(String? role) {
     if (role == 'gudang') {
       return switch (_tab) {
@@ -1186,79 +1348,280 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
       final choices =
           draftChoices(localDrafts: reconciledDrafts, pending: pending);
       if (choices.isEmpty) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Tidak ada draft')));
+        showAppToast(context, 'Tidak ada draft tersimpan.',
+            kind: AppToastKind.info);
         return;
       }
-      final picked = await showDialog<Map<String, dynamic>>(
+      final picked = await showModalBottomSheet<Map<String, dynamic>>(
         context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            title: const Text('Draft'),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: choices.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 6),
-                itemBuilder: (_, index) {
-                  final choice = choices[index];
-                  final isLocal = choice['source'] == 'local';
-                  final localDraft = isLocal
-                      ? choice['draft'] as Map<String, dynamic>
-                      : const <String, dynamic>{};
-                  final p = isLocal
-                      ? const <String, dynamic>{}
-                      : (choice['pending'] as Map<String, dynamic>);
-                  final heldAt = DateTime.tryParse(
-                          '${isLocal ? localDraft['saved_at'] : p['held_at']}')
-                      ?.toLocal();
-                  final heldLabel = heldAt == null
-                      ? 'Tanggal draft tidak tersedia'
-                      : '${heldAt.day.toString().padLeft(2, '0')}/${heldAt.month.toString().padLeft(2, '0')}/${heldAt.year} · ${heldAt.hour.toString().padLeft(2, '0')}:${heldAt.minute.toString().padLeft(2, '0')}';
-                  final itemCount = isLocal
-                      ? cartItemsFromDraft(localDraft).length
-                      : p['items'] is List
-                          ? (p['items'] as List).length
-                          : 0;
-                  final subtotal =
-                      asNum(isLocal ? localDraft['subtotal'] : p['subtotal']);
-                  return Card(
-                    margin: EdgeInsets.zero,
-                    child: ListTile(
-                      dense: true,
-                      leading: CircleAvatar(
-                        radius: 17,
-                        child: Text('$itemCount',
-                            style: const TextStyle(fontSize: 12)),
+          builder: (ctx, setDialogState) => Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.78,
+            ),
+            decoration: BoxDecoration(
+              color: pageBg(ctx),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: taskMuted(ctx).withValues(alpha: .35),
+                        borderRadius: BorderRadius.circular(99),
                       ),
-                      title: Text('$itemCount item · ${fmtRp(subtotal)}',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(isLocal
-                          ? 'Draft perangkat · $heldLabel'
-                          : 'Draft $heldLabel'),
-                      trailing: IconButton(
-                        tooltip: 'Hapus draft',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _deleteDraftChoice(
-                          dialogContext: ctx,
-                          setDialogState: setDialogState,
-                          choices: choices,
-                          index: index,
-                          branch: branch,
-                        ),
-                      ),
-                      onTap: () => Navigator.pop(ctx, choice),
                     ),
-                  );
-                },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: kTaskDark.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.description_outlined,
+                              size: 19, color: kTaskDark),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Draft Tersimpan (${choices.length})',
+                                style: TextStyle(
+                                  fontSize: TaskTypography.largeBody,
+                                  fontWeight: FontWeight.w800,
+                                  color: ink(ctx),
+                                ),
+                              ),
+                              Text(
+                                'Ketuk untuk melanjutkan transaksi',
+                                style: TextStyle(
+                                  fontSize: TaskTypography.micro,
+                                  color: taskMuted(ctx),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tutup',
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                      itemCount: choices.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, index) {
+                        final choice = choices[index];
+                        final isLocal = choice['source'] == 'local';
+                        final localDraft = isLocal
+                            ? choice['draft'] as Map<String, dynamic>
+                            : const <String, dynamic>{};
+                        final p = isLocal
+                            ? const <String, dynamic>{}
+                            : (choice['pending'] as Map<String, dynamic>);
+                        final heldAt = DateTime.tryParse(
+                                '${isLocal ? localDraft['saved_at'] : p['held_at']}')
+                            ?.toLocal();
+                        final heldLabel = heldAt == null
+                            ? 'Tanggal tidak tersedia'
+                            : '${heldAt.day.toString().padLeft(2, '0')}/${heldAt.month.toString().padLeft(2, '0')}/${heldAt.year} · ${heldAt.hour.toString().padLeft(2, '0')}:${heldAt.minute.toString().padLeft(2, '0')} WIB';
+                        final rawItems = isLocal
+                            ? (localDraft['items'] as List? ?? const [])
+                            : (p['items'] as List? ?? const []);
+                        final itemCount = isLocal
+                            ? cartItemsFromDraft(localDraft).length
+                            : rawItems.length;
+                        final subtotal = asNum(
+                            isLocal ? localDraft['subtotal'] : p['subtotal']);
+                        final previewNames = rawItems
+                            .whereType<Map>()
+                            .map((it) =>
+                                (it['name'] ?? it['product_name'] ?? '')
+                                    .toString()
+                                    .trim())
+                            .where((n) => n.isNotEmpty)
+                            .toList();
+                        final previewText = previewNames.isEmpty
+                            ? ''
+                            : previewNames.length <= 2
+                                ? previewNames.join(', ')
+                                : '${previewNames.take(2).join(', ')}, +${previewNames.length - 2}';
+                        final customerName = (isLocal
+                                ? localDraft['customer_name']
+                                : p['customer_name'])
+                            ?.toString()
+                            .trim();
+                        final draftNote =
+                            (isLocal ? localDraft['notes'] : p['notes'])
+                                ?.toString()
+                                .trim();
+                        final dark =
+                            Theme.of(ctx).brightness == Brightness.dark;
+                        final chipFg = isLocal
+                            ? (dark
+                                ? const Color(0xFFFCD34D)
+                                : const Color(0xFFB45309))
+                            : (dark
+                                ? const Color(0xFF93C5FD)
+                                : const Color(0xFF1D4ED8));
+                        final chipBg = isLocal
+                            ? (dark
+                                ? const Color(0x2EFCD34D)
+                                : const Color(0xFFFEF3C7))
+                            : (dark
+                                ? const Color(0x2E93C5FD)
+                                : const Color(0xFFDBEAFE));
+                        return AppListCard(
+                          margin: EdgeInsets.zero,
+                          onTap: () => Navigator.pop(ctx, choice),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: kTaskDark.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '$itemCount',
+                                  style: TextStyle(
+                                    fontSize: TaskTypography.cardTitle,
+                                    fontWeight: FontWeight.w800,
+                                    color: dark ? kTaskAccentDark : kTaskDark,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            fmtRp(subtotal),
+                                            style: TextStyle(
+                                              fontSize:
+                                                  TaskTypography.cardTitle,
+                                              fontWeight: FontWeight.w800,
+                                              color: ink(ctx),
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures()
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        AppStatusPill(
+                                          label: isLocal ? 'LOKAL' : 'SERVER',
+                                          fg: chipFg,
+                                          bg: chipBg,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      heldLabel,
+                                      style: TextStyle(
+                                        fontSize: TaskTypography.micro,
+                                        color: taskMuted(ctx),
+                                      ),
+                                    ),
+                                    if (previewText.isNotEmpty) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        previewText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: TaskTypography.secondary,
+                                          fontWeight: FontWeight.w600,
+                                          color: ink(ctx),
+                                        ),
+                                      ),
+                                    ],
+                                    if ((customerName != null &&
+                                            customerName.isNotEmpty) ||
+                                        (draftNote != null &&
+                                            draftNote.isNotEmpty)) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        [
+                                          if (customerName != null &&
+                                              customerName.isNotEmpty)
+                                            customerName,
+                                          if (draftNote != null &&
+                                              draftNote.isNotEmpty)
+                                            draftNote,
+                                        ].join(' · '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: TaskTypography.micro,
+                                          color: taskMuted(ctx),
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Hapus draft',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 20,
+                                  color: kTaskTerracotta,
+                                ),
+                                onPressed: () => _deleteDraftChoice(
+                                  dialogContext: ctx,
+                                  setDialogState: setDialogState,
+                                  choices: choices,
+                                  index: index,
+                                  branch: branch,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Batal')),
-            ],
           ),
         ),
       );
@@ -2385,6 +2748,16 @@ class _PosPageState extends State<PosPage> with WidgetsBindingObserver {
                       ),
                     ),
                   const AppNotificationHistoryButton(onDarkBar: true),
+                  if (auth.role == 'owner')
+                    Padding(
+                      padding: const EdgeInsets.only(right: 2),
+                      child: AppHeaderBranchAvatar(
+                        label: _activeBranchLabel(),
+                        logoUrl: _activeBranchLogoUrl(),
+                        onTap: _openBranchPickerSheet,
+                        tooltip: 'Pilih toko/gudang aktif',
+                      ),
+                    ),
                 ],
               ),
             ),
