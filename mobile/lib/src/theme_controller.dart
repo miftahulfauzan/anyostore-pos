@@ -186,6 +186,28 @@ class ThemeController {
         orElse: () => kBrandThemePresets.first,
       );
 
+  /// Gradien hero (Total Tagihan, Total Stok, Dashboard) mengikuti tema aktif.
+  static List<Color> heroGradient({required bool dark}) {
+    final brand = currentBrand;
+    if (brand.id == 'blue') {
+      return dark
+          ? const [Color(0xFF1B3556), Color(0xFF2E5D8F)]
+          : const [Color(0xFF1E3A5F), Color(0xFF2E5D8F)];
+    }
+    return dark
+        ? [brand.darkSidebarTop, brand.darkPrimary]
+        : [brand.primary, brand.sidebarTop];
+  }
+
+  /// Warna solid utama mengikuti tema aktif (default tetap denim).
+  static Color heroSolid({required bool dark}) {
+    final brand = currentBrand;
+    if (brand.id == 'blue') {
+      return dark ? const Color(0xFF2E5D8F) : const Color(0xFF1E3A5F);
+    }
+    return dark ? brand.darkPrimary : brand.primary;
+  }
+
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     // The app can be resumed after Android restores the activity while the

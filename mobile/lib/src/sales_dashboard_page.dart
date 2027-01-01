@@ -12,6 +12,7 @@ import 'format.dart';
 import 'offline_status.dart';
 import 'report_filter.dart';
 import 'task_ui.dart';
+import 'theme_controller.dart';
 
 /// Dasbor penjualan dengan susunan yang sama seperti PWA:
 /// KPI (label kecil + angka + badge perbandingan), kartu Penjualan (grafik +
@@ -560,18 +561,22 @@ class _SalesDashboardPageState extends State<SalesDashboardPage> {
     required String value,
     required String? change,
   }) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final heroColors = ThemeController.heroGradient(dark: dark);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1E3A5F), Color(0xFF2B5688)],
+          colors: heroColors,
         ),
         borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-              color: Color(0x261E3A5F), blurRadius: 12, offset: Offset(0, 5)),
+              color: heroColors.first.withValues(alpha: 0.18),
+              blurRadius: 12,
+              offset: const Offset(0, 5)),
         ],
       ),
       child: Column(

@@ -13,6 +13,7 @@ import 'printer_service.dart';
 import 'product_form_page.dart';
 import 'stock_status_donut.dart';
 import 'task_ui.dart';
+import 'theme_controller.dart';
 import 'transfer_history_page.dart';
 import 'media_helpers.dart';
 import 'ui_kit.dart';
@@ -964,15 +965,14 @@ class _StockSummaryHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final heroTop = dark ? const Color(0xff1B3556) : kTaskDark;
-    const heroBottom = Color(0xff2E5D8F);
+    final heroColors = ThemeController.heroGradient(dark: dark);
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomRight,
-          colors: [heroTop, heroBottom],
+          colors: heroColors,
         ),
       ),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),

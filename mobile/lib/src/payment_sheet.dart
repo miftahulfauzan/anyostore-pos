@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_ui.dart';
 import 'format.dart';
 import 'task_ui.dart';
+import 'theme_controller.dart';
 import 'ui_kit.dart';
 
 class PaymentSheet extends StatefulWidget {
@@ -288,16 +289,18 @@ class _PaymentSheetState extends State<PaymentSheet> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: Theme.of(context).brightness == Brightness.dark
-                        ? const [Color(0xFF1B3556), Color(0xFF2E5D8F)]
-                        : const [kTaskDark, Color(0xFF2E5D8F)],
+                    colors: ThemeController.heroGradient(
+                      dark: Theme.of(context).brightness == Brightness.dark,
+                    ),
                   ),
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x381E3A5F),
+                      color: ThemeController.heroSolid(
+                        dark: Theme.of(context).brightness == Brightness.dark,
+                      ).withValues(alpha: 0.24),
                       blurRadius: 20,
-                      offset: Offset(0, 8),
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
@@ -424,18 +427,18 @@ class _PaymentSheetState extends State<PaymentSheet> {
                                   vertical: 12, horizontal: 2),
                               decoration: BoxDecoration(
                                 color: _selectedMethods.contains(method)
-                                    ? (Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? const Color(0xFF2E5D8F)
-                                        : kTaskDark)
+                                    ? ThemeController.heroSolid(
+                                        dark: Theme.of(context).brightness ==
+                                            Brightness.dark,
+                                      )
                                     : taskSurface(context),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: _selectedMethods.contains(method)
-                                      ? (Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? const Color(0xFF2E5D8F)
-                                          : kTaskDark)
+                                      ? ThemeController.heroSolid(
+                                          dark: Theme.of(context).brightness ==
+                                              Brightness.dark,
+                                        )
                                       : taskBorder(context),
                                 ),
                               ),
